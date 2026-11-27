@@ -14,17 +14,22 @@
 
 use crate::circuit::CCircuit;
 use crate::device::standard_gate_from_name;
-use crate::error::CqlibError;
-use crate::error_mitigation::{CCircuitList, CEstimatorFn, em_error_code};
+use crate::error::{CqlibError, set_last_error};
+use crate::error_mitigation::{
+    ActiveCallbackGuard, CCircuitList, CEstimatorFn, CEstimatorWithContextFn, EstimatorContext,
+    em_error_code,
+};
 use crate::qis::CHamiltonian;
 use cqlib_core::circuit::gate::Instruction;
 use cqlib_core::error_mitigation::{ExtrapolateMethod, ZNEMitigation};
-use std::ffi::CStr;
+use std::ffi::{CStr, c_void};
 use std::os::raw::c_char;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Opaque handle around [`ZNEMitigation`] for C ABI.
 pub struct CZneMitigation {
     pub inner: ZNEMitigation,
+    pub(crate) active_callbacks: AtomicUsize,
 }
 
 /// Creates a ZNE helper for `circuit` with the given fold levels
@@ -46,6 +51,7 @@ pub extern "C" fn zne_mitigation_new(
         let circuit = unsafe { &(*circuit).inner }.clone();
         Box::into_raw(Box::new(CZneMitigation {
             inner: ZNEMitigation::new(circuit, levels),
+            active_callbacks: AtomicUsize::new(0),
         }))
     })
 }
@@ -54,6 +60,13 @@ pub extern "C" fn zne_mitigation_new(
 #[unsafe(no_mangle)]
 pub extern "C" fn zne_mitigation_free(ptr: *mut CZneMitigation) {
     if !ptr.is_null() {
+        if unsafe { (*std::ptr::addr_of!((*ptr).active_callbacks)).load(Ordering::Acquire) } > 0 {
+            set_last_error(
+                CqlibError::InvalidParam as i32,
+                "zne_mitigation_free: cannot free handle while estimator callback is active",
+            );
+            return;
+        }
         unsafe {
             let _ = Box::from_raw(ptr);
         }
@@ -483,7 +496,7 @@ fn zne_run_em_sequence_impl(
             Ok(gate_set) => gate_set,
             Err(()) => return CqlibError::ParseError as i32,
         };
-        let zne = unsafe { (*ptr).inner.clone() };
+        let zne = unsafe { (*std::ptr::addr_of!((*ptr).inner)).clone() };
         if len != zne.noise_factors().len() {
             return CqlibError::InvalidParam as i32;
         }
@@ -491,6 +504,8 @@ fn zne_run_em_sequence_impl(
             return code;
         }
         let hamiltonian = unsafe { (*hamiltonian).inner.clone() };
+        let _guard =
+            ActiveCallbackGuard::enter(unsafe { &*std::ptr::addr_of!((*ptr).active_callbacks) });
         let estimator = crate::error_mitigation::wrap_estimator(estimator_fn);
         match zne.run_em_sequence_with_shots(gate_set.as_deref(), &hamiltonian, shots, &estimator) {
             Ok(sequence) => {
@@ -500,6 +515,131 @@ fn zne_run_em_sequence_impl(
                 CqlibError::Ok as i32
             }
             Err(err) => em_error_code(&err),
+        }
+    })
+}
+
+/// Context-aware counterpart of [`zne_run_em_sequence`] accepting a
+/// status-returning [`CEstimatorWithContextFn`] and opaque `user_data`.
+///
+/// On callback failure, subsequent callback invocations are short-circuited,
+/// `buffer` is left untouched, and the callback's non-zero status code is
+/// returned.
+#[unsafe(no_mangle)]
+pub extern "C" fn zne_run_em_sequence_with_context(
+    ptr: *const CZneMitigation,
+    gate_names: *const c_char,
+    hamiltonian: *const CHamiltonian,
+    estimator: CEstimatorWithContextFn,
+    user_data: *mut c_void,
+    buffer: *mut f64,
+    len: usize,
+) -> i32 {
+    zne_run_em_sequence_with_context_impl(
+        "zne_run_em_sequence_with_context",
+        ptr,
+        gate_names,
+        hamiltonian,
+        None,
+        estimator,
+        user_data,
+        buffer,
+        len,
+    )
+}
+
+/// Context-aware counterpart of [`zne_run_em_sequence_with_shots`].
+#[allow(clippy::too_many_arguments)]
+#[unsafe(no_mangle)]
+pub extern "C" fn zne_run_em_sequence_with_shots_with_context(
+    ptr: *const CZneMitigation,
+    gate_names: *const c_char,
+    hamiltonian: *const CHamiltonian,
+    shots: usize,
+    estimator: CEstimatorWithContextFn,
+    user_data: *mut c_void,
+    buffer: *mut f64,
+    len: usize,
+) -> i32 {
+    zne_run_em_sequence_with_context_impl(
+        "zne_run_em_sequence_with_shots_with_context",
+        ptr,
+        gate_names,
+        hamiltonian,
+        Some(shots),
+        estimator,
+        user_data,
+        buffer,
+        len,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn zne_run_em_sequence_with_context_impl(
+    api: &str,
+    ptr: *const CZneMitigation,
+    gate_names: *const c_char,
+    hamiltonian: *const CHamiltonian,
+    shots: Option<usize>,
+    estimator: CEstimatorWithContextFn,
+    user_data: *mut c_void,
+    buffer: *mut f64,
+    len: usize,
+) -> i32 {
+    crate::error::catch_ffi_i32(CqlibError::SimulationError as i32, || {
+        let Some(estimator_fn) = estimator else {
+            return set_last_error(
+                CqlibError::NullPtr as i32,
+                format!("{api}: estimator is null"),
+            );
+        };
+        if ptr.is_null() || hamiltonian.is_null() || buffer.is_null() {
+            return set_last_error(
+                CqlibError::NullPtr as i32,
+                format!("{api}: ptr, hamiltonian, or buffer is null"),
+            );
+        }
+        let gate_set = match parse_gate_set(gate_names) {
+            Ok(gate_set) => gate_set,
+            Err(()) => {
+                return set_last_error(
+                    CqlibError::ParseError as i32,
+                    format!("{api}: invalid gate_names"),
+                );
+            }
+        };
+        let zne = unsafe { (*std::ptr::addr_of!((*ptr).inner)).clone() };
+        if len != zne.noise_factors().len() {
+            return set_last_error(
+                CqlibError::InvalidParam as i32,
+                format!(
+                    "{api}: buffer len ({len}) does not match noise factor count ({})",
+                    zne.noise_factors().len()
+                ),
+            );
+        }
+        if let Err(code) = crate::error::validate_out_buffer(buffer, len) {
+            return code;
+        }
+        let hamiltonian = unsafe { (*hamiltonian).inner.clone() };
+        let _guard =
+            ActiveCallbackGuard::enter(unsafe { &*std::ptr::addr_of!((*ptr).active_callbacks) });
+        let ctx = EstimatorContext::new(estimator_fn, user_data);
+        let result = {
+            let closure = ctx.estimator();
+            zne.run_em_sequence_with_shots(gate_set.as_deref(), &hamiltonian, shots, &closure)
+        };
+        if let Some((code, msg)) = ctx.take_error() {
+            return set_last_error(code, format!("{api}: {msg}"));
+        }
+        match result {
+            Ok(sequence) => {
+                unsafe {
+                    std::ptr::copy_nonoverlapping(sequence.as_ptr(), buffer, len);
+                }
+                CqlibError::Ok as i32
+            }
+            Err(err) => set_last_error(em_error_code(&err), format!("{api}: {err}")),
         }
     })
 }

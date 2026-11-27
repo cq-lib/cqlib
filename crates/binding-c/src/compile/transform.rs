@@ -743,29 +743,41 @@ fn rule_kind_tag(kind: RuleKind) -> u8 {
 
 /// Parses a C array of standard-gate names into core instructions.
 ///
-/// Returns -1 on NULL entries, -4 on invalid UTF-8 or an unknown gate name.
+/// Returns -1 on NULL entries, -4 on invalid UTF-8 or an unknown gate name,
+/// or -8 on invalid slice/allocation bounds.
 pub(crate) fn standard_instructions_from_names(
     names: *const *const c_char,
     len: usize,
 ) -> Result<Vec<Instruction>, i32> {
-    if len == 0 {
-        return Ok(Vec::new());
+    let raw = unsafe { crate::error::checked_slice(names, len) }?;
+    let mut instructions = Vec::new();
+    if instructions.try_reserve_exact(len).is_err() {
+        return Err(crate::error::set_last_error(
+            CqlibError::InvalidParam as i32,
+            format!("standard_instructions_from_names: failed to allocate {len} entries"),
+        ));
     }
-    if names.is_null() {
-        return Err(CqlibError::NullPtr as i32);
-    }
-    let raw = unsafe { std::slice::from_raw_parts(names, len) };
-    let mut instructions = Vec::with_capacity(len);
-    for name in raw {
+    for &name in raw {
         if name.is_null() {
-            return Err(CqlibError::NullPtr as i32);
+            return Err(crate::error::set_last_error(
+                CqlibError::NullPtr as i32,
+                "standard_instructions_from_names: gate name entry is null",
+            ));
         }
-        let name = match unsafe { CStr::from_ptr(*name) }.to_str() {
+        let name = match unsafe { CStr::from_ptr(name) }.to_str() {
             Ok(name) => name,
-            Err(_) => return Err(CqlibError::ParseError as i32),
+            Err(_) => {
+                return Err(crate::error::set_last_error(
+                    CqlibError::ParseError as i32,
+                    "standard_instructions_from_names: invalid UTF-8 in gate name",
+                ));
+            }
         };
         let Some(gate) = standard_gate_from_name(name) else {
-            return Err(CqlibError::ParseError as i32);
+            return Err(crate::error::set_last_error(
+                CqlibError::ParseError as i32,
+                format!("standard_instructions_from_names: unknown standard gate '{name}'"),
+            ));
         };
         instructions.push(Instruction::Standard(gate));
     }

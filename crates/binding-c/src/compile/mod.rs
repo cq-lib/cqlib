@@ -52,21 +52,27 @@ pub const COMPILE_TARGET_BASIS: u8 = 1;
 pub const COMPILE_TARGET_DEVICE: u8 = 2;
 pub const COMPILE_TARGET_TOPOLOGY_BASIS: u8 = 3;
 
-/// C-side compile configuration.
+/// C-side compile configuration (passed by value to `compile` and
+/// `compiler_workflow_new`).
 ///
-/// For `Logical` targets, only `mode` is consulted.
-/// For `Basis` targets, the Rust side falls back to logical compilation
-/// (the binding does not parse `Instruction` from C; users should construct
-/// such targets from Rust or build them out-of-band). All fields are kept
-/// so the struct can be extended without breaking ABI.
+/// Only `COMPILE_TARGET_LOGICAL` is accepted by `compile` / `compile_with_policy`
+/// / `compiler_workflow_new*`; use `compile_with_basis`, `compile_with_device*`,
+/// or `compile_with_topology_basis` (and their `compiler_workflow_new_with_*`
+/// counterparts) for other targets.
+///
+/// `allow_dirty_ancilla`, `allow_clean_ancilla`, and `_reserved` are ABI-reserved
+/// padding/legacy fields and are currently ignored; pass a `CResourcePolicy*`
+/// to the `*_with_policy` / `*_with_basis` / `*_with_device*` /
+/// `*_with_topology_basis` entry points to configure ancillary-resource policy.
 #[repr(C)]
 pub struct CompileConfigC {
     /// One of `COMPILE_MODE_*`.
     pub mode: u8,
     /// One of `COMPILE_TARGET_*`.
     pub target: u8,
-    /// Reserved for future use (resource policy flags).
+    /// ABI-reserved legacy field (ignored; use `CResourcePolicy*`).
     pub allow_dirty_ancilla: u8,
+    /// ABI-reserved legacy field (ignored; use `CResourcePolicy*`).
     pub allow_clean_ancilla: u8,
     /// Reserved padding to keep the struct layout stable.
     pub _reserved: [u8; 4],

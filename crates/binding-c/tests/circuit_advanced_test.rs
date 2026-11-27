@@ -815,3 +815,239 @@ fn advanced_bindings_null_checks() {
     circuit_gate_free(ptr::null_mut());
     value_operation_free(ptr::null_mut());
 }
+
+#[test]
+fn unitary_gate_numeric_symbolic_circuit_and_control() {
+    use binding_c::circuit::{
+        CSymbolicComplex, circuit_cz, circuit_unitary_gate, circuit_z, param_symbol,
+        symbolic_complex_exp_i, symbolic_complex_free, symbolic_complex_one, symbolic_complex_zero,
+        symbolic_matrix_free, symbolic_matrix_new, unitary_gate_control, unitary_gate_free,
+        unitary_gate_from_circuit, unitary_gate_has_circuit, unitary_gate_has_matrix,
+        unitary_gate_has_symbolic_matrix, unitary_gate_label, unitary_gate_matrix_params,
+        unitary_gate_matrix_params_len, unitary_gate_new_numeric, unitary_gate_new_symbolic,
+        unitary_gate_num_params, unitary_gate_num_qubits, unitary_gate_resolve_matrix,
+        unitary_gate_resolve_matrix_len,
+    };
+    use binding_c::error::{CqlibStatus, cqlib_clear_error, cqlib_last_error_code};
+
+    let take_c_string = |p: *mut c_char| {
+        assert!(!p.is_null());
+        let s = unsafe { CStr::from_ptr(p) }.to_str().unwrap().to_string();
+        cqlib_string_free(p);
+        s
+    };
+
+    // 1. Numeric Pauli-X -> controlled CX.
+    let x_mat = [
+        Complex64::new(0.0, 0.0),
+        Complex64::new(1.0, 0.0),
+        Complex64::new(1.0, 0.0),
+        Complex64::new(0.0, 0.0),
+    ];
+    let label = cstr("MyX");
+    let ug = unitary_gate_new_numeric(label.as_ptr(), 1, x_mat.as_ptr(), 4);
+    assert!(!ug.is_null());
+    assert_eq!(take_c_string(unitary_gate_label(ug)), "MyX");
+    assert_eq!(unitary_gate_num_qubits(ug), 1);
+    assert_eq!(unitary_gate_num_params(ug), 0);
+    assert_eq!(unitary_gate_has_matrix(ug), 1);
+    assert_eq!(unitary_gate_has_symbolic_matrix(ug), 0);
+    assert_eq!(unitary_gate_has_circuit(ug), 0);
+    assert_eq!(unitary_gate_resolve_matrix_len(ug), 4);
+
+    let mut out = vec![Complex64::new(0.0, 0.0); 4];
+    assert_eq!(
+        unitary_gate_resolve_matrix(ug, ptr::null(), 0, out.as_mut_ptr(), 4),
+        0
+    );
+    for (a, b) in out.iter().zip(x_mat.iter()) {
+        assert!((*a - *b).norm() < 1e-12);
+    }
+
+    cqlib_clear_error();
+    assert!(unitary_gate_control(ug, 0).is_null());
+    assert_eq!(cqlib_last_error_code(), CqlibStatus::InvalidParam as i32);
+
+    let cug = unitary_gate_control(ug, 1);
+    assert!(!cug.is_null());
+    assert_eq!(unitary_gate_num_qubits(cug), 2);
+    assert_eq!(unitary_gate_has_matrix(cug), 1);
+
+    let c_custom = circuit_new(2);
+    let q = [0u32, 1u32];
+    assert_eq!(
+        circuit_unitary_gate(c_custom, cug, q.as_ptr(), 2, ptr::null(), 0),
+        0
+    );
+    let c_ref = circuit_new(2);
+    assert_eq!(circuit_cx(c_ref, 0, 1), 0);
+    assert_matrices_close(&matrix_of(c_custom), &matrix_of(c_ref));
+
+    circuit_free(c_custom);
+    circuit_free(c_ref);
+    unitary_gate_free(cug);
+    unitary_gate_free(ug);
+
+    // 2. Symbolic phase gate diag(1, exp(i*theta)) -> controlled CPhase.
+    let p_theta = cstr("theta");
+    let theta_param = param_symbol(p_theta.as_ptr());
+    let sc_one = symbolic_complex_one();
+    let sc_zero = symbolic_complex_zero();
+    let sc_exp = symbolic_complex_exp_i(theta_param);
+    let elems = [
+        sc_one as *const CSymbolicComplex,
+        sc_zero as *const CSymbolicComplex,
+        sc_zero as *const CSymbolicComplex,
+        sc_exp as *const CSymbolicComplex,
+    ];
+    let sm = symbolic_matrix_new(2, 2, elems.as_ptr(), 4);
+    assert!(!sm.is_null());
+    let pnames = [p_theta.as_ptr()];
+    let sym_label = cstr("Phase");
+    let sug = unitary_gate_new_symbolic(sym_label.as_ptr(), sm, pnames.as_ptr(), 1);
+    assert!(!sug.is_null());
+    assert_eq!(unitary_gate_has_matrix(sug), 0);
+    assert_eq!(unitary_gate_has_symbolic_matrix(sug), 1);
+    assert_eq!(unitary_gate_matrix_params_len(sug), 1);
+    let mut name_out: [*mut c_char; 1] = [ptr::null_mut()];
+    assert_eq!(unitary_gate_matrix_params(sug, name_out.as_mut_ptr(), 1), 1);
+    assert_eq!(take_c_string(name_out[0]), "theta");
+
+    let csug = unitary_gate_control(sug, 1);
+    assert!(!csug.is_null());
+    assert_eq!(unitary_gate_num_qubits(csug), 2);
+    assert_eq!(unitary_gate_num_params(csug), 1);
+    assert_eq!(unitary_gate_has_symbolic_matrix(csug), 1);
+    let val = [std::f64::consts::FRAC_PI_2];
+    let mut cmat = vec![Complex64::new(0.0, 0.0); 16];
+    assert_eq!(
+        unitary_gate_resolve_matrix(csug, val.as_ptr(), 1, cmat.as_mut_ptr(), 16),
+        0
+    );
+    assert!((cmat[15] - Complex64::new(0.0, 1.0)).norm() < 1e-12);
+
+    unitary_gate_free(csug);
+    unitary_gate_free(sug);
+    symbolic_matrix_free(sm);
+    symbolic_complex_free(sc_exp);
+    symbolic_complex_free(sc_zero);
+    symbolic_complex_free(sc_one);
+    param_free(theta_param);
+
+    // 3. Circuit-backed UnitaryGate -> control.
+    let def = circuit_new(1);
+    assert_eq!(circuit_z(def, 0), 0);
+    let cb_label = cstr("CircZ");
+    let cbg = unitary_gate_from_circuit(cb_label.as_ptr(), def);
+    assert!(!cbg.is_null());
+    assert_eq!(unitary_gate_has_circuit(cbg), 1);
+    assert_eq!(unitary_gate_has_matrix(cbg), 0);
+    let ccbg = unitary_gate_control(cbg, 1);
+    assert!(!ccbg.is_null());
+    assert_eq!(unitary_gate_has_matrix(ccbg), 1);
+    assert_eq!(unitary_gate_has_circuit(ccbg), 0);
+
+    let c_apply = circuit_new(2);
+    assert_eq!(
+        circuit_unitary_gate(c_apply, ccbg, q.as_ptr(), 2, ptr::null(), 0),
+        0
+    );
+    let c_cz = circuit_new(2);
+    assert_eq!(circuit_cz(c_cz, 0, 1), 0);
+    assert_matrices_close(&matrix_of(c_apply), &matrix_of(c_cz));
+
+    circuit_free(c_apply);
+    circuit_free(c_cz);
+    unitary_gate_free(ccbg);
+    unitary_gate_free(cbg);
+    circuit_free(def);
+}
+
+#[test]
+fn circuit_gate_with_signature_inverse_control_and_to_circuit() {
+    use binding_c::circuit::{
+        circuit_crz, circuit_gate_control, circuit_gate_inverse, circuit_gate_to_circuit,
+        circuit_rz_param, circuit_to_gate_with_signature, circuit_unitary_gate, param_from_double,
+        param_symbol, unitary_gate_free, unitary_gate_has_symbolic_matrix, unitary_gate_num_params,
+        unitary_gate_num_qubits,
+    };
+    use binding_c::compile::decompose_expand_definitions;
+
+    let body = circuit_new(1);
+    let theta_name = cstr("theta");
+    let p_theta = param_symbol(theta_name.as_ptr());
+    assert_eq!(circuit_rz_param(body, 0, p_theta), 0);
+
+    let unused_name = cstr("unused");
+    let sig = [unused_name.as_ptr(), theta_name.as_ptr()];
+    let gname = cstr("MyRz");
+    let cg = circuit_to_gate_with_signature(body, gname.as_ptr(), sig.as_ptr(), 2);
+    assert!(!cg.is_null());
+    assert_eq!(circuit_gate_num_params(cg), 2);
+    assert_eq!(circuit_gate_signature_params_len(cg), 2);
+
+    let cloned = circuit_gate_to_circuit(cg);
+    assert!(!cloned.is_null());
+    assert_eq!(circuit_num_qubits(cloned), 1);
+    assert_eq!(circuit_num_operations(cloned), 1);
+    circuit_free(cloned);
+
+    let inv = circuit_gate_inverse(cg);
+    assert!(!inv.is_null());
+    let inv_name_ptr = circuit_gate_name(inv);
+    assert_eq!(
+        unsafe { CStr::from_ptr(inv_name_ptr) }.to_str().unwrap(),
+        "MyRz_dg"
+    );
+    cqlib_string_free(inv_name_ptr);
+    assert_eq!(circuit_gate_num_params(inv), 2);
+
+    let p0 = param_from_double(99.0);
+    let p1 = param_from_double(0.7);
+    let args = [p0 as *const CParameter, p1 as *const CParameter];
+    let q0 = [0u32];
+    let c_id = circuit_new(1);
+    assert_eq!(
+        circuit_circuit_gate(c_id, cg, q0.as_ptr(), 1, args.as_ptr(), 2),
+        0
+    );
+    assert_eq!(
+        circuit_circuit_gate(c_id, inv, q0.as_ptr(), 1, args.as_ptr(), 2),
+        0
+    );
+    let c_id_expanded = decompose_expand_definitions(c_id);
+    assert!(!c_id_expanded.is_null());
+    let eye = vec![1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+    assert_matrices_close(&matrix_of(c_id_expanded), &eye);
+    circuit_free(c_id_expanded);
+
+    let ctrl_u = circuit_gate_control(cg, 1);
+    assert!(!ctrl_u.is_null());
+    assert_eq!(unitary_gate_num_qubits(ctrl_u), 2);
+    assert_eq!(unitary_gate_num_params(ctrl_u), 2);
+    assert_eq!(unitary_gate_has_symbolic_matrix(ctrl_u), 1);
+
+    let c_ctrl = circuit_new(2);
+    let q01 = [0u32, 1u32];
+    assert_eq!(
+        circuit_unitary_gate(c_ctrl, ctrl_u, q01.as_ptr(), 2, args.as_ptr(), 2),
+        0
+    );
+    let c_ctrl_bound = circuit_assign_params(c_ctrl, ptr::null());
+    assert!(!c_ctrl_bound.is_null());
+    let c_crz = circuit_new(2);
+    assert_eq!(circuit_crz(c_crz, 0, 1, 0.7), 0);
+    assert_matrices_close(&matrix_of(c_ctrl_bound), &matrix_of(c_crz));
+    circuit_free(c_ctrl_bound);
+
+    circuit_free(c_ctrl);
+    circuit_free(c_crz);
+    unitary_gate_free(ctrl_u);
+    circuit_free(c_id);
+    param_free(p0);
+    param_free(p1);
+    circuit_gate_free(inv);
+    circuit_gate_free(cg);
+    param_free(p_theta);
+    circuit_free(body);
+}

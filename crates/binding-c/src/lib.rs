@@ -23,7 +23,10 @@ pub mod ir;
 pub mod qis;
 pub mod visualization;
 
-pub use error::cqlib_string_free;
+pub use error::{
+    CQLIB_ABI_VERSION, CqlibStatus, cqlib_abi_version, cqlib_clear_error, cqlib_last_error_code,
+    cqlib_last_error_message, cqlib_status_string, cqlib_string_free, cqlib_version_string,
+};
 
 // Compile-time ABI layout verification for `num_complex::Complex64` against
 // the `typedef struct Complex64 { double re; double im; } Complex64;` emitted

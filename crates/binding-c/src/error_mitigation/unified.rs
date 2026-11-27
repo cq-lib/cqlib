@@ -13,12 +13,16 @@
 //! C ABI for the unified `ErrorMitigation` facade.
 
 use crate::circuit::CCircuit;
-use crate::error::CqlibError;
-use crate::error_mitigation::{CErrorMitigation, CEstimatorFn};
+use crate::error::{CqlibError, byte_ranges_overlap, set_last_error, validate_out_buffer};
+use crate::error_mitigation::{
+    CErrorMitigation, CEstimatorFn, CEstimatorWithContextFn, CallbackGuard, EstimatorContext,
+};
 use crate::qis::CHamiltonian;
 use cqlib_core::error_mitigation::{
     ErrorMitigation, MitigationMethod, ProcessArgs, RunArgs, VirtualDistillationConfig, ZneConfig,
 };
+use std::ffi::c_void;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Mitigation method tags for `error_mitigation_new`.
 ///
@@ -39,16 +43,6 @@ pub const MITIGATION_VIRTUAL_DISTILLATION: u8 = 1;
 pub const PROCESS_ZNE_POLYNOMIAL: u8 = 0;
 pub const PROCESS_ZNE_EXPONENTIAL: u8 = 1;
 pub const PROCESS_VIRTUAL_DISTILLATION: u8 = 2;
-
-use std::cell::Cell;
-
-struct CallbackGuard<'a>(&'a Cell<bool>);
-
-impl Drop for CallbackGuard<'_> {
-    fn drop(&mut self) {
-        self.0.set(false);
-    }
-}
 
 /// Creates a mitigation pipeline over `circuit`.
 ///
@@ -92,7 +86,7 @@ pub extern "C" fn error_mitigation_new(
         match ErrorMitigation::new(circuit, mitigation_method) {
             Ok(inner) => Box::into_raw(Box::new(CErrorMitigation {
                 inner,
-                in_callback: Cell::new(false),
+                in_callback: AtomicBool::new(false),
             })),
             Err(_) => std::ptr::null_mut(),
         }
@@ -104,7 +98,11 @@ pub extern "C" fn error_mitigation_new(
 pub extern "C" fn error_mitigation_free(ptr: *mut CErrorMitigation) {
     if !ptr.is_null() {
         // Refuse to free while a callback is actively borrowing this handle.
-        if unsafe { (*ptr).in_callback.get() } {
+        if unsafe { (*std::ptr::addr_of!((*ptr).in_callback)).load(Ordering::Acquire) } {
+            set_last_error(
+                CqlibError::InvalidParam as i32,
+                "error_mitigation_free: cannot free handle while estimator callback is active",
+            );
             return;
         }
         unsafe {
@@ -142,9 +140,13 @@ pub extern "C" fn error_mitigation_run(
             return CqlibError::NullPtr as i32;
         }
         let in_cb = unsafe { &*std::ptr::addr_of!((*ptr).in_callback) };
-        if in_cb.get() {
+        if in_cb
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+        {
             return CqlibError::InvalidParam as i32;
         }
+        let _guard = CallbackGuard(in_cb);
         let run_args = match method {
             MITIGATION_ZNE => RunArgs::Zne {
                 gate_set: None,
@@ -156,8 +158,6 @@ pub extern "C" fn error_mitigation_run(
             },
             _ => return CqlibError::InvalidParam as i32,
         };
-        in_cb.set(true);
-        let _guard = CallbackGuard(in_cb);
         // Snapshot Hamiltonian so freeing the caller's handle inside the
         // callback cannot cause UAF.
         let hamiltonian_owned = unsafe { (*hamiltonian).inner.clone() };
@@ -167,7 +167,93 @@ pub extern "C" fn error_mitigation_run(
         let estimator = crate::error_mitigation::wrap_estimator(estimator_fn);
         match inner.run(&hamiltonian_owned, run_args, &estimator) {
             Ok(()) => 0,
-            Err(_) => CqlibError::SimulationError as i32,
+            Err(err) => set_last_error(
+                CqlibError::SimulationError as i32,
+                format!("error_mitigation_run: {err}"),
+            ),
+        }
+    })
+}
+
+/// Context-aware counterpart of [`error_mitigation_run`] accepting a
+/// status-returning [`CEstimatorWithContextFn`] and opaque `user_data`.
+///
+/// If the estimator callback returns a non-zero status code (or returns `0`
+/// without writing a finite expectation), remaining circuit executions are
+/// short-circuited, the pipeline state is rolled back so the caller may retry,
+/// the diagnostic message is recorded in thread-local last error, and the
+/// status code is returned directly.
+#[unsafe(no_mangle)]
+pub extern "C" fn error_mitigation_run_with_context(
+    ptr: *mut CErrorMitigation,
+    method: u8,
+    hamiltonian: *const CHamiltonian,
+    shots_a: usize,
+    shots_b: usize,
+    estimator: CEstimatorWithContextFn,
+    user_data: *mut c_void,
+) -> i32 {
+    crate::error::catch_ffi_i32(CqlibError::SimulationError as i32, || {
+        let Some(estimator_fn) = estimator else {
+            return set_last_error(
+                CqlibError::NullPtr as i32,
+                "error_mitigation_run_with_context: estimator is null",
+            );
+        };
+        if ptr.is_null() || hamiltonian.is_null() {
+            return set_last_error(
+                CqlibError::NullPtr as i32,
+                "error_mitigation_run_with_context: ptr or hamiltonian is null",
+            );
+        }
+        let in_cb = unsafe { &*std::ptr::addr_of!((*ptr).in_callback) };
+        if in_cb
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+        {
+            return set_last_error(
+                CqlibError::InvalidParam as i32,
+                "error_mitigation_run_with_context: reentrant or concurrent call on active handle",
+            );
+        }
+        let _guard = CallbackGuard(in_cb);
+        let run_args = match method {
+            MITIGATION_ZNE => RunArgs::Zne {
+                gate_set: None,
+                shots: if shots_a > 0 { Some(shots_a) } else { None },
+            },
+            MITIGATION_VIRTUAL_DISTILLATION => RunArgs::VirtualDistillation {
+                shots_numerator: shots_a,
+                shots_denominator: shots_b,
+            },
+            _ => {
+                return set_last_error(
+                    CqlibError::InvalidParam as i32,
+                    format!("error_mitigation_run_with_context: invalid method tag {method}"),
+                );
+            }
+        };
+        let hamiltonian_owned = unsafe { (*hamiltonian).inner.clone() };
+        let inner = unsafe { &mut *std::ptr::addr_of_mut!((*ptr).inner) };
+        let checkpoint = inner.clone();
+        let ctx = EstimatorContext::new(estimator_fn, user_data);
+        let result = {
+            let closure = ctx.estimator();
+            inner.run(&hamiltonian_owned, run_args, &closure)
+        };
+        if let Some((code, msg)) = ctx.take_error() {
+            *inner = checkpoint;
+            return set_last_error(code, format!("error_mitigation_run_with_context: {msg}"));
+        }
+        match result {
+            Ok(()) => 0,
+            Err(err) => {
+                *inner = checkpoint;
+                set_last_error(
+                    CqlibError::SimulationError as i32,
+                    format!("error_mitigation_run_with_context: {err}"),
+                )
+            }
         }
     })
 }
@@ -188,10 +274,33 @@ pub extern "C" fn error_mitigation_get_mitigated(
 ) -> i32 {
     crate::error::catch_ffi_i32(CqlibError::SimulationError as i32, || {
         if ptr.is_null() || out_expectation.is_null() || out_variance.is_null() {
-            return CqlibError::NullPtr as i32;
+            return set_last_error(
+                CqlibError::NullPtr as i32,
+                "error_mitigation_get_mitigated: null argument",
+            );
         }
-        if unsafe { (*std::ptr::addr_of!((*ptr).in_callback)).get() } {
-            return CqlibError::InvalidParam as i32;
+        if let Err(code) = validate_out_buffer(out_expectation, 1) {
+            return code;
+        }
+        if let Err(code) = validate_out_buffer(out_variance, 1) {
+            return code;
+        }
+        if byte_ranges_overlap(
+            out_expectation.cast::<u8>(),
+            std::mem::size_of::<f64>(),
+            out_variance.cast::<u8>(),
+            std::mem::size_of::<f64>(),
+        ) {
+            return set_last_error(
+                CqlibError::InvalidParam as i32,
+                "error_mitigation_get_mitigated: out_expectation and out_variance overlap",
+            );
+        }
+        if unsafe { (*std::ptr::addr_of!((*ptr).in_callback)).load(Ordering::Acquire) } {
+            return set_last_error(
+                CqlibError::InvalidParam as i32,
+                "error_mitigation_get_mitigated: cannot read while estimator callback is active",
+            );
         }
         let inner = unsafe { &mut *std::ptr::addr_of_mut!((*ptr).inner) };
         let process_args = match process_method {
@@ -204,17 +313,28 @@ pub extern "C" fn error_mitigation_get_mitigated(
                 degree: if degree > 0 { Some(degree) } else { None },
             },
             PROCESS_VIRTUAL_DISTILLATION => ProcessArgs::VirtualDistillation,
-            _ => return CqlibError::InvalidParam as i32,
+            _ => {
+                return set_last_error(
+                    CqlibError::InvalidParam as i32,
+                    format!(
+                        "error_mitigation_get_mitigated: invalid process_method {process_method}"
+                    ),
+                );
+            }
         };
         match inner.get_mitigated(process_args) {
             Ok(result) => {
+                let variance = result.variance.unwrap_or(f64::NAN);
                 unsafe {
-                    *out_expectation = result.expectation;
-                    *out_variance = result.variance.unwrap_or(f64::NAN);
+                    std::ptr::write(out_expectation, result.expectation);
+                    std::ptr::write(out_variance, variance);
                 }
                 0
             }
-            Err(_) => CqlibError::SimulationError as i32,
+            Err(err) => set_last_error(
+                CqlibError::SimulationError as i32,
+                format!("error_mitigation_get_mitigated: {err}"),
+            ),
         }
     })
 }

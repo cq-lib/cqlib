@@ -657,3 +657,293 @@ fn test_virtual_distillation_run_vd_sampling() {
     virtual_distillation_free(vd);
     circuit_free(circuit);
 }
+
+struct MockEstimatorState {
+    calls: usize,
+    fail_on_call: Option<usize>,
+    fail_code: i32,
+    leave_nan: bool,
+    value: f64,
+}
+
+extern "C" fn mock_ctx_estimator(
+    _circuit: *const binding_c::circuit::CCircuit,
+    _hamiltonian: *const binding_c::qis::CHamiltonian,
+    _shots: usize,
+    expectation: *mut f64,
+    variance: *mut f64,
+    user_data: *mut std::ffi::c_void,
+) -> i32 {
+    let state = unsafe { &mut *(user_data as *mut MockEstimatorState) };
+    state.calls += 1;
+    if state.fail_on_call == Some(state.calls) {
+        return state.fail_code;
+    }
+    if !state.leave_nan {
+        unsafe {
+            *expectation = state.value;
+            *variance = 0.01;
+        }
+    }
+    0
+}
+
+#[test]
+fn test_error_mitigation_with_context_short_circuit_and_rollback() {
+    use binding_c::error::{CqlibStatus, cqlib_last_error_code};
+
+    let c = circuit_new(1);
+    assert_eq!(circuit_h(c, 0), 0);
+    let h = hamiltonian_new(1);
+    let pauli = pauli_string_parse(c"Z".as_ptr() as *const c_char);
+    assert_eq!(hamiltonian_add_term(h, pauli, 1.0, 0.0), 0);
+    pauli_string_free(pauli);
+    let levels = [0i32, 1, 2];
+
+    // 1. Unified ZNE: fail on call #2 -> short-circuits call #3, rolls back state, retry succeeds.
+    let em = error_mitigation_new(c, MITIGATION_ZNE, levels.as_ptr(), levels.len(), 0);
+    assert!(!em.is_null());
+    let mut state = MockEstimatorState {
+        calls: 0,
+        fail_on_call: Some(2),
+        fail_code: -1001,
+        leave_nan: false,
+        value: 0.5,
+    };
+    let rc = error_mitigation_run_with_context(
+        em,
+        MITIGATION_ZNE,
+        h,
+        100,
+        0,
+        Some(mock_ctx_estimator),
+        (&mut state as *mut MockEstimatorState).cast(),
+    );
+    assert_eq!(rc, -1001);
+    assert_eq!(state.calls, 2);
+    assert_eq!(cqlib_last_error_code(), -1001);
+
+    let mut out_exp = -1.0;
+    let mut out_var = -1.0;
+    assert_ne!(
+        error_mitigation_get_mitigated(em, PROCESS_ZNE_POLYNOMIAL, 1, &mut out_exp, &mut out_var),
+        0
+    );
+
+    state.calls = 0;
+    state.fail_on_call = None;
+    assert_eq!(
+        error_mitigation_run_with_context(
+            em,
+            MITIGATION_ZNE,
+            h,
+            100,
+            0,
+            Some(mock_ctx_estimator),
+            (&mut state as *mut MockEstimatorState).cast(),
+        ),
+        0
+    );
+    assert_eq!(state.calls, 3);
+    assert_eq!(
+        error_mitigation_get_mitigated(em, PROCESS_ZNE_POLYNOMIAL, 1, &mut out_exp, &mut out_var),
+        0
+    );
+    assert!((out_exp - 0.5).abs() < 1e-9);
+    error_mitigation_free(em);
+
+    // 2. ZNE standalone: returning 0 without writing finite expectation -> -7, buffer untouched.
+    let zne = zne_mitigation_new(c, levels.as_ptr(), levels.len());
+    let mut buf = [42.0f64; 3];
+    state.calls = 0;
+    state.leave_nan = true;
+    assert_eq!(
+        zne_run_em_sequence_with_shots_with_context(
+            zne,
+            std::ptr::null(),
+            h,
+            256,
+            Some(mock_ctx_estimator),
+            (&mut state as *mut MockEstimatorState).cast(),
+            buf.as_mut_ptr(),
+            3,
+        ),
+        CqlibStatus::SimulationError as i32
+    );
+    assert_eq!(state.calls, 1);
+    assert_eq!(buf, [42.0; 3]);
+
+    state.calls = 0;
+    state.leave_nan = false;
+    assert_eq!(
+        zne_run_em_sequence_with_context(
+            zne,
+            std::ptr::null(),
+            h,
+            Some(mock_ctx_estimator),
+            (&mut state as *mut MockEstimatorState).cast(),
+            buf.as_mut_ptr(),
+            3,
+        ),
+        0
+    );
+    assert_eq!(buf, [0.5; 3]);
+    zne_mitigation_free(zne);
+
+    // 3. VD standalone: overlapping output buffers rejected; callback failure leaves sentinels intact.
+    let vd = virtual_distillation_new(c, 2);
+    let mut mean = 77.0f64;
+    let mut var = 88.0f64;
+    assert_eq!(
+        virtual_distillation_run_denominator_circuit_with_context(
+            vd,
+            100,
+            Some(mock_ctx_estimator),
+            (&mut state as *mut MockEstimatorState).cast(),
+            &mut mean,
+            &mut mean,
+        ),
+        CqlibStatus::InvalidParam as i32
+    );
+    state.calls = 0;
+    state.fail_on_call = Some(1);
+    state.fail_code = 42;
+    assert_eq!(
+        virtual_distillation_run_vd_with_context(
+            vd,
+            h,
+            100,
+            100,
+            Some(mock_ctx_estimator),
+            (&mut state as *mut MockEstimatorState).cast(),
+            &mut mean,
+            &mut var,
+        ),
+        42
+    );
+    assert_eq!(state.calls, 1);
+    assert_eq!(mean, 77.0);
+    assert_eq!(var, 88.0);
+
+    state.calls = 0;
+    state.fail_on_call = None;
+    state.value = 0.8;
+    assert_eq!(
+        virtual_distillation_run_numerator_circuit_with_context(
+            vd,
+            h,
+            100,
+            Some(mock_ctx_estimator),
+            (&mut state as *mut MockEstimatorState).cast(),
+            &mut mean,
+            &mut var,
+        ),
+        0
+    );
+    assert!((mean - 0.8).abs() < 1e-12);
+
+    // Infinite variance from callback is rejected; sentinel outputs remain intact.
+    extern "C" fn inf_var_estimator(
+        _circuit: *const binding_c::circuit::CCircuit,
+        _hamiltonian: *const binding_c::qis::CHamiltonian,
+        _shots: usize,
+        expectation: *mut f64,
+        variance: *mut f64,
+        _user_data: *mut std::ffi::c_void,
+    ) -> i32 {
+        unsafe {
+            *expectation = 0.5;
+            *variance = f64::INFINITY;
+        }
+        0
+    }
+    mean = 11.0;
+    var = 22.0;
+    assert_eq!(
+        virtual_distillation_run_numerator_circuit_with_context(
+            vd,
+            h,
+            100,
+            Some(inf_var_estimator),
+            std::ptr::null_mut(),
+            &mut mean,
+            &mut var,
+        ),
+        CqlibStatus::SimulationError as i32
+    );
+    assert_eq!(mean, 11.0);
+    assert_eq!(var, 22.0);
+
+    // Finite numerator/denominator whose quotient overflows to +inf is rejected.
+    extern "C" fn overflow_vd_estimator(
+        _circuit: *const binding_c::circuit::CCircuit,
+        _hamiltonian: *const binding_c::qis::CHamiltonian,
+        _shots: usize,
+        expectation: *mut f64,
+        variance: *mut f64,
+        user_data: *mut std::ffi::c_void,
+    ) -> i32 {
+        let count = unsafe { &mut *(user_data as *mut usize) };
+        *count += 1;
+        unsafe {
+            *expectation = if *count == 1 {
+                f64::MAX
+            } else {
+                f64::MIN_POSITIVE
+            };
+            *variance = 0.0;
+        }
+        0
+    }
+    let mut call_idx = 0usize;
+    assert_eq!(
+        virtual_distillation_run_vd_with_context(
+            vd,
+            h,
+            100,
+            100,
+            Some(overflow_vd_estimator),
+            (&mut call_idx as *mut usize).cast(),
+            &mut mean,
+            &mut var,
+        ),
+        CqlibStatus::SimulationError as i32
+    );
+    assert_eq!(mean, 11.0);
+    assert_eq!(var, 22.0);
+
+    // Attempted free/mutation from inside active callback is safely rejected.
+    extern "C" fn reentrant_vd_free_estimator(
+        _circuit: *const binding_c::circuit::CCircuit,
+        _hamiltonian: *const binding_c::qis::CHamiltonian,
+        _shots: usize,
+        expectation: *mut f64,
+        variance: *mut f64,
+        user_data: *mut std::ffi::c_void,
+    ) -> i32 {
+        let handle = user_data as *mut CVirtualDistillation;
+        virtual_distillation_free(handle);
+        assert_eq!(virtual_distillation_set_copies(handle, 3), -8);
+        unsafe {
+            *expectation = 0.5;
+            *variance = 0.01;
+        }
+        0
+    }
+    assert_eq!(
+        virtual_distillation_run_denominator_circuit_with_context(
+            vd,
+            100,
+            Some(reentrant_vd_free_estimator),
+            vd.cast(),
+            &mut mean,
+            &mut var,
+        ),
+        0
+    );
+    assert_eq!(virtual_distillation_copies(vd), 2);
+    virtual_distillation_free(vd);
+
+    hamiltonian_free(h);
+    circuit_free(c);
+}
