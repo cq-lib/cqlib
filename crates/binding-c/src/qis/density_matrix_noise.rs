@@ -606,32 +606,48 @@ pub extern "C" fn density_matrix_noise_apply_unitary_gate(
     matrix: *const Complex64,
     matrix_dim: usize,
 ) -> i32 {
-    if ptr.is_null() || matrix.is_null() || qubits.is_null() {
-        return CqlibError::NullPtr as i32;
-    }
-    if qubit_len == 0 || matrix_dim == 0 {
-        return CqlibError::InvalidParam as i32;
-    }
-    let wrapper = unsafe { &mut *ptr };
-    let qs: Result<Vec<usize>, i32> = unsafe { std::slice::from_raw_parts(qubits, qubit_len) }
-        .iter()
-        .map(|&q| check_qubit(num_qubits_of(wrapper), q))
-        .collect();
-    let qs = match qs {
-        Ok(qs) => qs,
-        Err(code) => return code,
-    };
-    let expected_len = matrix_dim * matrix_dim;
-    let flat = unsafe { std::slice::from_raw_parts(matrix, expected_len) };
-    let mat = match Array2::from_shape_vec((matrix_dim, matrix_dim), flat.to_vec()) {
-        Ok(m) => m,
-        Err(_) => return CqlibError::InvalidParam as i32,
-    };
-    wrapper
-        .inner
-        .apply_unitary_gate(&qs, &mat)
-        .map_err(map_err)
-        .map_or_else(|e| e, |_| 0)
+    crate::error::catch_ffi_i32(CqlibError::SimulationError as i32, || {
+        if ptr.is_null() || matrix.is_null() || qubits.is_null() {
+            return CqlibError::NullPtr as i32;
+        }
+        if qubit_len == 0 || matrix_dim == 0 {
+            return CqlibError::InvalidParam as i32;
+        }
+        let expected_dim = qubit_len
+            .try_into()
+            .ok()
+            .and_then(|shift: u32| 1usize.checked_shl(shift));
+        if expected_dim != Some(matrix_dim) {
+            return CqlibError::InvalidParam as i32;
+        }
+        let wrapper = unsafe { &mut *ptr };
+        let q_slice = match unsafe { crate::error::checked_slice(qubits, qubit_len) } {
+            Ok(slice) => slice,
+            Err(code) => return code,
+        };
+        let qs: Result<Vec<usize>, i32> = q_slice
+            .iter()
+            .map(|&q| check_qubit(num_qubits_of(wrapper), q))
+            .collect();
+        let qs = match qs {
+            Ok(qs) => qs,
+            Err(code) => return code,
+        };
+        let flat = match unsafe { crate::error::checked_mul_slice(matrix, matrix_dim, matrix_dim) }
+        {
+            Ok(slice) => slice,
+            Err(code) => return code,
+        };
+        let mat = match Array2::from_shape_vec((matrix_dim, matrix_dim), flat.to_vec()) {
+            Ok(m) => m,
+            Err(_) => return CqlibError::InvalidParam as i32,
+        };
+        wrapper
+            .inner
+            .apply_unitary_gate(&qs, &mat)
+            .map_err(map_err)
+            .map_or_else(|e| e, |_| 0)
+    })
 }
 
 /// Return the number of basis-state probabilities (2^N), or 0 for NULL.

@@ -24,6 +24,46 @@ fn bitstring_key(outcome: &Outcome, num_qubits: usize) -> String {
     outcome.to_bitstring(num_qubits)
 }
 
+/// Parses parallel `bitstrings`/`counts` arrays into an `Outcome -> usize` map,
+/// enforcing exact bitstring width (`== num_qubits`), `usize::try_from`, and
+/// checked accumulation against overflow.
+fn parse_counts_map(
+    num_qubits: usize,
+    bitstrings: *const *const c_char,
+    counts: *const u64,
+    num_entries: usize,
+) -> Result<HashMap<Outcome, usize>, i32> {
+    let bits_slice = unsafe { crate::error::checked_slice(bitstrings, num_entries) }?;
+    let counts_slice = unsafe { crate::error::checked_slice(counts, num_entries) }?;
+    let mut map: HashMap<Outcome, usize> = HashMap::new();
+    let mut total_count: usize = 0;
+    for (&raw, &raw_count) in bits_slice.iter().zip(counts_slice.iter()) {
+        if raw.is_null() {
+            return Err(CqlibError::NullPtr as i32);
+        }
+        let bits = match unsafe { CStr::from_ptr(raw) }.to_str() {
+            Ok(s) => s,
+            Err(_) => return Err(CqlibError::ParseError as i32),
+        };
+        if bits.len() != num_qubits {
+            return Err(CqlibError::InvalidParam as i32);
+        }
+        let outcome = match Outcome::from_bitstring(bits) {
+            Ok(o) => o,
+            Err(_) => return Err(CqlibError::ParseError as i32),
+        };
+        let count = usize::try_from(raw_count).map_err(|_| CqlibError::InvalidParam as i32)?;
+        total_count = total_count
+            .checked_add(count)
+            .ok_or(CqlibError::InvalidParam as i32)?;
+        let entry = map.entry(outcome).or_insert(0);
+        *entry = entry
+            .checked_add(count)
+            .ok_or(CqlibError::InvalidParam as i32)?;
+    }
+    Ok(map)
+}
+
 /// Creates a completed execution result from measurement counts.
 ///
 /// `bitstrings` and `counts` are parallel arrays of length `num_entries`;
@@ -38,33 +78,28 @@ pub extern "C" fn execution_result_from_counts(
     counts: *const u64,
     num_entries: usize,
 ) -> *mut CExecutionResult {
-    if task_id.is_null() || (num_entries > 0 && (bitstrings.is_null() || counts.is_null())) {
-        return std::ptr::null_mut();
-    }
-    let task_id = match unsafe { CStr::from_ptr(task_id) }.to_str() {
-        Ok(s) => s.to_string(),
-        Err(_) => return std::ptr::null_mut(),
-    };
-    let mut map: HashMap<Outcome, usize> = HashMap::new();
-    for i in 0..num_entries {
-        let raw = unsafe { *bitstrings.add(i) };
-        if raw.is_null() {
+    crate::error::catch_ffi_ptr(|| {
+        if task_id.is_null() {
             return std::ptr::null_mut();
         }
-        let bits = match unsafe { CStr::from_ptr(raw) }.to_str() {
-            Ok(s) => s,
+        let Ok(num_qubits_u32) = u32::try_from(num_qubits) else {
+            return std::ptr::null_mut();
+        };
+        let task_id = match unsafe { CStr::from_ptr(task_id) }.to_str() {
+            Ok(s) => s.to_string(),
             Err(_) => return std::ptr::null_mut(),
         };
-        let outcome = match Outcome::from_bitstring(bits) {
-            Ok(o) => o,
-            Err(_) => return std::ptr::null_mut(),
+        let Ok(map) = parse_counts_map(num_qubits, bitstrings, counts, num_entries) else {
+            return std::ptr::null_mut();
         };
-        let count = unsafe { *counts.add(i) } as usize;
-        *map.entry(outcome).or_insert(0) += count;
-    }
-    let qubits: Vec<Qubit> = (0..num_qubits as u32).map(Qubit::new).collect();
-    let result = ExecutionResult::from_counts(task_id, qubits, shots, num_qubits, None, map);
-    Box::into_raw(Box::new(CExecutionResult { inner: result }))
+        let mut qubits = Vec::new();
+        if qubits.try_reserve_exact(num_qubits).is_err() {
+            return std::ptr::null_mut();
+        }
+        qubits.extend((0..num_qubits_u32).map(Qubit::new));
+        let result = ExecutionResult::from_counts(task_id, qubits, shots, num_qubits, None, map);
+        Box::into_raw(Box::new(CExecutionResult { inner: result }))
+    })
 }
 
 /// Frees an execution result. NULL is allowed.
@@ -230,15 +265,16 @@ pub extern "C" fn execution_result_new(
             Err(_) => return std::ptr::null_mut(),
         }
     };
-    let qubits: Vec<Qubit> = if num_qubits == 0 {
-        Vec::new()
-    } else {
-        unsafe { std::slice::from_raw_parts(qubits, num_qubits) }
-            .iter()
-            .map(|&q| Qubit::new(q))
-            .collect()
+    let raw_qubits = match unsafe { crate::error::checked_slice(qubits, num_qubits) } {
+        Ok(slice) => slice,
+        Err(_) => return std::ptr::null_mut(),
     };
-    let result = ExecutionResult::new(task_id, qubits, shots, num_qubits, backend, None);
+    let mut qubits_vec = Vec::new();
+    if qubits_vec.try_reserve_exact(num_qubits).is_err() {
+        return std::ptr::null_mut();
+    }
+    qubits_vec.extend(raw_qubits.iter().map(|&q| Qubit::new(q)));
+    let result = ExecutionResult::new(task_id, qubits_vec, shots, num_qubits, backend, None);
     Box::into_raw(Box::new(CExecutionResult { inner: result }))
 }
 
@@ -266,29 +302,19 @@ pub extern "C" fn execution_result_finish(
     counts: *const u64,
     num_entries: usize,
 ) -> i32 {
-    if ptr.is_null() || (num_entries > 0 && (bitstrings.is_null() || counts.is_null())) {
-        return CqlibError::NullPtr as i32;
-    }
-    let mut map: HashMap<Outcome, usize> = HashMap::new();
-    for i in 0..num_entries {
-        let raw = unsafe { *bitstrings.add(i) };
-        if raw.is_null() {
+    crate::error::catch_ffi_i32(CqlibError::InvalidParam as i32, || {
+        if ptr.is_null() {
             return CqlibError::NullPtr as i32;
         }
-        let bits = match unsafe { CStr::from_ptr(raw) }.to_str() {
-            Ok(s) => s,
-            Err(_) => return CqlibError::ParseError as i32,
+        let num_qubits = unsafe { (*ptr).inner.num_qubits() };
+        let map = match parse_counts_map(num_qubits, bitstrings, counts, num_entries) {
+            Ok(map) => map,
+            Err(code) => return code,
         };
-        let outcome = match Outcome::from_bitstring(bits) {
-            Ok(o) => o,
-            Err(_) => return CqlibError::ParseError as i32,
-        };
-        let count = unsafe { *counts.add(i) } as usize;
-        *map.entry(outcome).or_insert(0) += count;
-    }
-    let wrapper = unsafe { &mut *ptr };
-    wrapper.inner.finish(map, None);
-    CqlibError::Ok as i32
+        let wrapper = unsafe { &mut *ptr };
+        wrapper.inner.finish(map, None);
+        CqlibError::Ok as i32
+    })
 }
 
 /// Marks the job as failed with an error message and code.

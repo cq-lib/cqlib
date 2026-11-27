@@ -172,9 +172,11 @@ pub extern "C" fn symbolic_matrix_evaluate(
             if len < count {
                 return -8;
             }
-            let slice = unsafe { std::slice::from_raw_parts_mut(buffer, count) };
-            for (slot, value) in slice.iter_mut().zip(out.iter()) {
-                *slot = *value;
+            if let Err(code) = crate::error::validate_out_buffer(buffer, count) {
+                return code;
+            }
+            for (i, value) in out.iter().enumerate() {
+                unsafe { std::ptr::write(buffer.add(i), *value) };
             }
             0
         }
@@ -703,11 +705,17 @@ pub extern "C" fn symbolic_matrix_apply_gate(
         Ok(bits) => bits,
         Err(()) => return -8,
     };
-    match core_apply_gate_to_matrix(
-        unsafe { &mut (*ptr).inner },
-        unsafe { &(*gate).inner },
-        &bits,
-    ) {
+    let res = if std::ptr::eq(ptr, gate) {
+        let cloned = unsafe { (*gate).inner.clone() };
+        core_apply_gate_to_matrix(unsafe { &mut (*ptr).inner }, &cloned, &bits)
+    } else {
+        core_apply_gate_to_matrix(
+            unsafe { &mut (*ptr).inner },
+            unsafe { &(*gate).inner },
+            &bits,
+        )
+    };
+    match res {
         Ok(()) => 0,
         Err(_) => -3,
     }
@@ -755,8 +763,17 @@ pub extern "C" fn symbolic_matrix_apply_single_qubit_gate(
     if ptr.is_null() || gate.is_null() {
         return -1;
     }
+    let self_alias = std::ptr::eq(ptr, gate);
+    let cloned = if self_alias {
+        Some(unsafe { (*gate).inner.clone() })
+    } else {
+        None
+    };
     let inner = unsafe { &mut (*ptr).inner };
-    let target = unsafe { &(*gate).inner };
+    let target = match &cloned {
+        Some(c) => c,
+        None => unsafe { &(*gate).inner },
+    };
     if target.nrows() != 2
         || target.ncols() != 2
         || !inner.nrows().is_power_of_two()
@@ -805,8 +822,17 @@ pub extern "C" fn symbolic_matrix_apply_two_qubit_gate(
     if ptr.is_null() || gate.is_null() {
         return -1;
     }
+    let self_alias = std::ptr::eq(ptr, gate);
+    let cloned = if self_alias {
+        Some(unsafe { (*gate).inner.clone() })
+    } else {
+        None
+    };
     let inner = unsafe { &mut (*ptr).inner };
-    let target = unsafe { &(*gate).inner };
+    let target = match &cloned {
+        Some(c) => c,
+        None => unsafe { &(*gate).inner },
+    };
     if target.nrows() != 4 || target.ncols() != 4 || !inner.nrows().is_power_of_two() {
         return -8;
     }
@@ -860,8 +886,17 @@ pub extern "C" fn symbolic_matrix_apply_general_gate(
     if ptr.is_null() || gate.is_null() {
         return -1;
     }
+    let self_alias = std::ptr::eq(ptr, gate);
+    let cloned = if self_alias {
+        Some(unsafe { (*gate).inner.clone() })
+    } else {
+        None
+    };
     let inner = unsafe { &mut (*ptr).inner };
-    let target = unsafe { &(*gate).inner };
+    let target = match &cloned {
+        Some(c) => c,
+        None => unsafe { &(*gate).inner },
+    };
     let bits = match read_target_bits(bits, bits_len, inner.nrows()) {
         Ok(bits) => bits,
         Err(()) => return -8,

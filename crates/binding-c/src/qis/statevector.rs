@@ -626,20 +626,14 @@ fn parse_standard_gate(name: *const c_char) -> Result<cqlib_core::circuit::Stand
 
 /// Collects and bounds-checks a qubit-index array for this simulator.
 fn resolve_qubits(num_qubits: usize, qubits: *const u32, len: usize) -> Result<Vec<usize>, i32> {
-    let slice = unsafe { std::slice::from_raw_parts(qubits, len) };
+    let slice = unsafe { crate::error::checked_slice(qubits, len) }?;
     slice.iter().map(|&q| check_qubit(num_qubits, q)).collect()
 }
 
 /// Builds the gate-parameter slice, validating that every value is finite.
 /// A NULL pointer is allowed when `num_params` is zero.
 fn resolve_params(params: *const f64, num_params: usize) -> Result<Vec<f64>, i32> {
-    if num_params == 0 {
-        return Ok(Vec::new());
-    }
-    if params.is_null() {
-        return Err(CqlibError::NullPtr as i32);
-    }
-    let slice = unsafe { std::slice::from_raw_parts(params, num_params) };
+    let slice = unsafe { crate::error::checked_slice(params, num_params) }?;
     if slice.iter().any(|v| !v.is_finite()) {
         return Err(CqlibError::InvalidParam as i32);
     }
@@ -799,25 +793,37 @@ pub extern "C" fn statevector_apply_unitary_gate(
     matrix: *const Complex64,
     dim: usize,
 ) -> i32 {
-    if ptr.is_null() || qubits.is_null() || matrix.is_null() {
-        return CqlibError::NullPtr as i32;
-    }
-    if num_target_qubits == 0 || dim == 0 {
-        return CqlibError::InvalidParam as i32;
-    }
-    let wrapper = unsafe { &mut *ptr };
-    let targets = match resolve_qubits(wrapper.inner.num_qubits, qubits, num_target_qubits) {
-        Ok(targets) => targets,
-        Err(code) => return code,
-    };
-    let flat = unsafe { std::slice::from_raw_parts(matrix, dim * dim) };
-    let matrix = match ndarray::Array2::from_shape_vec((dim, dim), flat.to_vec()) {
-        Ok(matrix) => matrix,
-        Err(_) => return CqlibError::InvalidParam as i32,
-    };
-    wrapper
-        .inner
-        .apply_unitary_gate(&targets, &matrix)
-        .map_err(map_err)
-        .map_or_else(|e| e, |_| 0)
+    crate::error::catch_ffi_i32(CqlibError::SimulationError as i32, || {
+        if ptr.is_null() || qubits.is_null() || matrix.is_null() {
+            return CqlibError::NullPtr as i32;
+        }
+        if num_target_qubits == 0 || dim == 0 {
+            return CqlibError::InvalidParam as i32;
+        }
+        let expected_dim = num_target_qubits
+            .try_into()
+            .ok()
+            .and_then(|shift: u32| 1usize.checked_shl(shift));
+        if expected_dim != Some(dim) {
+            return CqlibError::InvalidParam as i32;
+        }
+        let wrapper = unsafe { &mut *ptr };
+        let targets = match resolve_qubits(wrapper.inner.num_qubits, qubits, num_target_qubits) {
+            Ok(targets) => targets,
+            Err(code) => return code,
+        };
+        let flat = match unsafe { crate::error::checked_mul_slice(matrix, dim, dim) } {
+            Ok(slice) => slice,
+            Err(code) => return code,
+        };
+        let matrix = match ndarray::Array2::from_shape_vec((dim, dim), flat.to_vec()) {
+            Ok(matrix) => matrix,
+            Err(_) => return CqlibError::InvalidParam as i32,
+        };
+        wrapper
+            .inner
+            .apply_unitary_gate(&targets, &matrix)
+            .map_err(map_err)
+            .map_or_else(|e| e, |_| 0)
+    })
 }

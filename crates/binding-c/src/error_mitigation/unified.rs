@@ -40,6 +40,16 @@ pub const PROCESS_ZNE_POLYNOMIAL: u8 = 0;
 pub const PROCESS_ZNE_EXPONENTIAL: u8 = 1;
 pub const PROCESS_VIRTUAL_DISTILLATION: u8 = 2;
 
+use std::cell::Cell;
+
+struct CallbackGuard<'a>(&'a Cell<bool>);
+
+impl Drop for CallbackGuard<'_> {
+    fn drop(&mut self) {
+        self.0.set(false);
+    }
+}
+
 /// Creates a mitigation pipeline over `circuit`.
 ///
 /// - `method == MITIGATION_ZNE`: reads `num_levels` fold levels from
@@ -55,38 +65,48 @@ pub extern "C" fn error_mitigation_new(
     num_levels: usize,
     copies: usize,
 ) -> *mut CErrorMitigation {
-    if circuit.is_null() {
-        return std::ptr::null_mut();
-    }
-    let circuit = unsafe { &(*circuit).inner }.clone();
-    let mitigation_method = match method {
-        MITIGATION_ZNE => {
-            if num_levels == 0 || fold_levels.is_null() {
-                return std::ptr::null_mut();
-            }
-            let levels = unsafe { std::slice::from_raw_parts(fold_levels, num_levels) }.to_vec();
-            MitigationMethod::Zne(ZneConfig {
-                fold_levels: levels,
-            })
+    crate::error::catch_ffi_ptr(|| {
+        if circuit.is_null() {
+            return std::ptr::null_mut();
         }
-        MITIGATION_VIRTUAL_DISTILLATION => {
-            if copies == 0 {
-                return std::ptr::null_mut();
+        let circuit = unsafe { &(*circuit).inner }.clone();
+        let mitigation_method = match method {
+            MITIGATION_ZNE => {
+                let Some(levels) =
+                    crate::error_mitigation::validate_fold_levels(fold_levels, num_levels)
+                else {
+                    return std::ptr::null_mut();
+                };
+                MitigationMethod::Zne(ZneConfig {
+                    fold_levels: levels,
+                })
             }
-            MitigationMethod::VirtualDistillation(VirtualDistillationConfig { copies })
+            MITIGATION_VIRTUAL_DISTILLATION => {
+                if copies == 0 {
+                    return std::ptr::null_mut();
+                }
+                MitigationMethod::VirtualDistillation(VirtualDistillationConfig { copies })
+            }
+            _ => return std::ptr::null_mut(),
+        };
+        match ErrorMitigation::new(circuit, mitigation_method) {
+            Ok(inner) => Box::into_raw(Box::new(CErrorMitigation {
+                inner,
+                in_callback: Cell::new(false),
+            })),
+            Err(_) => std::ptr::null_mut(),
         }
-        _ => return std::ptr::null_mut(),
-    };
-    match ErrorMitigation::new(circuit, mitigation_method) {
-        Ok(inner) => Box::into_raw(Box::new(CErrorMitigation { inner })),
-        Err(_) => std::ptr::null_mut(),
-    }
+    })
 }
 
 /// Frees a mitigation pipeline. NULL is allowed.
 #[unsafe(no_mangle)]
 pub extern "C" fn error_mitigation_free(ptr: *mut CErrorMitigation) {
     if !ptr.is_null() {
+        // Refuse to free while a callback is actively borrowing this handle.
+        if unsafe { (*ptr).in_callback.get() } {
+            return;
+        }
         unsafe {
             let _ = Box::from_raw(ptr);
         }
@@ -114,27 +134,42 @@ pub extern "C" fn error_mitigation_run(
     shots_b: usize,
     estimator: CEstimatorFn,
 ) -> i32 {
-    if ptr.is_null() || hamiltonian.is_null() {
-        return CqlibError::NullPtr as i32;
-    }
-    let run_args = match method {
-        MITIGATION_ZNE => RunArgs::Zne {
-            gate_set: None,
-            shots: if shots_a > 0 { Some(shots_a) } else { None },
-        },
-        MITIGATION_VIRTUAL_DISTILLATION => RunArgs::VirtualDistillation {
-            shots_numerator: shots_a,
-            shots_denominator: shots_b,
-        },
-        _ => return CqlibError::InvalidParam as i32,
-    };
-    let wrapper = unsafe { &mut *ptr };
-    let hamiltonian = unsafe { &(*hamiltonian).inner };
-    let estimator = crate::error_mitigation::wrap_estimator(estimator);
-    match wrapper.inner.run(hamiltonian, run_args, &estimator) {
-        Ok(()) => 0,
-        Err(_) => CqlibError::SimulationError as i32,
-    }
+    crate::error::catch_ffi_i32(CqlibError::SimulationError as i32, || {
+        let Some(estimator_fn) = estimator else {
+            return CqlibError::NullPtr as i32;
+        };
+        if ptr.is_null() || hamiltonian.is_null() {
+            return CqlibError::NullPtr as i32;
+        }
+        let in_cb = unsafe { &*std::ptr::addr_of!((*ptr).in_callback) };
+        if in_cb.get() {
+            return CqlibError::InvalidParam as i32;
+        }
+        let run_args = match method {
+            MITIGATION_ZNE => RunArgs::Zne {
+                gate_set: None,
+                shots: if shots_a > 0 { Some(shots_a) } else { None },
+            },
+            MITIGATION_VIRTUAL_DISTILLATION => RunArgs::VirtualDistillation {
+                shots_numerator: shots_a,
+                shots_denominator: shots_b,
+            },
+            _ => return CqlibError::InvalidParam as i32,
+        };
+        in_cb.set(true);
+        let _guard = CallbackGuard(in_cb);
+        // Snapshot Hamiltonian so freeing the caller's handle inside the
+        // callback cannot cause UAF.
+        let hamiltonian_owned = unsafe { (*hamiltonian).inner.clone() };
+        // Borrow only the `inner` field (not the whole `CErrorMitigation`) so
+        // reentrant reads of `in_callback` do not conflict with `&mut inner`.
+        let inner = unsafe { &mut *std::ptr::addr_of_mut!((*ptr).inner) };
+        let estimator = crate::error_mitigation::wrap_estimator(estimator_fn);
+        match inner.run(&hamiltonian_owned, run_args, &estimator) {
+            Ok(()) => 0,
+            Err(_) => CqlibError::SimulationError as i32,
+        }
+    })
 }
 
 /// Produces the final mitigated estimate after `error_mitigation_run`.
@@ -151,30 +186,35 @@ pub extern "C" fn error_mitigation_get_mitigated(
     out_expectation: *mut f64,
     out_variance: *mut f64,
 ) -> i32 {
-    if ptr.is_null() || out_expectation.is_null() || out_variance.is_null() {
-        return CqlibError::NullPtr as i32;
-    }
-    let wrapper = unsafe { &mut *ptr };
-    let process_args = match process_method {
-        PROCESS_ZNE_POLYNOMIAL => ProcessArgs::Zne {
-            method: cqlib_core::error_mitigation::ExtrapolateMethod::Polynomial,
-            degree: if degree > 0 { Some(degree) } else { None },
-        },
-        PROCESS_ZNE_EXPONENTIAL => ProcessArgs::Zne {
-            method: cqlib_core::error_mitigation::ExtrapolateMethod::Exponential,
-            degree: if degree > 0 { Some(degree) } else { None },
-        },
-        PROCESS_VIRTUAL_DISTILLATION => ProcessArgs::VirtualDistillation,
-        _ => return CqlibError::InvalidParam as i32,
-    };
-    match wrapper.inner.get_mitigated(process_args) {
-        Ok(result) => {
-            unsafe {
-                *out_expectation = result.expectation;
-                *out_variance = result.variance.unwrap_or(f64::NAN);
-            }
-            0
+    crate::error::catch_ffi_i32(CqlibError::SimulationError as i32, || {
+        if ptr.is_null() || out_expectation.is_null() || out_variance.is_null() {
+            return CqlibError::NullPtr as i32;
         }
-        Err(_) => CqlibError::SimulationError as i32,
-    }
+        if unsafe { (*std::ptr::addr_of!((*ptr).in_callback)).get() } {
+            return CqlibError::InvalidParam as i32;
+        }
+        let inner = unsafe { &mut *std::ptr::addr_of_mut!((*ptr).inner) };
+        let process_args = match process_method {
+            PROCESS_ZNE_POLYNOMIAL => ProcessArgs::Zne {
+                method: cqlib_core::error_mitigation::ExtrapolateMethod::Polynomial,
+                degree: if degree > 0 { Some(degree) } else { None },
+            },
+            PROCESS_ZNE_EXPONENTIAL => ProcessArgs::Zne {
+                method: cqlib_core::error_mitigation::ExtrapolateMethod::Exponential,
+                degree: if degree > 0 { Some(degree) } else { None },
+            },
+            PROCESS_VIRTUAL_DISTILLATION => ProcessArgs::VirtualDistillation,
+            _ => return CqlibError::InvalidParam as i32,
+        };
+        match inner.get_mitigated(process_args) {
+            Ok(result) => {
+                unsafe {
+                    *out_expectation = result.expectation;
+                    *out_variance = result.variance.unwrap_or(f64::NAN);
+                }
+                0
+            }
+            Err(_) => CqlibError::SimulationError as i32,
+        }
+    })
 }

@@ -18,6 +18,8 @@ fn main() {
     cbindgen::Builder::new()
         .with_crate(crate_dir)
         .with_language(cbindgen::Language::C)
+        .with_include_guard("CQLIB_C_H")
+        .with_cpp_compat(true)
         // num_complex::Complex64 is referenced by QIS signatures but is not a
         // cbindgen-known type; define it as a plain struct of two doubles.
         .with_after_include(

@@ -76,10 +76,11 @@ pub(crate) fn binding_refs(bindings: &HashMap<String, f64>) -> HashMap<&str, f64
 }
 
 pub(crate) fn check_qubit(circuit: &Circuit, qubit: u32) -> Result<Qubit, i32> {
-    if qubit as usize >= circuit.num_qubits() {
+    let q = Qubit::new(qubit);
+    if !circuit.contains_qubit(&q) {
         return Err(-2);
     }
-    Ok(Qubit::new(qubit))
+    Ok(q)
 }
 
 pub(crate) fn apply_single(

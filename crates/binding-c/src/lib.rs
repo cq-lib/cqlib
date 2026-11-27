@@ -24,3 +24,13 @@ pub mod qis;
 pub mod visualization;
 
 pub use error::cqlib_string_free;
+
+// Compile-time ABI layout verification for `num_complex::Complex64` against
+// the `typedef struct Complex64 { double re; double im; } Complex64;` emitted
+// by `build.rs`.
+const _: () = {
+    assert!(std::mem::size_of::<num_complex::Complex64>() == 2 * std::mem::size_of::<f64>());
+    assert!(std::mem::align_of::<num_complex::Complex64>() == std::mem::align_of::<f64>());
+    assert!(std::mem::offset_of!(num_complex::Complex64, re) == 0);
+    assert!(std::mem::offset_of!(num_complex::Complex64, im) == std::mem::size_of::<f64>());
+};

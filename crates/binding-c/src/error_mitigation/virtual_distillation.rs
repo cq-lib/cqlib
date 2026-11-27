@@ -18,6 +18,20 @@ use crate::error_mitigation::{CEstimatorFn, CVirtualDistillation, em_error_code}
 use crate::qis::CHamiltonian;
 use cqlib_core::error_mitigation::VirtualDistillation;
 
+/// Validates that `copies >= 2` and the resulting copy-swap circuit width
+/// `copies * base_width + 1` fits in both `usize` and `u32` (required for
+/// ancilla `Qubit::new(total_qubits as u32)`).
+fn valid_vd_copies(base_width: usize, copies: usize) -> bool {
+    if copies < 2 {
+        return false;
+    }
+    copies
+        .checked_mul(base_width)
+        .and_then(|v| v.checked_add(1))
+        .and_then(|v| u32::try_from(v).ok())
+        .is_some()
+}
+
 /// Creates a virtual distillation helper over `circuit` with `copies`
 /// replicated registers. Returns NULL on error.
 #[unsafe(no_mangle)]
@@ -25,14 +39,20 @@ pub extern "C" fn virtual_distillation_new(
     circuit: *const CCircuit,
     copies: usize,
 ) -> *mut CVirtualDistillation {
-    if circuit.is_null() || copies == 0 {
-        return std::ptr::null_mut();
-    }
-    let circuit = unsafe { &(*circuit).inner }.clone();
-    match VirtualDistillation::new(circuit, copies) {
-        Ok(inner) => Box::into_raw(Box::new(CVirtualDistillation { inner })),
-        Err(_) => std::ptr::null_mut(),
-    }
+    crate::error::catch_ffi_ptr(|| {
+        if circuit.is_null() {
+            return std::ptr::null_mut();
+        }
+        let circuit = unsafe { &(*circuit).inner }.clone();
+        let base_width = circuit.num_qubits();
+        if !valid_vd_copies(base_width, copies) {
+            return std::ptr::null_mut();
+        }
+        match VirtualDistillation::new(circuit, copies) {
+            Ok(inner) => Box::into_raw(Box::new(CVirtualDistillation { inner, base_width })),
+            Err(_) => std::ptr::null_mut(),
+        }
+    })
 }
 
 /// Frees a virtual distillation helper. NULL is allowed.
@@ -57,14 +77,16 @@ pub extern "C" fn virtual_distillation_free(ptr: *mut CVirtualDistillation) {
 pub extern "C" fn virtual_distillation_build_circuit(
     ptr: *const CVirtualDistillation,
 ) -> *mut CCircuit {
-    if ptr.is_null() {
-        return std::ptr::null_mut();
-    }
-    let vd = unsafe { &(*ptr).inner };
-    match vd.build_copy_swap_circuit() {
-        Ok(circuit) => Box::into_raw(Box::new(CCircuit { inner: circuit })),
-        Err(_) => std::ptr::null_mut(),
-    }
+    crate::error::catch_ffi_ptr(|| {
+        if ptr.is_null() {
+            return std::ptr::null_mut();
+        }
+        let vd = unsafe { &(*ptr).inner };
+        match vd.build_copy_swap_circuit() {
+            Ok(circuit) => Box::into_raw(Box::new(CCircuit { inner: circuit })),
+            Err(_) => std::ptr::null_mut(),
+        }
+    })
 }
 
 /// Builds the copy-swap circuit from the base circuit (the C mirror of
@@ -79,14 +101,7 @@ pub extern "C" fn virtual_distillation_build_circuit(
 pub extern "C" fn virtual_distillation_build_copy_swap_circuit(
     ptr: *const CVirtualDistillation,
 ) -> *mut CCircuit {
-    if ptr.is_null() {
-        return std::ptr::null_mut();
-    }
-    let vd = unsafe { &(*ptr).inner };
-    match vd.build_copy_swap_circuit() {
-        Ok(circuit) => Box::into_raw(Box::new(CCircuit { inner: circuit })),
-        Err(_) => std::ptr::null_mut(),
-    }
+    virtual_distillation_build_circuit(ptr)
 }
 
 // ===== Fine-grained VirtualDistillation API (checklist section 5) =====
@@ -112,6 +127,9 @@ pub extern "C" fn virtual_distillation_set_copies(
         return CqlibError::NullPtr as i32;
     }
     let vd = unsafe { &mut *ptr };
+    if !valid_vd_copies(vd.base_width, copies) {
+        return CqlibError::InvalidParam as i32;
+    }
     match vd.inner.set_copies(copies) {
         Ok(()) => CqlibError::Ok as i32,
         Err(err) => em_error_code(&err),
@@ -134,22 +152,27 @@ pub extern "C" fn virtual_distillation_run_numerator_circuit(
     out_mean: *mut f64,
     out_variance: *mut f64,
 ) -> i32 {
-    if ptr.is_null() || hamiltonian.is_null() || out_mean.is_null() || out_variance.is_null() {
-        return CqlibError::NullPtr as i32;
-    }
-    let vd = unsafe { &(*ptr).inner };
-    let hamiltonian = unsafe { &(*hamiltonian).inner };
-    let estimator = crate::error_mitigation::wrap_estimator(estimator);
-    match vd.run_numerator_circuit(hamiltonian, shots, &estimator) {
-        Ok((mean, variance)) => {
-            unsafe {
-                *out_mean = mean;
-                *out_variance = variance;
-            }
-            CqlibError::Ok as i32
+    crate::error::catch_ffi_i32(CqlibError::SimulationError as i32, || {
+        let Some(estimator_fn) = estimator else {
+            return CqlibError::NullPtr as i32;
+        };
+        if ptr.is_null() || hamiltonian.is_null() || out_mean.is_null() || out_variance.is_null() {
+            return CqlibError::NullPtr as i32;
         }
-        Err(err) => em_error_code(&err),
-    }
+        let vd = unsafe { (*ptr).inner.clone() };
+        let hamiltonian = unsafe { (*hamiltonian).inner.clone() };
+        let estimator = crate::error_mitigation::wrap_estimator(estimator_fn);
+        match vd.run_numerator_circuit(&hamiltonian, shots, &estimator) {
+            Ok((mean, variance)) => {
+                unsafe {
+                    *out_mean = mean;
+                    *out_variance = variance;
+                }
+                CqlibError::Ok as i32
+            }
+            Err(err) => em_error_code(&err),
+        }
+    })
 }
 
 /// Runs the denominator circuit through `estimator` and writes the estimated
@@ -166,21 +189,26 @@ pub extern "C" fn virtual_distillation_run_denominator_circuit(
     out_mean: *mut f64,
     out_variance: *mut f64,
 ) -> i32 {
-    if ptr.is_null() || out_mean.is_null() || out_variance.is_null() {
-        return CqlibError::NullPtr as i32;
-    }
-    let vd = unsafe { &(*ptr).inner };
-    let estimator = crate::error_mitigation::wrap_estimator(estimator);
-    match vd.run_denominator_circuit(shots, &estimator) {
-        Ok((mean, variance)) => {
-            unsafe {
-                *out_mean = mean;
-                *out_variance = variance;
-            }
-            CqlibError::Ok as i32
+    crate::error::catch_ffi_i32(CqlibError::SimulationError as i32, || {
+        let Some(estimator_fn) = estimator else {
+            return CqlibError::NullPtr as i32;
+        };
+        if ptr.is_null() || out_mean.is_null() || out_variance.is_null() {
+            return CqlibError::NullPtr as i32;
         }
-        Err(err) => em_error_code(&err),
-    }
+        let vd = unsafe { (*ptr).inner.clone() };
+        let estimator = crate::error_mitigation::wrap_estimator(estimator_fn);
+        match vd.run_denominator_circuit(shots, &estimator) {
+            Ok((mean, variance)) => {
+                unsafe {
+                    *out_mean = mean;
+                    *out_variance = variance;
+                }
+                CqlibError::Ok as i32
+            }
+            Err(err) => em_error_code(&err),
+        }
+    })
 }
 
 /// Runs the full virtual distillation protocol and writes the mitigated mean
@@ -201,20 +229,25 @@ pub extern "C" fn virtual_distillation_run_vd(
     out_mean: *mut f64,
     out_variance: *mut f64,
 ) -> i32 {
-    if ptr.is_null() || hamiltonian.is_null() || out_mean.is_null() || out_variance.is_null() {
-        return CqlibError::NullPtr as i32;
-    }
-    let vd = unsafe { &(*ptr).inner };
-    let hamiltonian = unsafe { &(*hamiltonian).inner };
-    let estimator = crate::error_mitigation::wrap_estimator(estimator);
-    match vd.run_vd(hamiltonian, shots_numerator, shots_denominator, &estimator) {
-        Ok((mean, variance)) => {
-            unsafe {
-                *out_mean = mean;
-                *out_variance = variance;
-            }
-            CqlibError::Ok as i32
+    crate::error::catch_ffi_i32(CqlibError::SimulationError as i32, || {
+        let Some(estimator_fn) = estimator else {
+            return CqlibError::NullPtr as i32;
+        };
+        if ptr.is_null() || hamiltonian.is_null() || out_mean.is_null() || out_variance.is_null() {
+            return CqlibError::NullPtr as i32;
         }
-        Err(err) => em_error_code(&err),
-    }
+        let vd = unsafe { (*ptr).inner.clone() };
+        let hamiltonian = unsafe { (*hamiltonian).inner.clone() };
+        let estimator = crate::error_mitigation::wrap_estimator(estimator_fn);
+        match vd.run_vd(&hamiltonian, shots_numerator, shots_denominator, &estimator) {
+            Ok((mean, variance)) => {
+                unsafe {
+                    *out_mean = mean;
+                    *out_variance = variance;
+                }
+                CqlibError::Ok as i32
+            }
+            Err(err) => em_error_code(&err),
+        }
+    })
 }

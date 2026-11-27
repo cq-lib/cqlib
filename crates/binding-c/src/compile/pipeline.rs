@@ -25,36 +25,38 @@ use std::os::raw::c_char;
 
 /// Run the configured compiler workflow over `circuit`.
 ///
-/// `config.mode` selects `Normal` or `Enhanced`. `config.target` selects
-/// `Logical`; other targets fall back to logical compilation (the C ABI
-/// does not parse `Instruction` lists or `Device` objects).
+/// `config.mode` selects `Normal` or `Enhanced`. `config.target` must be
+/// `COMPILE_TARGET_LOGICAL`; unsupported targets (or unknown tags) are
+/// rejected with NULL rather than silently falling back to logical
+/// compilation (use `compile_with_device` for device targets).
 ///
 /// Returns a heap-allocated `CCompileResult*`, or NULL on error.
 #[unsafe(no_mangle)]
 pub extern "C" fn compile(circuit: *const CCircuit, config: CompileConfigC) -> *mut CCompileResult {
-    if circuit.is_null() {
-        return std::ptr::null_mut();
-    }
-    let mode = match config.mode {
-        0 => CompileMode::Normal,
-        1 => CompileMode::Enhanced,
-        _ => return std::ptr::null_mut(),
-    };
-    let target = match config.target {
-        0 => Some(CompileTarget::Logical),
-        _ => None,
-    };
-    let target = target.unwrap_or(CompileTarget::Logical);
-    let cfg = CompileConfig {
-        mode,
-        target,
-        resource_policy: ResourcePolicy::default(),
-    };
-    let circuit = unsafe { &(*circuit).inner };
-    match cqlib_compile(circuit, cfg) {
-        Ok(result) => Box::into_raw(Box::new(CCompileResult { inner: result })),
-        Err(_) => std::ptr::null_mut(),
-    }
+    crate::error::catch_ffi_ptr(|| {
+        if circuit.is_null() {
+            return std::ptr::null_mut();
+        }
+        let mode = match config.mode {
+            COMPILE_MODE_NORMAL => CompileMode::Normal,
+            COMPILE_MODE_ENHANCED => CompileMode::Enhanced,
+            _ => return std::ptr::null_mut(),
+        };
+        let target = match config.target {
+            crate::compile::COMPILE_TARGET_LOGICAL => CompileTarget::Logical,
+            _ => return std::ptr::null_mut(),
+        };
+        let cfg = CompileConfig {
+            mode,
+            target,
+            resource_policy: ResourcePolicy::default(),
+        };
+        let circuit = unsafe { &(*circuit).inner };
+        match cqlib_compile(circuit, cfg) {
+            Ok(result) => Box::into_raw(Box::new(CCompileResult { inner: result })),
+            Err(_) => std::ptr::null_mut(),
+        }
+    })
 }
 
 /// Free a compile result. NULL is allowed.
@@ -236,34 +238,44 @@ pub extern "C" fn compile_with_device(
     initial_layout: *const CLayout,
     seed: i64,
 ) -> *mut CCompileResult {
-    if circuit.is_null() || device.is_null() {
-        return std::ptr::null_mut();
-    }
-    let mode = match mode {
-        COMPILE_MODE_NORMAL => CompileMode::Normal,
-        COMPILE_MODE_ENHANCED => CompileMode::Enhanced,
-        _ => return std::ptr::null_mut(),
-    };
-    let initial_layout = if initial_layout.is_null() {
-        None
-    } else {
-        Some(unsafe { (*initial_layout).inner.clone() })
-    };
-    let target = CompileTarget::Device(DeviceCompileTarget {
-        device: unsafe { (*device).inner.clone() },
-        initial_layout,
-        seed: u32::try_from(seed).ok(),
-    });
-    let cfg = CompileConfig {
-        mode,
-        target,
-        resource_policy: ResourcePolicy::default(),
-    };
-    let circuit = unsafe { &(*circuit).inner };
-    match cqlib_compile(circuit, cfg) {
-        Ok(result) => Box::into_raw(Box::new(CCompileResult { inner: result })),
-        Err(_) => std::ptr::null_mut(),
-    }
+    crate::error::catch_ffi_ptr(|| {
+        if circuit.is_null() || device.is_null() {
+            return std::ptr::null_mut();
+        }
+        let mode = match mode {
+            COMPILE_MODE_NORMAL => CompileMode::Normal,
+            COMPILE_MODE_ENHANCED => CompileMode::Enhanced,
+            _ => return std::ptr::null_mut(),
+        };
+        let seed = if seed < 0 {
+            None
+        } else {
+            match u32::try_from(seed) {
+                Ok(value) => Some(value),
+                Err(_) => return std::ptr::null_mut(),
+            }
+        };
+        let initial_layout = if initial_layout.is_null() {
+            None
+        } else {
+            Some(unsafe { (*initial_layout).inner.clone() })
+        };
+        let target = CompileTarget::Device(DeviceCompileTarget {
+            device: unsafe { (*device).inner.clone() },
+            initial_layout,
+            seed,
+        });
+        let cfg = CompileConfig {
+            mode,
+            target,
+            resource_policy: ResourcePolicy::default(),
+        };
+        let circuit = unsafe { &(*circuit).inner };
+        match cqlib_compile(circuit, cfg) {
+            Ok(result) => Box::into_raw(Box::new(CCompileResult { inner: result })),
+            Err(_) => std::ptr::null_mut(),
+        }
+    })
 }
 
 /// Return the initial logical-to-physical layout recorded by a device-target

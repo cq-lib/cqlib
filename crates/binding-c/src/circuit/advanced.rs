@@ -158,14 +158,11 @@ fn parse_parameter_expr(expr: *const c_char) -> Result<Parameter, i32> {
 
 /// Reads a qubit-id array, validating every id against the circuit width.
 fn checked_qubits(circuit: &Circuit, qubits: *const u32, len: usize) -> Result<Vec<Qubit>, i32> {
-    if len == 0 {
-        return Ok(Vec::new());
+    let slice = unsafe { crate::error::checked_slice(qubits, len) }?;
+    let mut out = Vec::new();
+    if out.try_reserve_exact(len).is_err() {
+        return Err(-8);
     }
-    if qubits.is_null() {
-        return Err(-1);
-    }
-    let slice = unsafe { std::slice::from_raw_parts(qubits, len) };
-    let mut out = Vec::with_capacity(len);
     for &id in slice {
         out.push(check_qubit(circuit, id)?);
     }
@@ -177,14 +174,11 @@ fn param_ptrs_to_values(
     params: *const *const CParameter,
     len: usize,
 ) -> Result<Vec<ParameterValue>, i32> {
-    if len == 0 {
-        return Ok(Vec::new());
+    let slice = unsafe { crate::error::checked_slice(params, len) }?;
+    let mut out = Vec::new();
+    if out.try_reserve_exact(len).is_err() {
+        return Err(-8);
     }
-    if params.is_null() {
-        return Err(-1);
-    }
-    let slice = unsafe { std::slice::from_raw_parts(params, len) };
-    let mut out = Vec::with_capacity(len);
     for &param in slice {
         if param.is_null() {
             return Err(-1);
@@ -478,8 +472,10 @@ pub extern "C" fn circuit_unitary(
         Err(_) => return -4,
     };
     let dim = 1usize << num_qubits;
-    let expected = dim * dim;
-    let flat = unsafe { std::slice::from_raw_parts(matrix, expected) }.to_vec();
+    let flat = match unsafe { crate::error::checked_mul_slice(matrix, dim, dim) } {
+        Ok(slice) => slice.to_vec(),
+        Err(code) => return code,
+    };
     let mat = match Array2::from_shape_vec((dim, dim), flat) {
         Ok(mat) => mat,
         Err(_) => return -8,
@@ -531,14 +527,23 @@ pub extern "C" fn circuit_unitary_with_params(
         Err(_) => return -4,
     };
     let dim = 1usize << num_qubits;
-    let expected = dim * dim;
-    let re_slice = unsafe { std::slice::from_raw_parts(re_exprs, expected) };
+    let re_slice = match unsafe { crate::error::checked_mul_slice(re_exprs, dim, dim) } {
+        Ok(slice) => slice,
+        Err(code) => return code,
+    };
     let im_slice = if im_exprs.is_null() {
         None
     } else {
-        Some(unsafe { std::slice::from_raw_parts(im_exprs, expected) })
+        match unsafe { crate::error::checked_mul_slice(im_exprs, dim, dim) } {
+            Ok(slice) => Some(slice),
+            Err(code) => return code,
+        }
     };
-    let mut entries = Vec::with_capacity(expected);
+    let expected = re_slice.len();
+    let mut entries = Vec::new();
+    if entries.try_reserve_exact(expected).is_err() {
+        return -8;
+    }
     for i in 0..expected {
         let re = match parse_parameter_expr(re_slice[i]) {
             Ok(re) => re,
@@ -559,11 +564,15 @@ pub extern "C" fn circuit_unitary_with_params(
     };
     let mut names = Vec::with_capacity(param_names_len);
     if param_names_len > 0 {
-        if param_names.is_null() {
-            return -1;
-        }
-        let name_slice = unsafe { std::slice::from_raw_parts(param_names, param_names_len) };
+        let name_slice = match unsafe { crate::error::checked_slice(param_names, param_names_len) }
+        {
+            Ok(slice) => slice,
+            Err(code) => return code,
+        };
         for &name in name_slice {
+            if name.is_null() {
+                return -1;
+            }
             let name = match unsafe { CStr::from_ptr(name) }.to_str() {
                 Ok(name) => name,
                 Err(_) => return -4,
@@ -658,7 +667,11 @@ pub extern "C" fn unitary_gate_matrix_for_params(
     }
     let mut names = Vec::with_capacity(param_names_len);
     if param_names_len > 0 {
-        let name_slice = unsafe { std::slice::from_raw_parts(param_names, param_names_len) };
+        let name_slice = match unsafe { crate::error::checked_slice(param_names, param_names_len) }
+        {
+            Ok(slice) => slice,
+            Err(code) => return code,
+        };
         for &name in name_slice {
             if name.is_null() {
                 return -1;
@@ -670,10 +683,9 @@ pub extern "C" fn unitary_gate_matrix_for_params(
             names.push(name.to_string());
         }
     }
-    let values = if params_len == 0 {
-        Vec::new()
-    } else {
-        unsafe { std::slice::from_raw_parts(params, params_len) }.to_vec()
+    let values = match unsafe { crate::error::checked_slice(params, params_len) } {
+        Ok(slice) => slice.to_vec(),
+        Err(code) => return code,
     };
     let num_qubits = dim.trailing_zeros() as u16;
     let gate = match UnitaryGate::new("unitary", num_qubits, names.len() as u16)
@@ -686,9 +698,11 @@ pub extern "C" fn unitary_gate_matrix_for_params(
         Ok(matrix) => matrix,
         Err(_) => return -3,
     };
-    let out = unsafe { std::slice::from_raw_parts_mut(buffer, total) };
-    for (slot, value) in out.iter_mut().zip(evaluated.iter()) {
-        *slot = *value;
+    if let Err(code) = crate::error::validate_out_buffer(buffer, total) {
+        return code;
+    }
+    for (i, value) in evaluated.iter().enumerate() {
+        unsafe { std::ptr::write(buffer.add(i), *value) };
     }
     0
 }

@@ -106,7 +106,14 @@ fn test_error_mitigation_zne_full_pipeline() {
 
     let hamiltonian = build_test_hamiltonian();
     assert_eq!(
-        error_mitigation_run(em, MITIGATION_ZNE, hamiltonian, 0, 0, counting_estimator),
+        error_mitigation_run(
+            em,
+            MITIGATION_ZNE,
+            hamiltonian,
+            0,
+            0,
+            Some(counting_estimator)
+        ),
         0
     );
 
@@ -411,7 +418,7 @@ fn test_zne_run_em_sequence() {
             zne,
             std::ptr::null(),
             hamiltonian,
-            counting_estimator,
+            Some(counting_estimator),
             sequence.as_mut_ptr(),
             3
         ),
@@ -427,7 +434,7 @@ fn test_zne_run_em_sequence() {
             c"H".as_ptr(),
             hamiltonian,
             128,
-            counting_estimator,
+            Some(counting_estimator),
             sequence.as_mut_ptr(),
             3
         ),
@@ -443,7 +450,7 @@ fn test_zne_run_em_sequence() {
             zne,
             std::ptr::null(),
             hamiltonian,
-            counting_estimator,
+            Some(counting_estimator),
             sink.as_mut_ptr(),
             2
         ),
@@ -456,7 +463,7 @@ fn test_zne_run_em_sequence() {
             zne,
             std::ptr::null(),
             wide,
-            counting_estimator,
+            Some(counting_estimator),
             sequence.as_mut_ptr(),
             3
         ),
@@ -468,7 +475,7 @@ fn test_zne_run_em_sequence() {
             zne,
             c"NOT_A_GATE".as_ptr(),
             hamiltonian,
-            counting_estimator,
+            Some(counting_estimator),
             sequence.as_mut_ptr(),
             3
         ),
@@ -479,7 +486,7 @@ fn test_zne_run_em_sequence() {
             std::ptr::null(),
             std::ptr::null(),
             hamiltonian,
-            counting_estimator,
+            Some(counting_estimator),
             sequence.as_mut_ptr(),
             3
         ),
@@ -572,7 +579,7 @@ fn test_virtual_distillation_run_vd_sampling() {
             vd,
             hamiltonian,
             100,
-            static_vd_estimator,
+            Some(static_vd_estimator),
             &mut num_mean,
             &mut num_var
         ),
@@ -587,7 +594,7 @@ fn test_virtual_distillation_run_vd_sampling() {
         virtual_distillation_run_denominator_circuit(
             vd,
             100,
-            static_vd_estimator,
+            Some(static_vd_estimator),
             &mut den_mean,
             &mut den_var
         ),
@@ -606,7 +613,7 @@ fn test_virtual_distillation_run_vd_sampling() {
             hamiltonian,
             100,
             100,
-            static_vd_estimator,
+            Some(static_vd_estimator),
             &mut mean,
             &mut variance
         ),
@@ -624,7 +631,7 @@ fn test_virtual_distillation_run_vd_sampling() {
             wide,
             100,
             100,
-            static_vd_estimator,
+            Some(static_vd_estimator),
             &mut mean,
             &mut variance
         ),
@@ -639,7 +646,7 @@ fn test_virtual_distillation_run_vd_sampling() {
             hamiltonian,
             100,
             100,
-            static_vd_estimator,
+            Some(static_vd_estimator),
             &mut mean,
             &mut variance
         ),

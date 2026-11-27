@@ -35,14 +35,19 @@ pub extern "C" fn zne_mitigation_new(
     fold_levels: *const i32,
     num_levels: usize,
 ) -> *mut CZneMitigation {
-    if circuit.is_null() || num_levels == 0 || fold_levels.is_null() {
-        return std::ptr::null_mut();
-    }
-    let circuit = unsafe { &(*circuit).inner }.clone();
-    let levels = unsafe { std::slice::from_raw_parts(fold_levels, num_levels) }.to_vec();
-    Box::into_raw(Box::new(CZneMitigation {
-        inner: ZNEMitigation::new(circuit, levels),
-    }))
+    crate::error::catch_ffi_ptr(|| {
+        if circuit.is_null() {
+            return std::ptr::null_mut();
+        }
+        let Some(levels) = crate::error_mitigation::validate_fold_levels(fold_levels, num_levels)
+        else {
+            return std::ptr::null_mut();
+        };
+        let circuit = unsafe { &(*circuit).inner }.clone();
+        Box::into_raw(Box::new(CZneMitigation {
+            inner: ZNEMitigation::new(circuit, levels),
+        }))
+    })
 }
 
 /// Frees a ZNE helper. NULL is allowed.
@@ -288,13 +293,18 @@ pub extern "C" fn zne_fold_circuits(
     if len != zne.fold_levels().len() {
         return CqlibError::InvalidParam as i32;
     }
+    if let Err(code) = crate::error::validate_out_buffer(buffer, len) {
+        return code;
+    }
     match zne.fold_circuits(gate_set.as_deref()) {
         Ok(circuits) => {
-            for (slot, circuit) in unsafe { std::slice::from_raw_parts_mut(buffer, len) }
-                .iter_mut()
-                .zip(circuits)
-            {
-                *slot = Box::into_raw(Box::new(CCircuit { inner: circuit }));
+            for (i, circuit) in circuits.into_iter().take(len).enumerate() {
+                unsafe {
+                    std::ptr::write(
+                        buffer.add(i),
+                        Box::into_raw(Box::new(CCircuit { inner: circuit })),
+                    );
+                }
             }
             CqlibError::Ok as i32
         }
@@ -462,26 +472,34 @@ fn zne_run_em_sequence_impl(
     buffer: *mut f64,
     len: usize,
 ) -> i32 {
-    if ptr.is_null() || hamiltonian.is_null() || buffer.is_null() {
-        return CqlibError::NullPtr as i32;
-    }
-    let gate_set = match parse_gate_set(gate_names) {
-        Ok(gate_set) => gate_set,
-        Err(()) => return CqlibError::ParseError as i32,
-    };
-    let zne = unsafe { &(*ptr).inner };
-    if len != zne.noise_factors().len() {
-        return CqlibError::InvalidParam as i32;
-    }
-    let hamiltonian = unsafe { &(*hamiltonian).inner };
-    let estimator = crate::error_mitigation::wrap_estimator(estimator);
-    match zne.run_em_sequence_with_shots(gate_set.as_deref(), hamiltonian, shots, &estimator) {
-        Ok(sequence) => {
-            unsafe {
-                std::ptr::copy_nonoverlapping(sequence.as_ptr(), buffer, len);
-            }
-            CqlibError::Ok as i32
+    crate::error::catch_ffi_i32(CqlibError::SimulationError as i32, || {
+        let Some(estimator_fn) = estimator else {
+            return CqlibError::NullPtr as i32;
+        };
+        if ptr.is_null() || hamiltonian.is_null() || buffer.is_null() {
+            return CqlibError::NullPtr as i32;
         }
-        Err(err) => em_error_code(&err),
-    }
+        let gate_set = match parse_gate_set(gate_names) {
+            Ok(gate_set) => gate_set,
+            Err(()) => return CqlibError::ParseError as i32,
+        };
+        let zne = unsafe { (*ptr).inner.clone() };
+        if len != zne.noise_factors().len() {
+            return CqlibError::InvalidParam as i32;
+        }
+        if let Err(code) = crate::error::validate_out_buffer(buffer, len) {
+            return code;
+        }
+        let hamiltonian = unsafe { (*hamiltonian).inner.clone() };
+        let estimator = crate::error_mitigation::wrap_estimator(estimator_fn);
+        match zne.run_em_sequence_with_shots(gate_set.as_deref(), &hamiltonian, shots, &estimator) {
+            Ok(sequence) => {
+                unsafe {
+                    std::ptr::copy_nonoverlapping(sequence.as_ptr(), buffer, len);
+                }
+                CqlibError::Ok as i32
+            }
+            Err(err) => em_error_code(&err),
+        }
+    })
 }

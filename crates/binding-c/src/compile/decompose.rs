@@ -1110,73 +1110,96 @@ pub extern "C" fn decompose_unitary_target_cost_of_fixed_operations(
     num_ops: usize,
     out: *mut CTargetBasisCost,
 ) -> i32 {
-    if ptr.is_null() || out.is_null() {
-        return CqlibError::NullPtr as i32;
-    }
-    let target = unsafe { &(*ptr).inner };
-    let basis: Vec<Instruction> = target
-        .native_1q()
-        .iter()
-        .chain(target.native_2q().iter())
-        .map(|gate| Instruction::Standard(*gate))
-        .collect();
-    let model = match TargetBasisCostModel::new(basis) {
-        Ok(model) => model,
-        Err(_) => return CqlibError::InvalidParam as i32,
-    };
-
-    let cost = if num_ops == 0 {
-        TargetBasisCost::default()
-    } else {
-        if gate_names.is_null() || qubit_counts.is_null() {
+    crate::error::catch_ffi_i32(CqlibError::CompilerError as i32, || {
+        if ptr.is_null() || out.is_null() {
             return CqlibError::NullPtr as i32;
         }
-        let names = unsafe { std::slice::from_raw_parts(gate_names, num_ops) };
-        let counts = unsafe { std::slice::from_raw_parts(qubit_counts, num_ops) };
-        let mut operations: Vec<ValueOperation> = Vec::with_capacity(num_ops);
-        let mut qubits: Vec<Qubit> = Vec::new();
-        let mut cursor = 0usize;
-        for (name, &count) in names.iter().zip(counts) {
-            if name.is_null() {
-                return CqlibError::NullPtr as i32;
+        let target = unsafe { &(*ptr).inner };
+        let basis: Vec<Instruction> = target
+            .native_1q()
+            .iter()
+            .chain(target.native_2q().iter())
+            .map(|gate| Instruction::Standard(*gate))
+            .collect();
+        let model = match TargetBasisCostModel::new(basis) {
+            Ok(model) => model,
+            Err(_) => return CqlibError::InvalidParam as i32,
+        };
+
+        let cost = if num_ops == 0 {
+            TargetBasisCost::default()
+        } else {
+            let names = match unsafe { crate::error::checked_slice(gate_names, num_ops) } {
+                Ok(slice) => slice,
+                Err(code) => return code,
+            };
+            let counts = match unsafe { crate::error::checked_slice(qubit_counts, num_ops) } {
+                Ok(slice) => slice,
+                Err(code) => return code,
+            };
+            let mut operations: Vec<ValueOperation> = Vec::new();
+            if operations.try_reserve_exact(num_ops).is_err() {
+                return CqlibError::InvalidParam as i32;
             }
-            let name = match unsafe { CStr::from_ptr(*name) }.to_str() {
-                Ok(name) => name,
-                Err(_) => return CqlibError::ParseError as i32,
-            };
-            let Some(gate) = standard_gate_from_name(name) else {
-                return CqlibError::ParseError as i32;
-            };
-            let mut op_qubits = Vec::with_capacity(count as usize);
-            for k in 0..count as usize {
-                if qubit_ids.is_null() {
+            let mut qubits: Vec<Qubit> = Vec::new();
+            let mut cursor = 0usize;
+            for (name, &count) in names.iter().zip(counts) {
+                if name.is_null() {
                     return CqlibError::NullPtr as i32;
                 }
-                let id = unsafe { *qubit_ids.add(cursor + k) };
-                let qubit = Qubit::new(id);
-                if !qubits.contains(&qubit) {
-                    qubits.push(qubit);
+                let name = match unsafe { CStr::from_ptr(*name) }.to_str() {
+                    Ok(name) => name,
+                    Err(_) => return CqlibError::ParseError as i32,
+                };
+                let Some(gate) = standard_gate_from_name(name) else {
+                    return CqlibError::ParseError as i32;
+                };
+                let count_usize = count as usize;
+                // Validate gate arity before reading `qubit_ids` so a bogus
+                // count cannot read past the caller's buffer.
+                if count_usize != gate.num_qubits() {
+                    return CqlibError::InvalidParam as i32;
                 }
-                op_qubits.push(qubit);
+                let Some(next_cursor) = cursor.checked_add(count_usize) else {
+                    return CqlibError::InvalidParam as i32;
+                };
+                if count_usize > 0 {
+                    let all_ids =
+                        match unsafe { crate::error::checked_slice(qubit_ids, next_cursor) } {
+                            Ok(slice) => slice,
+                            Err(code) => return code,
+                        };
+                    let mut op_qubits = Vec::with_capacity(count_usize);
+                    for &id in &all_ids[cursor..next_cursor] {
+                        let qubit = Qubit::new(id);
+                        if !qubits.contains(&qubit) {
+                            qubits.push(qubit);
+                        }
+                        op_qubits.push(qubit);
+                    }
+                    let params = (0..gate.num_params()).map(|_| ParameterValue::Fixed(0.0));
+                    operations.push(ValueOperation::from_standard(gate, op_qubits, params));
+                } else {
+                    let params = (0..gate.num_params()).map(|_| ParameterValue::Fixed(0.0));
+                    operations.push(ValueOperation::from_standard(gate, Vec::new(), params));
+                }
+                cursor = next_cursor;
             }
-            cursor += count as usize;
-            let params = (0..gate.num_params()).map(|_| ParameterValue::Fixed(0.0));
-            operations.push(ValueOperation::from_standard(gate, op_qubits, params));
-        }
-        match model.cost_of_fixed_operations(qubits, operations) {
-            Ok(cost) => cost,
-            Err(_) => return CqlibError::CompilerError as i32,
-        }
-    };
-    unsafe {
-        *out = CTargetBasisCost {
-            two_qubit_ops: cost.two_qubit_ops,
-            depth: cost.depth,
-            total_ops: cost.total_ops,
-            parameterized_ops: cost.parameterized_ops,
+            match model.cost_of_fixed_operations(qubits, operations) {
+                Ok(cost) => cost,
+                Err(_) => return CqlibError::CompilerError as i32,
+            }
         };
-    }
-    CqlibError::Ok as i32
+        unsafe {
+            *out = CTargetBasisCost {
+                two_qubit_ops: cost.two_qubit_ops,
+                depth: cost.depth,
+                total_ops: cost.total_ops,
+                parameterized_ops: cost.parameterized_ops,
+            };
+        }
+        CqlibError::Ok as i32
+    })
 }
 
 fn block_zxz_options_from_mask(options: u8) -> Option<BlockZxzDecomposeOptions> {
