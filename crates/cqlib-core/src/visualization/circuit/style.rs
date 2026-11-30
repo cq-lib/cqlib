@@ -48,15 +48,39 @@ pub struct StyleBook {
     default_style: GateStyle,
 }
 
+/// Maps legacy two-qubit Pauli rotation style keys to their canonical keys.
+fn legacy_style_alias_to_canonical(key: &str) -> Option<&'static str> {
+    match key {
+        "RXX" => Some("PauliRXX"),
+        "RYY" => Some("PauliRYY"),
+        "RZX" => Some("PauliRZX"),
+        "RZZ" => Some("PauliRZZ"),
+        _ => None,
+    }
+}
+
 impl StyleBook {
     /// Load a built-in style map by name and apply optional runtime overrides.
     ///
     /// Supported built-in names are `default` and `gray`. Unknown names fall back to
-    /// `default`.
+    /// `default`. Legacy keys (`RXX`, `RYY`, `RZX`, `RZZ`) in `overrides` apply to
+    /// their canonical `PauliR*` gates unless an explicit canonical override is also
+    /// provided.
     pub fn new(style_name: &str, overrides: &HashMap<String, GateStyle>) -> Self {
         let mut styles = load_style(style_name);
+        // Pass 1: apply legacy key overrides first so canonical overrides always win
+        // deterministically regardless of HashMap iteration order.
         for (k, v) in overrides {
-            styles.insert(k.clone(), v.clone());
+            if let Some(canonical) = legacy_style_alias_to_canonical(k) {
+                styles.insert(k.clone(), v.clone());
+                styles.insert(canonical.to_string(), v.clone());
+            }
+        }
+        // Pass 2: apply all non-legacy overrides.
+        for (k, v) in overrides {
+            if legacy_style_alias_to_canonical(k).is_none() {
+                styles.insert(k.clone(), v.clone());
+            }
         }
         if !styles.contains_key("default") {
             styles.insert("default".to_string(), GateStyle::default());
@@ -68,9 +92,18 @@ impl StyleBook {
         }
     }
 
-    /// Return style for gate name, falling back to `default`.
+    /// Return style for gate name, falling back from legacy aliases to canonical keys
+    /// and finally to `default`.
     pub fn get(&self, gate_name: &str) -> &GateStyle {
-        self.styles.get(gate_name).unwrap_or(&self.default_style)
+        if let Some(style) = self.styles.get(gate_name) {
+            return style;
+        }
+        if let Some(canonical) = legacy_style_alias_to_canonical(gate_name)
+            && let Some(style) = self.styles.get(canonical)
+        {
+            return style;
+        }
+        &self.default_style
     }
 }
 

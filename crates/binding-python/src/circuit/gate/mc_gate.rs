@@ -17,6 +17,7 @@
 
 use crate::circuit::PyStandardGate;
 use crate::circuit::error::{CircuitError as PyCircuitError, ParameterError as PyParameterError};
+use crate::circuit::gate::standard::standard_gate_repr_expr;
 use crate::circuit::parameter::PyParameter;
 use crate::utils::hash_value;
 use cqlib_core::circuit::Parameter;
@@ -176,13 +177,9 @@ impl PyMcGate {
     }
 
     fn __repr__(&self) -> String {
-        let base_name = self.inner.base_gate().name();
+        let base_expr = standard_gate_repr_expr(*self.inner.base_gate());
         if self.params.is_empty() {
-            format!(
-                "MCGate({}, StandardGate.{})",
-                self.inner.num_ctrl_qubits(),
-                base_name
-            )
+            format!("MCGate({}, {base_expr})", self.inner.num_ctrl_qubits())
         } else {
             let params = self
                 .params
@@ -191,10 +188,8 @@ impl PyMcGate {
                 .collect::<Vec<_>>()
                 .join(", ");
             format!(
-                "MCGate({}, StandardGate.{}({}))",
-                self.inner.num_ctrl_qubits(),
-                base_name,
-                params
+                "MCGate({}, {base_expr}({params}))",
+                self.inner.num_ctrl_qubits()
             )
         }
     }

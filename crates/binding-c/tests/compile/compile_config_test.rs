@@ -377,7 +377,7 @@ fn test_decompose_unitary_target_from_standard_gates() {
         decompose_unitary_target_native_2q(target, out, len)
     });
     twoq_names.sort();
-    assert_eq!(twoq_names, vec!["CX", "RZZ"]);
+    assert_eq!(twoq_names, vec!["CX", "PauliRZZ"]);
 
     // The combined basis contains every native gate.
     let basis = read_name_list(4, |out, len| {
@@ -386,7 +386,7 @@ fn test_decompose_unitary_target_from_standard_gates() {
     assert!(basis.contains(&"H".to_string()));
     assert!(basis.contains(&"RZ".to_string()));
     assert!(basis.contains(&"CX".to_string()));
-    assert!(basis.contains(&"RZZ".to_string()));
+    assert!(basis.contains(&"PauliRZZ".to_string()));
 
     // Toggling the fallback flag rebuilds the target in place.
     assert_eq!(decompose_unitary_target_set_fallback_pauli(target, 0), 0);

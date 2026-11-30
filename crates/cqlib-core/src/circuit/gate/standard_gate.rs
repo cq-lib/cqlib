@@ -280,13 +280,13 @@ impl StandardGate {
             Self::I => "I",
             Self::H => "H",
             Self::RX => "RX",
-            Self::PauliRXX => "RXX",
+            Self::PauliRXX => "PauliRXX",
             Self::RXY => "RXY",
             Self::RY => "RY",
-            Self::PauliRYY => "RYY",
+            Self::PauliRYY => "PauliRYY",
             Self::RZ => "RZ",
-            Self::PauliRZX => "RZX",
-            Self::PauliRZZ => "RZZ",
+            Self::PauliRZX => "PauliRZX",
+            Self::PauliRZZ => "PauliRZZ",
             Self::S => "S",
             Self::SDG => "SDG",
             Self::SWAP => "SWAP",
@@ -716,6 +716,8 @@ mod tests {
     #[test]
     fn from_name_resolves_pauli_rotations_and_preserves_rxy() {
         assert_eq!(StandardGate::from_name("rXy"), Some(StandardGate::RXY));
+        assert_eq!(StandardGate::RXY.name(), "RXY");
+        assert_eq!(StandardGate::RXY.to_string(), "RXY");
         assert_eq!(StandardGate::RXY.num_qubits(), 1);
         assert_eq!(StandardGate::RXY.num_params(), 2);
 
@@ -732,6 +734,9 @@ mod tests {
         ];
 
         for (canonical, underscore, legacy, gate) in expected {
+            assert_eq!(gate.name(), canonical);
+            assert_eq!(gate.to_string(), canonical);
+            assert_eq!(StandardGate::from_name(gate.name()), Some(gate));
             assert_eq!(StandardGate::from_name(canonical), Some(gate));
             assert_eq!(
                 StandardGate::from_name(&canonical.to_ascii_lowercase()),

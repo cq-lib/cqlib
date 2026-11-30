@@ -277,3 +277,87 @@ fn test_gate_style_deserialize_empty() {
     assert!(style.line_color.is_none());
     assert!(style.line_width.is_none());
 }
+
+#[test]
+fn test_style_book_pauli_rotation_defaults_and_legacy_override_priority() {
+    let empty = HashMap::new();
+    let default_book = StyleBook::new("default", &empty);
+    for key in [
+        "PauliRXX", "PauliRXY", "PauliRXZ", "PauliRYX", "PauliRYY", "PauliRYZ", "PauliRZX",
+        "PauliRZY", "PauliRZZ",
+    ] {
+        let style = default_book.get(key);
+        assert_eq!(
+            style.background_color.as_deref(),
+            Some("#53B4AA"),
+            "missing default background for {key}"
+        );
+        assert_eq!(style.text_color.as_deref(), Some("white"));
+    }
+    for legacy in ["RXX", "RYY", "RZX", "RZZ"] {
+        assert_eq!(
+            default_book.get(legacy).background_color.as_deref(),
+            Some("#53B4AA")
+        );
+    }
+
+    // Legacy runtime override applies to canonical Pauli gate.
+    let mut legacy_only = HashMap::new();
+    legacy_only.insert(
+        "RXX".to_string(),
+        GateStyle {
+            background_color: Some("#112233".to_string()),
+            ..GateStyle::default()
+        },
+    );
+    let legacy_book = StyleBook::new("default", &legacy_only);
+    assert_eq!(
+        legacy_book.get("PauliRXX").background_color.as_deref(),
+        Some("#112233")
+    );
+    assert_eq!(
+        legacy_book.get("RXX").background_color.as_deref(),
+        Some("#112233")
+    );
+
+    // Canonical runtime override deterministically beats legacy override.
+    let mut both = legacy_only;
+    both.insert(
+        "PauliRXX".to_string(),
+        GateStyle {
+            background_color: Some("#445566".to_string()),
+            ..GateStyle::default()
+        },
+    );
+    let both_book = StyleBook::new("default", &both);
+    assert_eq!(
+        both_book.get("PauliRXX").background_color.as_deref(),
+        Some("#445566")
+    );
+
+    // Single-qubit RXY and two-qubit PauliRXY remain isolated.
+    let mut rxy_override = HashMap::new();
+    rxy_override.insert(
+        "RXY".to_string(),
+        GateStyle {
+            background_color: Some("#AA00BB".to_string()),
+            ..GateStyle::default()
+        },
+    );
+    let rxy_book = StyleBook::new("default", &rxy_override);
+    assert_eq!(
+        rxy_book.get("RXY").background_color.as_deref(),
+        Some("#AA00BB")
+    );
+    assert_eq!(
+        rxy_book.get("PauliRXY").background_color.as_deref(),
+        Some("#53B4AA")
+    );
+
+    // Gray theme falls back to gray default without duplicating 9 entries.
+    let gray_book = StyleBook::new("gray", &empty);
+    assert_eq!(
+        gray_book.get("PauliRXX").background_color.as_deref(),
+        Some("white")
+    );
+}

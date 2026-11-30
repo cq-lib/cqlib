@@ -676,3 +676,40 @@ fn flatten_empty_control_flow_keeps_fallback_span() {
     assert_eq!(covered_for_label(&flattened, "If-0 true"), &[0, 1, 2]);
     assert_eq!(covered_for_label(&flattened, "End-0"), &[0, 1, 2]);
 }
+
+#[test]
+fn pauli_rotation_helpers_match_nine_gates_and_exclude_rxy_and_modules() {
+    let canonical_and_legacy = [
+        "PauliRXX", "PauliRXY", "PauliRXZ", "PauliRYX", "PauliRYY", "PauliRYZ", "PauliRZX",
+        "PauliRZY", "PauliRZZ", "RXX", "RYY", "RZX", "RZZ",
+    ];
+    for label in canonical_and_legacy {
+        let op = test_gate(vec![0, 1], label);
+        assert!(op.is_pauli_rotation_label(), "{label} should match label");
+        assert!(op.is_pauli_rotation_span(), "{label} should match span");
+    }
+
+    for non_pauli in ["RXY", "FSIM", "UNITARY", "CX", "H"] {
+        let op = test_gate(vec![0, 1], non_pauli);
+        assert!(
+            !op.is_pauli_rotation_label(),
+            "{non_pauli} must not match label"
+        );
+        assert!(
+            !op.is_pauli_rotation_span(),
+            "{non_pauli} must not match span"
+        );
+    }
+
+    // A custom module gate with span_box=true must not trigger Pauli lane markers.
+    let mut custom_module = test_gate(vec![0, 1], "PauliRXX");
+    custom_module.span_box = true;
+    assert!(custom_module.is_pauli_rotation_label());
+    assert!(!custom_module.is_pauli_rotation_span());
+
+    // A controlled Pauli gate measures its label width but is not a plain 2q span box.
+    let mut controlled = test_gate(vec![0, 1, 2], "PauliRXX");
+    controlled.style = VisualOpStyle::Controlled { num_controls: 1 };
+    assert!(controlled.is_pauli_rotation_label());
+    assert!(!controlled.is_pauli_rotation_span());
+}

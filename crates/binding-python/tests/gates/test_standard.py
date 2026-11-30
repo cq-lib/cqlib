@@ -765,6 +765,9 @@ class TestStandardGateFromName:
         assert StandardGate.from_name("H") == StandardGate.H
         assert StandardGate.from_name("X2P") == StandardGate.X2P
         assert StandardGate.from_name("Phase") == StandardGate.Phase
+        assert StandardGate.from_name("PauliRXX") == StandardGate.RXX
+        assert StandardGate.from_name("RXX") == StandardGate.RXX
+        assert StandardGate.from_name("rzz") == StandardGate.RZZ
 
     def test_from_name_is_case_insensitive(self):
         assert StandardGate.from_name("h") == StandardGate.H
@@ -789,3 +792,19 @@ class TestStandardGateRepr:
 
         assert repr(gate) == "StandardGate.RX(1.5)"
         assert eval(repr(gate), {"StandardGate": StandardGate}) == gate
+
+        for name in (
+            "PauliRXX",
+            "PauliRXY",
+            "PauliRXZ",
+            "PauliRYX",
+            "PauliRYY",
+            "PauliRYZ",
+            "PauliRZX",
+            "PauliRZY",
+            "PauliRZZ",
+        ):
+            unbound = StandardGate.from_name(name)
+            bound = unbound(0.5)
+            assert eval(repr(unbound), {"StandardGate": StandardGate}) == unbound
+            assert eval(repr(bound), {"StandardGate": StandardGate}) == bound

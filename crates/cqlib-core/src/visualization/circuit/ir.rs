@@ -22,7 +22,7 @@
 //! - Preserve lane/column layout decisions for reuse across backends.
 //! - Carry enough metadata (style/children/span) for control-flow-aware drawing.
 
-use crate::circuit::Qubit;
+use crate::circuit::{Qubit, StandardGate};
 use std::collections::BTreeSet;
 
 /// Draw style used by visualization backends.
@@ -133,6 +133,24 @@ pub struct VisualOperation {
     pub children: Option<VisualChildren>,
     /// Number of logical columns reserved by this operation.
     pub span_cols: usize,
+}
+
+impl VisualOperation {
+    /// Returns `true` when `self.label` resolves to any two-qubit Pauli rotation gate
+    /// (canonical `PauliR*` or legacy `RXX`/`RYY`/`RZX`/`RZZ`, excluding single-qubit `RXY`).
+    pub(crate) fn is_pauli_rotation_label(&self) -> bool {
+        StandardGate::from_name(&self.label)
+            .is_some_and(|gate| gate.pauli_rotation_axes().is_some())
+    }
+
+    /// Returns `true` when this operation is a two-qubit standard Pauli rotation
+    /// rendered as a multi-lane gate box with `0`/`1` operand markers.
+    pub(crate) fn is_pauli_rotation_span(&self) -> bool {
+        matches!(self.style, VisualOpStyle::Gate)
+            && !self.span_box
+            && self.lanes.len() == 2
+            && self.is_pauli_rotation_label()
+    }
 }
 
 /// Backend-agnostic circuit after layout.

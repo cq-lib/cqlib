@@ -401,7 +401,7 @@ def test_compile_target_basis_lowers_controlled_rotations_to_rzz_native_basis():
 
     assert step(result, "translate.target_basis").changed
     assert_only_standard_basis(result.circuit, standard_names(basis))
-    assert "RZZ" in [
+    assert "PAULIRZZ" in [
         operation_name(operation) for operation in result.circuit.operations
     ]
     assert_unitary_equivalent(source, result.circuit)
@@ -425,8 +425,8 @@ def test_compile_target_basis_lowers_fsim_to_ising_exchange_basis():
     assert step(result, "translate.target_basis").changed
     names = [operation_name(operation) for operation in result.circuit.operations]
     assert "FSIM" not in names
-    assert "RXX" in names
-    assert "RYY" in names
+    assert "PAULIRXX" in names
+    assert "PAULIRYY" in names
     assert_only_standard_basis(result.circuit, standard_names(basis))
     assert_unitary_equivalent(source, result.circuit)
 

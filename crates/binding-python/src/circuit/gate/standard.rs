@@ -19,7 +19,7 @@
 use crate::circuit::error::{CircuitError as PyCircuitError, ParameterError as PyParameterError};
 use crate::circuit::gate::PyMcGate;
 use crate::circuit::parameter::PyParameter;
-use crate::utils::hash_value;
+use crate::utils::{hash_value, python_string_literal};
 use cqlib_core::circuit::CircuitError as CoreCircuitError;
 use cqlib_core::circuit::Parameter;
 use cqlib_core::circuit::error::ParameterError;
@@ -169,15 +169,12 @@ impl PyStandardGate {
     }
 
     fn __repr__(&self) -> String {
+        let base_expr = standard_gate_repr_expr(self.inner);
         if self.params.is_empty() {
-            format!("StandardGate.{}", self.inner.name())
+            base_expr
         } else {
             let params_str: Vec<String> = self.params.iter().map(|p| p.to_string()).collect();
-            format!(
-                "StandardGate.{}({})",
-                self.inner.name(),
-                params_str.join(", ")
-            )
+            format!("{base_expr}({})", params_str.join(", "))
         }
     }
 
@@ -445,17 +442,39 @@ impl PyStandardGate {
     }
 }
 
+/// Returns a reconstructable Python expression for an unbound `StandardGate`
+/// in `repr` output.
+///
+/// Uses `StandardGate.<attr>` for gates registered as class attributes and falls
+/// back to `StandardGate.from_name('<name>')` for the five newly added Pauli
+/// rotation gates until their class attributes are registered.
+pub(crate) fn standard_gate_repr_expr(gate: StandardGate) -> String {
+    match gate {
+        StandardGate::PauliRXX => "StandardGate.RXX".to_string(),
+        StandardGate::PauliRYY => "StandardGate.RYY".to_string(),
+        StandardGate::PauliRZX => "StandardGate.RZX".to_string(),
+        StandardGate::PauliRZZ => "StandardGate.RZZ".to_string(),
+        StandardGate::PauliRXY
+        | StandardGate::PauliRXZ
+        | StandardGate::PauliRYX
+        | StandardGate::PauliRYZ
+        | StandardGate::PauliRZY => {
+            format!(
+                "StandardGate.from_name({})",
+                python_string_literal(gate.name())
+            )
+        }
+        _ => format!("StandardGate.{}", gate.name()),
+    }
+}
+
 /// Resolves a case-insensitive standard-gate name to its gate definition.
 ///
-/// Canonical names come from [`StandardGate::name`] (e.g. `"H"`, `"Phase"`),
-/// so `"h"` and `"PHASE"` resolve identically. This is the single shared
-/// lookup used by `StandardGate.from_name` and every Python API that accepts
-/// basis entries as strings.
+/// Delegates to [`StandardGate::from_name`], accepting canonical names
+/// (e.g. `"H"`, `"Phase"`, `"PauliRXX"`), underscore forms (`"PAULI_RXX"`),
+/// and legacy two-qubit Pauli aliases (`"RXX"`, `"RYY"`, `"RZX"`, `"RZZ"`).
 pub(crate) fn standard_gate_from_name(name: &str) -> Option<StandardGate> {
-    StandardGate::all()
-        .iter()
-        .copied()
-        .find(|gate| gate.name().eq_ignore_ascii_case(name))
+    StandardGate::from_name(name)
 }
 
 #[cfg(test)]
