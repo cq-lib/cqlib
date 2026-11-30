@@ -102,15 +102,21 @@ def build_and_test(platform=None):
             (sdk / directory).mkdir()
             for filename in filenames:
                 shutil.copy2(libraries / filename, sdk / directory)
+        (sdk / "lib/cmake/cqlib").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(
+            ROOT / "tools/c-sdk/cqlibConfig.cmake",
+            sdk / "lib/cmake/cqlib/cqlibConfig.cmake",
+        )
         shutil.copy2(ROOT / "LICENSE.txt", sdk)
         shutil.copy2(ROOT / "tools/c-sdk/README.md", sdk / "README.md")
         (sdk / "tests").mkdir()
-        for test in (
-            "test_circuit.c",
-            "test_qis_algebra.c",
-            "test_density_matrix_targets.c",
+        for rel_test in (
+            "circuit/test_circuit.c",
+            "qis/test_qis_algebra.c",
+            "qis/test_density_matrix_targets.c",
+            "core/test_error_version.c",
         ):
-            shutil.copy2(ROOT / "crates/binding-c/tests" / test, sdk / "tests")
+            shutil.copy2(ROOT / "crates/binding-c/tests/c" / rel_test, sdk / "tests")
         shutil.copy2(ROOT / "tools/c-sdk/CMakeLists.txt", sdk / "tests")
         if sys.platform == "darwin":
             dylib = sdk / "lib/libbinding_c.dylib"
@@ -150,11 +156,45 @@ def build_and_test(platform=None):
             sdk / "tests",
             "-B",
             build,
-            f"-DCQLIB_SDK_ROOT={sdk}",
+            f"-DCQLIB_SDK_ROOT={sdk.as_posix()}",
             "-DCMAKE_BUILD_TYPE=Release",
         )
         run("cmake", "--build", build, "--config", "Release", "--parallel", "2")
-        run("ctest", "--test-dir", build, "-C", "Release", "--output-on-failure")
+        run(
+            "ctest",
+            "--test-dir",
+            build,
+            "-C",
+            "Release",
+            "--no-tests=error",
+            "--output-on-failure",
+        )
+        if not release:
+            full_build = Path(temporary) / "build-full"
+            run(
+                "cmake",
+                "-S",
+                sdk / "tests",
+                "-B",
+                full_build,
+                f"-DCQLIB_SDK_ROOT={sdk.as_posix()}",
+                f"-DCQLIB_FULL_TESTS_DIR={(ROOT / 'crates/binding-c/tests/c').as_posix()}",
+                "-DCMAKE_BUILD_TYPE=Release",
+            )
+            run(
+                "cmake", "--build", full_build, "--config", "Release", "--parallel", "2"
+            )
+            run(
+                "ctest",
+                "--test-dir",
+                full_build,
+                "-C",
+                "Release",
+                "--no-tests=error",
+                "--timeout",
+                "60",
+                "--output-on-failure",
+            )
         if release:
             DIST.mkdir(parents=True, exist_ok=True)
             shutil.make_archive(

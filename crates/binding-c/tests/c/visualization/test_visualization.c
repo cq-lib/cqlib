@@ -74,12 +74,7 @@ static void test_circuit_to_figure(void) {
 static void test_render_figure_to_file(void) {
     CCircuit* circuit = build_bell_circuit();
 
-    const char* tmpdir = getenv("TEMP");
-    if (tmpdir == NULL) {
-        tmpdir = ".";
-    }
-    char path[512];
-    snprintf(path, sizeof(path), "%s\\cqlib_c_test_circuit.svg", tmpdir);
+    const char* path = "cqlib_c_test_circuit.svg";
 
     assert(render_figure_to_file(circuit, path, NULL) == 0);
     FILE* fp = fopen(path, "rb");

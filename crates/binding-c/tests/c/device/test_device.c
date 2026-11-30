@@ -298,13 +298,13 @@ static void test_device_qubit_edge_properties(void) {
     const char* edge_names[1] = {"CX"};
     const double edge_rates[1] = {0.02};
     const double edge_lengths[1] = {100.0};
-    CEdgePropInput ein = {
+    CEdgePropInput in = {
         .native_gate_names = edge_names,
         .native_error_rates = edge_rates,
         .native_lengths = edge_lengths,
         .num_native_instructions = 1,
     };
-    assert(device_add_edge_properties(device, 0, 1, &ein) == 0);
+    assert(device_add_edge_properties(device, 0, 1, &in) == 0);
     assert(device_edge_properties(device, 0, 1, &eprop) == 0);
     assert(eprop.num_native_instructions == 1);
     assert(device_edge_prop_native_instruction(device, 0, 1, 0, &native) == 0);
@@ -325,24 +325,24 @@ static void test_device_qubit_edge_properties(void) {
 
     /* Unregistered targets are rejected; bad payloads map to -4/-8. */
     assert(device_add_qubit_properties(device, 9, &qin) == -2);
-    assert(device_add_edge_properties(device, 2, 1, &ein) == -2);
+    assert(device_add_edge_properties(device, 2, 1, &in) == -2);
     assert(device_add_qubit_properties(device, 1, NULL) == -1);
     const char* bogus_names[1] = {"BOGUS"};
-    CEdgePropInput bad_ein = {
+    CEdgePropInput bad_in = {
         .native_gate_names = bogus_names,
         .native_error_rates = edge_rates,
         .native_lengths = NULL,
         .num_native_instructions = 1,
     };
-    assert(device_add_edge_properties(device, 0, 1, &bad_ein) == -4);
+    assert(device_add_edge_properties(device, 0, 1, &bad_in) == -4);
     const double bad_rate[1] = {1.5};
-    CEdgePropInput bad_rate_ein = {
+    CEdgePropInput bad_rate_in = {
         .native_gate_names = edge_names,
         .native_error_rates = bad_rate,
         .native_lengths = NULL,
         .num_native_instructions = 1,
     };
-    assert(device_add_edge_properties(device, 0, 1, &bad_rate_ein) == -8);
+    assert(device_add_edge_properties(device, 0, 1, &bad_rate_in) == -8);
 
     /* Capability queries: exact ordered qargs decide. */
     const uint32_t q0[1] = {0};

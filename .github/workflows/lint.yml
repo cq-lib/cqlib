@@ -32,4 +32,4 @@ jobs:
           python -m pip install ruff==0.15.17 clang-format==22.1.5
           ruff check crates/binding-python tools/ci.py
           ruff format --check crates/binding-python tools/ci.py
-          git ls-files -z 'crates/binding-c/*.c' 'crates/binding-c/*.h' | xargs -0 -r clang-format --dry-run --Werror
+          git ls-files -z 'crates/binding-c/*.c' 'crates/binding-c/*.cpp' 'crates/binding-c/*.h' | xargs -0 -r clang-format --dry-run --Werror

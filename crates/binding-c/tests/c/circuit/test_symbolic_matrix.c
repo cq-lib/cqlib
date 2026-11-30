@@ -49,7 +49,7 @@ static void test_symbolic_complex_construction(void) {
     CHECK(symbolic_complex_new(NULL, NULL) == NULL, "complex new null");
     CHECK(symbolic_complex_from_real(NULL) == NULL, "complex from_real null");
     CHECK(symbolic_complex_exp_i(NULL) == NULL, "complex exp_i null");
-    CHECK(!isfinite(0.0 / 0.0) && symbolic_complex_from_complex(0.0 / 0.0, 0.0) == NULL,
+    CHECK(!isfinite(NAN) && symbolic_complex_from_complex(NAN, 0.0) == NULL,
           "complex from_complex nan");
     CHECK(symbolic_complex_re(NULL) == NULL, "complex re null");
     CHECK(symbolic_complex_im(NULL) == NULL, "complex im null");
