@@ -135,10 +135,10 @@ fn make_all_gate() -> Circuit {
     c.rz(q4, PI / 3.0).unwrap();
     c.rz(q5, PI / 4.0).unwrap();
     c.rxy(q0, PI / 6.0, PI / 3.0).unwrap();
-    c.rxx(q1, q2, PI / 7.0).unwrap();
-    c.ryy(q0, q3, PI / 6.0).unwrap();
-    c.rzx(q3, q1, PI / 7.0).unwrap();
-    c.rzz(q1, q2, PI / 6.0).unwrap();
+    c.pauli_rxx(q1, q2, PI / 7.0).unwrap();
+    c.pauli_ryy(q0, q3, PI / 6.0).unwrap();
+    c.pauli_rzx(q3, q1, PI / 7.0).unwrap();
+    c.pauli_rzz(q1, q2, PI / 6.0).unwrap();
 
     c.crx(q0, q4, PI / 3.0).unwrap();
     c.crx(q1, q5, PI / 4.0).unwrap();
@@ -703,10 +703,10 @@ fn test_svg_fold_long_parameter_does_not_overlap_next_gate() {
 #[test]
 fn test_two_qubit_rotation() {
     let mut circuit = Circuit::new(4);
-    circuit.rxx(q(0), q(1), PI / 3.0).unwrap();
-    circuit.ryy(q(1), q(2), PI / 4.0).unwrap();
-    circuit.rzz(q(2), q(3), PI / 5.0).unwrap();
-    circuit.rzx(q(0), q(3), PI / 6.0).unwrap();
+    circuit.pauli_rxx(q(0), q(1), PI / 3.0).unwrap();
+    circuit.pauli_ryy(q(1), q(2), PI / 4.0).unwrap();
+    circuit.pauli_rzz(q(2), q(3), PI / 5.0).unwrap();
+    circuit.pauli_rzx(q(0), q(3), PI / 6.0).unwrap();
     assert_visual_match(
         &circuit,
         FigureDrawerOptions::default(),

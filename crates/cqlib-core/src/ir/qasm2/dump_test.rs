@@ -1002,10 +1002,10 @@ fn test_dump_extended_gates() {
 
     circuit.crx(q0, q1, theta).unwrap();
     circuit.cry(q0, q1, theta).unwrap();
-    circuit.rzz(q0, q1, theta).unwrap();
-    circuit.rxx(q0, q1, theta).unwrap();
-    circuit.ryy(q0, q1, theta).unwrap();
-    circuit.rzx(q0, q1, theta).unwrap();
+    circuit.pauli_rzz(q0, q1, theta).unwrap();
+    circuit.pauli_rxx(q0, q1, theta).unwrap();
+    circuit.pauli_ryy(q0, q1, theta).unwrap();
+    circuit.pauli_rzx(q0, q1, theta).unwrap();
 
     let qasm = dumps(&circuit).expect("Dump failed");
 

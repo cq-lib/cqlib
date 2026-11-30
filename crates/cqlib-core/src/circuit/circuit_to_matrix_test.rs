@@ -274,7 +274,9 @@ fn test_two_qubit_swap() {
 #[test]
 fn test_two_qubit_rxx() {
     let mut circuit = Circuit::new(2);
-    circuit.rxx(Qubit::new(0), Qubit::new(1), PI / 2.0).unwrap();
+    circuit
+        .pauli_rxx(Qubit::new(0), Qubit::new(1), PI / 2.0)
+        .unwrap();
 
     let matrix = circuit_to_matrix(&circuit, None).unwrap();
 
@@ -662,7 +664,9 @@ fn test_multiple_single_qubit_on_different_qubits() {
 #[test]
 fn test_rzz_gate() {
     let mut circuit = Circuit::new(2);
-    circuit.rzz(Qubit::new(0), Qubit::new(1), PI / 2.0).unwrap();
+    circuit
+        .pauli_rzz(Qubit::new(0), Qubit::new(1), PI / 2.0)
+        .unwrap();
 
     let matrix = circuit_to_matrix(&circuit, None).unwrap();
 

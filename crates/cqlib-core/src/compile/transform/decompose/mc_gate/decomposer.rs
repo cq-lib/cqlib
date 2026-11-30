@@ -594,7 +594,15 @@ impl<'a> McGateDecomposer<'a> {
                     || decompose_unitary_no_aux(theta, phi, lambda, controls, target),
                 )
             }
-            StandardGate::RXX | StandardGate::RYY | StandardGate::RZZ | StandardGate::RZX => {
+            StandardGate::PauliRXX
+            | StandardGate::PauliRXY
+            | StandardGate::PauliRXZ
+            | StandardGate::PauliRYX
+            | StandardGate::PauliRYY
+            | StandardGate::PauliRYZ
+            | StandardGate::PauliRZX
+            | StandardGate::PauliRZY
+            | StandardGate::PauliRZZ => {
                 let theta = Self::one_param(gate, params)?;
                 let [first, second] = Self::two_targets(gate, targets)?;
                 self.synthesize_with_optional_clean(

@@ -264,10 +264,10 @@ fn two_qubit_gate_suite() -> Circuit {
     circuit.crx(q3, q1, 0.31).unwrap();
     circuit.cry(q2, q0, -0.37).unwrap();
     circuit.crz(q1, q2, 0.43).unwrap();
-    circuit.rxx(q0, q1, 0.19).unwrap();
-    circuit.ryy(q2, q3, -0.27).unwrap();
-    circuit.rzz(q0, q2, 0.33).unwrap();
-    circuit.rzx(q3, q1, -0.39).unwrap();
+    circuit.pauli_rxx(q0, q1, 0.19).unwrap();
+    circuit.pauli_ryy(q2, q3, -0.27).unwrap();
+    circuit.pauli_rzz(q0, q2, 0.33).unwrap();
+    circuit.pauli_rzx(q3, q1, -0.39).unwrap();
     circuit.fsim(q1, q2, 0.21, -0.35).unwrap();
     circuit
 }
@@ -289,10 +289,10 @@ fn two_qubit_gate_suite_without_fsim() -> Circuit {
     circuit.crx(q3, q1, 0.31).unwrap();
     circuit.cry(q2, q0, -0.37).unwrap();
     circuit.crz(q1, q2, 0.43).unwrap();
-    circuit.rxx(q0, q1, 0.19).unwrap();
-    circuit.ryy(q2, q3, -0.27).unwrap();
-    circuit.rzz(q0, q2, 0.33).unwrap();
-    circuit.rzx(q3, q1, -0.39).unwrap();
+    circuit.pauli_rxx(q0, q1, 0.19).unwrap();
+    circuit.pauli_ryy(q2, q3, -0.27).unwrap();
+    circuit.pauli_rzz(q0, q2, 0.33).unwrap();
+    circuit.pauli_rzx(q3, q1, -0.39).unwrap();
     circuit
 }
 
@@ -321,10 +321,10 @@ fn ising_gate_suite() -> Circuit {
     circuit.h(q0).unwrap();
     circuit.rx(q1, 0.17).unwrap();
     circuit.ry(q2, 0.19).unwrap();
-    circuit.rxx(q0, q1, 0.23).unwrap();
-    circuit.ryy(q1, q2, -0.29).unwrap();
-    circuit.rzz(q0, q2, 0.31).unwrap();
-    circuit.rzx(q2, q1, -0.37).unwrap();
+    circuit.pauli_rxx(q0, q1, 0.23).unwrap();
+    circuit.pauli_ryy(q1, q2, -0.29).unwrap();
+    circuit.pauli_rzz(q0, q2, 0.31).unwrap();
+    circuit.pauli_rzx(q2, q1, -0.37).unwrap();
     circuit
 }
 
@@ -409,7 +409,7 @@ fn long_range_device_circuit() -> Circuit {
     circuit.rz(q3, 0.23).unwrap();
     circuit.cx(q0, q3).unwrap();
     circuit.crx(q3, q1, 0.31).unwrap();
-    circuit.rzz(q0, q2, -0.37).unwrap();
+    circuit.pauli_rzz(q0, q2, -0.37).unwrap();
     circuit.fsim(q1, q3, 0.21, -0.27).unwrap();
     circuit.swap(q0, q2).unwrap();
     circuit
@@ -427,8 +427,8 @@ fn dense_four_qubit_device_circuit() -> Circuit {
     circuit.ry(q3, -0.13).unwrap();
     circuit.cx(q0, q2).unwrap();
     circuit.cz(q1, q3).unwrap();
-    circuit.rxx(q0, q3, 0.23).unwrap();
-    circuit.ryy(q1, q2, -0.29).unwrap();
+    circuit.pauli_rxx(q0, q3, 0.23).unwrap();
+    circuit.pauli_ryy(q1, q2, -0.29).unwrap();
     circuit.crz(q3, q0, 0.31).unwrap();
     circuit
 }
@@ -443,10 +443,10 @@ fn ising_device_circuit() -> Circuit {
     circuit.ry(q1, -0.19).unwrap();
     circuit.rz(q2, 0.23).unwrap();
     circuit.h(q3).unwrap();
-    circuit.rxx(q0, q3, 0.29).unwrap();
-    circuit.ryy(q1, q2, -0.31).unwrap();
-    circuit.rzz(q0, q2, 0.37).unwrap();
-    circuit.rzx(q3, q1, -0.41).unwrap();
+    circuit.pauli_rxx(q0, q3, 0.29).unwrap();
+    circuit.pauli_ryy(q1, q2, -0.31).unwrap();
+    circuit.pauli_rzz(q0, q2, 0.37).unwrap();
+    circuit.pauli_rzx(q3, q1, -0.41).unwrap();
     circuit.fsim(q2, q3, 0.13, -0.17).unwrap();
     circuit
 }
@@ -899,7 +899,7 @@ fn compile_routes_parameterized_circuit_and_preserves_semantics() {
     circuit.rx(q0, theta.clone()).unwrap();
     circuit.rz(q2, phi.clone()).unwrap();
     circuit.cx(q0, q2).unwrap();
-    circuit.rzz(q1, q2, 0.37).unwrap();
+    circuit.pauli_rzz(q1, q2, 0.37).unwrap();
 
     let result = compile(
         &circuit,
@@ -912,7 +912,7 @@ fn compile_routes_parameterized_circuit_and_preserves_semantics() {
                         StandardGate::H,
                         StandardGate::RX,
                         StandardGate::RZ,
-                        StandardGate::RZZ,
+                        StandardGate::PauliRZZ,
                         StandardGate::CX,
                     ]))
                     .unwrap(),
@@ -1019,7 +1019,7 @@ fn compile_lowers_common_gates_to_qcis_native_basis() {
     circuit.cx(q0, q1).unwrap();
     circuit.crx(q1, q0, 0.19).unwrap();
     circuit.cry(q0, q1, -0.41).unwrap();
-    circuit.rzz(q0, q1, 0.53).unwrap();
+    circuit.pauli_rzz(q0, q1, 0.53).unwrap();
 
     let basis = qcis_native_basis();
     let result = compile_to_basis(&circuit, basis.clone());
@@ -1198,7 +1198,7 @@ fn compile_lowers_ccx_to_ion_trap_rx_ry_rzz_basis() {
     let basis = vec![
         StandardGate::RX,
         StandardGate::RY,
-        StandardGate::RZZ,
+        StandardGate::PauliRZZ,
         StandardGate::GPhase,
     ];
 
@@ -1247,7 +1247,7 @@ fn compile_lowers_two_qubit_suite_to_ion_trap_rx_ry_rzz_basis() {
     let basis = vec![
         StandardGate::RX,
         StandardGate::RY,
-        StandardGate::RZZ,
+        StandardGate::PauliRZZ,
         StandardGate::GPhase,
     ];
 
@@ -1261,7 +1261,7 @@ fn compile_lowers_controlled_rotations_to_rzz_native_basis() {
         StandardGate::H,
         StandardGate::RX,
         StandardGate::RZ,
-        StandardGate::RZZ,
+        StandardGate::PauliRZZ,
         StandardGate::GPhase,
     ];
 
@@ -1278,7 +1278,7 @@ fn compile_lowers_controlled_rotations_to_rzx_native_basis() {
         StandardGate::RX,
         StandardGate::RY,
         StandardGate::RZ,
-        StandardGate::RZX,
+        StandardGate::PauliRZX,
         StandardGate::GPhase,
     ];
 
@@ -1291,7 +1291,7 @@ fn compile_lowers_controlled_rotations_to_ion_trap_rx_ry_rzz_basis() {
     let basis = vec![
         StandardGate::RX,
         StandardGate::RY,
-        StandardGate::RZZ,
+        StandardGate::PauliRZZ,
         StandardGate::GPhase,
     ];
 
@@ -1305,15 +1305,15 @@ fn compile_lowers_swap_to_ising_exchange_basis() {
         StandardGate::H,
         StandardGate::RX,
         StandardGate::RY,
-        StandardGate::RXX,
-        StandardGate::RYY,
-        StandardGate::RZZ,
+        StandardGate::PauliRXX,
+        StandardGate::PauliRYY,
+        StandardGate::PauliRZZ,
         StandardGate::GPhase,
     ];
 
     let result = compile_to_basis_checked(&circuit, &basis);
 
-    assert!(standard_ops(&result.circuit).contains(&StandardGate::RXX));
+    assert!(standard_ops(&result.circuit).contains(&StandardGate::PauliRXX));
     assert!(!standard_ops(&result.circuit).contains(&StandardGate::SWAP));
 }
 
@@ -1323,7 +1323,7 @@ fn compile_lowers_swap_to_ion_trap_rx_ry_rzz_basis() {
     let basis = vec![
         StandardGate::RX,
         StandardGate::RY,
-        StandardGate::RZZ,
+        StandardGate::PauliRZZ,
         StandardGate::GPhase,
     ];
 
@@ -1340,7 +1340,7 @@ fn compile_lowers_ising_suite_to_rzz_native_basis() {
         StandardGate::RX,
         StandardGate::RY,
         StandardGate::RZ,
-        StandardGate::RZZ,
+        StandardGate::PauliRZZ,
         StandardGate::GPhase,
     ];
 
@@ -1353,7 +1353,7 @@ fn compile_lowers_ising_suite_to_ion_trap_rx_ry_rzz_basis() {
     let basis = vec![
         StandardGate::RX,
         StandardGate::RY,
-        StandardGate::RZZ,
+        StandardGate::PauliRZZ,
         StandardGate::GPhase,
     ];
 
@@ -1368,16 +1368,16 @@ fn compile_lowers_fsim_to_ising_exchange_basis() {
         StandardGate::RX,
         StandardGate::RY,
         StandardGate::RZ,
-        StandardGate::RXX,
-        StandardGate::RYY,
-        StandardGate::RZZ,
+        StandardGate::PauliRXX,
+        StandardGate::PauliRYY,
+        StandardGate::PauliRZZ,
         StandardGate::GPhase,
     ];
 
     let result = compile_to_basis_checked(&circuit, &basis);
 
-    assert!(standard_ops(&result.circuit).contains(&StandardGate::RXX));
-    assert!(standard_ops(&result.circuit).contains(&StandardGate::RYY));
+    assert!(standard_ops(&result.circuit).contains(&StandardGate::PauliRXX));
+    assert!(standard_ops(&result.circuit).contains(&StandardGate::PauliRYY));
     assert!(!standard_ops(&result.circuit).contains(&StandardGate::FSIM));
 }
 
@@ -1387,7 +1387,7 @@ fn compile_lowers_fsim_to_ion_trap_rx_ry_rzz_basis() {
     let basis = vec![
         StandardGate::RX,
         StandardGate::RY,
-        StandardGate::RZZ,
+        StandardGate::PauliRZZ,
         StandardGate::GPhase,
     ];
 
@@ -1412,7 +1412,7 @@ fn compile_lowers_multi_controlled_suite_to_ion_trap_rx_ry_rzz_basis() {
     let basis = vec![
         StandardGate::RX,
         StandardGate::RY,
-        StandardGate::RZZ,
+        StandardGate::PauliRZZ,
         StandardGate::GPhase,
     ];
 
@@ -1599,13 +1599,13 @@ fn compile_routing_basis_preserves_existing_two_qubit_standard_gates() {
     let q0 = Qubit::new(0);
     let q1 = Qubit::new(1);
     let mut circuit = Circuit::new(2);
-    circuit.rzz(q0, q1, 0.37).unwrap();
+    circuit.pauli_rzz(q0, q1, 0.37).unwrap();
     circuit.crz(q0, q1, 0.19).unwrap();
     circuit.fsim(q0, q1, 0.11, -0.23).unwrap();
     let device = Device::line("two-qubit-line", 2)
         .unwrap()
         .with_native_gates(native_basis(&[
-            StandardGate::RZZ,
+            StandardGate::PauliRZZ,
             StandardGate::CRZ,
             StandardGate::FSIM,
         ]))
@@ -1633,7 +1633,11 @@ fn compile_routing_basis_preserves_existing_two_qubit_standard_gates() {
     assert!(!routing_basis.changed);
     assert_eq!(
         standard_ops(&result.circuit),
-        vec![StandardGate::RZZ, StandardGate::CRZ, StandardGate::FSIM]
+        vec![
+            StandardGate::PauliRZZ,
+            StandardGate::CRZ,
+            StandardGate::FSIM
+        ]
     );
     assert_compiled_matrix_equivalent(&result.circuit, &circuit);
 }
@@ -1721,9 +1725,9 @@ fn compile_ising_circuit_on_grid_device_to_ising_native_basis() {
         StandardGate::RX,
         StandardGate::RY,
         StandardGate::RZ,
-        StandardGate::RXX,
-        StandardGate::RYY,
-        StandardGate::RZZ,
+        StandardGate::PauliRXX,
+        StandardGate::PauliRYY,
+        StandardGate::PauliRZZ,
         StandardGate::GPhase,
     ];
     let device = Device::grid("grid-ising", 2, 3)

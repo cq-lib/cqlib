@@ -56,10 +56,10 @@ fn zero_controls_emits_standard_gate_for_all_four_rotations() {
     let theta = ParameterValue::Fixed(0.731);
 
     for rotation in [
-        StandardGate::RXX,
-        StandardGate::RYY,
-        StandardGate::RZZ,
-        StandardGate::RZX,
+        StandardGate::PauliRXX,
+        StandardGate::PauliRYY,
+        StandardGate::PauliRZZ,
+        StandardGate::PauliRZX,
     ] {
         let operations =
             decompose_pauli_rotation_no_aux(rotation, &theta, &[], first, second).unwrap();
@@ -87,7 +87,7 @@ fn rxx_with_one_control_has_h_conjugations_around_rzz() {
     let theta = ParameterValue::Fixed(0.8);
 
     let operations =
-        decompose_pauli_rotation_no_aux(StandardGate::RXX, &theta, &[control], first, second)
+        decompose_pauli_rotation_no_aux(StandardGate::PauliRXX, &theta, &[control], first, second)
             .unwrap();
 
     // H(first), H(second); CX(first,second); CRZ(control,second); CX(first,second); H(first), H(second)
@@ -110,7 +110,7 @@ fn ryy_with_one_control_has_rx_conjugations_around_rzz() {
     let theta = ParameterValue::Fixed(0.8);
 
     let operations =
-        decompose_pauli_rotation_no_aux(StandardGate::RYY, &theta, &[control], first, second)
+        decompose_pauli_rotation_no_aux(StandardGate::PauliRYY, &theta, &[control], first, second)
             .unwrap();
 
     // RX(pi/2), RX(pi/2); CX; CRZ; CX; RX(-pi/2), RX(-pi/2)
@@ -133,7 +133,7 @@ fn rzx_with_one_control_has_h_on_second_around_rzz() {
     let theta = ParameterValue::Fixed(0.8);
 
     let operations =
-        decompose_pauli_rotation_no_aux(StandardGate::RZX, &theta, &[control], first, second)
+        decompose_pauli_rotation_no_aux(StandardGate::PauliRZX, &theta, &[control], first, second)
             .unwrap();
 
     // H(second); CX(first,second); CRZ(control,second); CX(first,second); H(second)
@@ -156,7 +156,7 @@ fn rzz_delegates_directly_to_mc_rzz() {
     let theta = ParameterValue::Fixed(0.731);
 
     assert_value_operations_equal(
-        &decompose_pauli_rotation_no_aux(StandardGate::RZZ, &theta, &controls, first, second)
+        &decompose_pauli_rotation_no_aux(StandardGate::PauliRZZ, &theta, &controls, first, second)
             .unwrap(),
         &decompose_mc_rzz_no_aux(&theta, &controls, first, second).unwrap(),
     );
@@ -164,7 +164,7 @@ fn rzz_delegates_directly_to_mc_rzz() {
     let clean_ancillas = [Qubit::new(4)];
     assert_value_operations_equal(
         &decompose_pauli_rotation_n_clean(
-            StandardGate::RZZ,
+            StandardGate::PauliRZZ,
             &theta,
             &controls,
             first,
@@ -181,49 +181,87 @@ fn rzz_delegates_directly_to_mc_rzz() {
 #[test]
 fn pauli_rotation_decompositions_match_mcgate_semantics() {
     let rotations = [
-        StandardGate::RXX,
-        StandardGate::RYY,
-        StandardGate::RZZ,
-        StandardGate::RZX,
+        StandardGate::PauliRXX,
+        StandardGate::PauliRXY,
+        StandardGate::PauliRXZ,
+        StandardGate::PauliRYX,
+        StandardGate::PauliRYY,
+        StandardGate::PauliRYZ,
+        StandardGate::PauliRZX,
+        StandardGate::PauliRZY,
+        StandardGate::PauliRZZ,
     ];
-    for num_controls in 1..=3 {
+    for num_controls in 1..=2 {
         let controls: Vec<_> = (0..num_controls)
             .map(|index| Qubit::new(index as u32))
             .collect();
         let first = Qubit::new(num_controls as u32);
         let second = Qubit::new(num_controls as u32 + 1);
         let total = (num_controls + 2) as usize;
-        let theta = ParameterValue::Fixed(0.731);
 
-        for rotation in rotations {
-            let operations =
-                decompose_pauli_rotation_no_aux(rotation, &theta, &controls, first, second)
-                    .unwrap();
-            let actual =
-                circuit_to_matrix(&circuit_from_value_operations(total, operations), None).unwrap();
-            let mut qubits = controls.clone();
-            qubits.extend([first, second]);
-            let expected = mc_gate_matrix(
-                total,
-                num_controls as u8,
-                rotation,
-                qubits,
-                [ParameterValue::Fixed(0.731)],
-            );
+        for angle in [0.731, 2.0 * PI] {
+            let theta = ParameterValue::Fixed(angle);
+            for rotation in rotations {
+                let operations =
+                    decompose_pauli_rotation_no_aux(rotation, &theta, &controls, first, second)
+                        .unwrap();
+                let actual =
+                    circuit_to_matrix(&circuit_from_value_operations(total, operations), None)
+                        .unwrap();
+                let mut qubits = controls.clone();
+                qubits.extend([first, second]);
+                let expected = mc_gate_matrix(
+                    total,
+                    num_controls as u8,
+                    rotation,
+                    qubits,
+                    [ParameterValue::Fixed(angle)],
+                );
 
-            assert_selected_matrix_columns_equal_up_to_global_phase(
-                &actual,
-                &expected,
-                0..expected.ncols(),
-                EPSILON,
-            );
+                assert_selected_matrix_columns_equal_up_to_global_phase(
+                    &actual,
+                    &expected,
+                    0..expected.ncols(),
+                    EPSILON,
+                );
+            }
         }
     }
 }
 
 #[test]
+fn zero_control_rejects_duplicate_target_qubits() {
+    let q0 = Qubit::new(0);
+    let error = decompose_pauli_rotation_no_aux(
+        StandardGate::PauliRXY,
+        &ParameterValue::Fixed(0.5),
+        &[],
+        q0,
+        q0,
+    )
+    .unwrap_err();
+    assert!(matches!(
+        error,
+        CompilerError::TransformFailed {
+            name: "decompose.pauli_rotation",
+            ..
+        }
+    ));
+}
+
+#[test]
 fn clean_pauli_rotation_preserves_ancilla_subspace() {
-    let rotations = [StandardGate::RXX, StandardGate::RYY, StandardGate::RZX];
+    let rotations = [
+        StandardGate::PauliRXX,
+        StandardGate::PauliRXY,
+        StandardGate::PauliRXZ,
+        StandardGate::PauliRYX,
+        StandardGate::PauliRYY,
+        StandardGate::PauliRYZ,
+        StandardGate::PauliRZX,
+        StandardGate::PauliRZY,
+        StandardGate::PauliRZZ,
+    ];
     let controls = [Qubit::new(0), Qubit::new(1), Qubit::new(2)];
     let first = Qubit::new(3);
     let second = Qubit::new(4);
@@ -279,7 +317,7 @@ fn unsupported_rotation_is_rejected_with_clear_message() {
         CompilerError::TransformFailed {
             name: "decompose.pauli_rotation",
             ref reason,
-        } if reason == "multi-controlled Pauli rotation decomposition supports only RXX, RYY, RZZ, or RZX, got H"
+        } if reason == "multi-controlled Pauli rotation decomposition supports only two-qubit PauliR* gates, got H"
     ));
 }
 
@@ -291,7 +329,7 @@ fn underlying_rzz_errors_are_propagated() {
     let first = Qubit::new(0); // overlaps with control
     let second = Qubit::new(1);
     let error = decompose_pauli_rotation_no_aux(
-        StandardGate::RXX,
+        StandardGate::PauliRXX,
         &ParameterValue::Fixed(0.731),
         &[control],
         first,

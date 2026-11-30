@@ -514,11 +514,11 @@ fn test_two_qubit_rxx_gate() {
 
     sv.apply_h(0).unwrap();
     sv.apply_h(1).unwrap();
-    sv.apply_rxx(0, 1, PI / 3.0).unwrap();
+    sv.apply_pauli_rxx(0, 1, PI / 3.0).unwrap();
 
     dm.apply_h(0).unwrap();
     dm.apply_h(1).unwrap();
-    dm.apply_rxx(0, 1, PI / 3.0).unwrap();
+    dm.apply_pauli_rxx(0, 1, PI / 3.0).unwrap();
 
     compare_probs(&sv.probabilities(), &dm.probabilities(), "RXX gate");
 }
@@ -530,11 +530,11 @@ fn test_two_qubit_ryy_gate() {
 
     sv.apply_h(0).unwrap();
     sv.apply_h(1).unwrap();
-    sv.apply_ryy(0, 1, PI / 4.0).unwrap();
+    sv.apply_pauli_ryy(0, 1, PI / 4.0).unwrap();
 
     dm.apply_h(0).unwrap();
     dm.apply_h(1).unwrap();
-    dm.apply_ryy(0, 1, PI / 4.0).unwrap();
+    dm.apply_pauli_ryy(0, 1, PI / 4.0).unwrap();
 
     compare_probs(&sv.probabilities(), &dm.probabilities(), "RYY gate");
 }
@@ -546,11 +546,11 @@ fn test_two_qubit_rzz_gate() {
 
     sv.apply_h(0).unwrap();
     sv.apply_h(1).unwrap();
-    sv.apply_rzz(0, 1, PI / 6.0).unwrap();
+    sv.apply_pauli_rzz(0, 1, PI / 6.0).unwrap();
 
     dm.apply_h(0).unwrap();
     dm.apply_h(1).unwrap();
-    dm.apply_rzz(0, 1, PI / 6.0).unwrap();
+    dm.apply_pauli_rzz(0, 1, PI / 6.0).unwrap();
 
     compare_probs(&sv.probabilities(), &dm.probabilities(), "RZZ gate");
 }
@@ -562,11 +562,11 @@ fn test_two_qubit_rzx_gate() {
 
     sv.apply_h(0).unwrap();
     sv.apply_h(1).unwrap();
-    sv.apply_rzx(0, 1, PI / 3.0).unwrap();
+    sv.apply_pauli_rzx(0, 1, PI / 3.0).unwrap();
 
     dm.apply_h(0).unwrap();
     dm.apply_h(1).unwrap();
-    dm.apply_rzx(0, 1, PI / 3.0).unwrap();
+    dm.apply_pauli_rzx(0, 1, PI / 3.0).unwrap();
 
     compare_probs(&sv.probabilities(), &dm.probabilities(), "RZX gate");
 }

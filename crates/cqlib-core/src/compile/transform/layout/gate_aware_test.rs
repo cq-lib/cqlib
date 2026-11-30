@@ -293,7 +293,7 @@ fn reverse_only_asymmetric_native_gates_keep_direction_and_support_penalties() {
     let mut edge = EdgeProp::new();
     for gate in [
         StandardGate::CX,
-        StandardGate::RZX,
+        StandardGate::PauliRZX,
         StandardGate::CY,
         StandardGate::CRX,
     ] {
@@ -308,7 +308,7 @@ fn reverse_only_asymmetric_native_gates_keep_direction_and_support_penalties() {
 
     for gate in [
         StandardGate::CX,
-        StandardGate::RZX,
+        StandardGate::PauliRZX,
         StandardGate::CY,
         StandardGate::CRX,
     ] {

@@ -324,7 +324,7 @@ fn noops_are_removed_even_when_labeled() {
         .unwrap();
     circuit
         .append(
-            Instruction::Standard(StandardGate::RXX),
+            Instruction::Standard(StandardGate::PauliRXX),
             [Qubit::new(0), Qubit::new(1)],
             [ParameterValue::Fixed(0.0)],
             Some("drop-rxx"),

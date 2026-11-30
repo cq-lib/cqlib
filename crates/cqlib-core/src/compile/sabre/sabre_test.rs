@@ -65,7 +65,9 @@ fn routing_matrix_matches_initial_and_final_layout_permutations() {
     circuit.h(Qubit::new(0)).unwrap();
     circuit.cx(Qubit::new(0), Qubit::new(2)).unwrap();
     circuit.ry(Qubit::new(3), -0.37).unwrap();
-    circuit.rzz(Qubit::new(1), Qubit::new(3), 0.41).unwrap();
+    circuit
+        .pauli_rzz(Qubit::new(1), Qubit::new(3), 0.41)
+        .unwrap();
     circuit.cx(Qubit::new(2), Qubit::new(1)).unwrap();
     let initial = Layout::from_pairs(&[(0, 3), (1, 0), (2, 2), (3, 1)], 4).unwrap();
     let device = Device::line("semantic-line", 4).unwrap();

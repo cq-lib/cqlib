@@ -70,9 +70,18 @@ fn test_weyl_boundary_kak_synthesis_and_unitary_decomposition() {
         );
         local.push(Array2::from_shape_vec((2, 2), values).unwrap());
     }
-    let rxx = StandardGate::RXX.matrix(&[-2.0 * a]).unwrap().into_owned();
-    let ryy = StandardGate::RYY.matrix(&[-2.0 * b]).unwrap().into_owned();
-    let rzz = StandardGate::RZZ.matrix(&[-2.0 * c]).unwrap().into_owned();
+    let rxx = StandardGate::PauliRXX
+        .matrix(&[-2.0 * a])
+        .unwrap()
+        .into_owned();
+    let ryy = StandardGate::PauliRYY
+        .matrix(&[-2.0 * b])
+        .unwrap()
+        .into_owned();
+    let rzz = StandardGate::PauliRZZ
+        .matrix(&[-2.0 * c])
+        .unwrap()
+        .into_owned();
     let core = rxx.dot(&ryy).dot(&rzz);
     let phase = Complex64::from_polar(1.0, kak_decomposition_global_phase(kak));
     let reconstructed = kron(&local[0], &local[1])

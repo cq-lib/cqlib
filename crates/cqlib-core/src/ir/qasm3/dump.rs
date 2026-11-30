@@ -1087,10 +1087,10 @@ fn standard_gate_name(gate: StandardGate) -> Result<&'static str, Qasm3DumpError
         StandardGate::RX => "rx",
         StandardGate::RY => "ry",
         StandardGate::RZ => "rz",
-        StandardGate::RXX => "rxx",
-        StandardGate::RYY => "ryy",
-        StandardGate::RZZ => "rzz",
-        StandardGate::RZX => "rzx",
+        StandardGate::PauliRXX => "rxx",
+        StandardGate::PauliRYY => "ryy",
+        StandardGate::PauliRZZ => "rzz",
+        StandardGate::PauliRZX => "rzx",
         StandardGate::Phase => "p",
         StandardGate::GPhase => "gphase",
         StandardGate::U => "u3",
@@ -1105,7 +1105,13 @@ fn standard_gate_name(gate: StandardGate) -> Result<&'static str, Qasm3DumpError
         StandardGate::XY2P => "xy2p",
         StandardGate::XY2M => "xy2m",
         StandardGate::FSIM => "fsim",
-        StandardGate::XY | StandardGate::RXY => {
+        StandardGate::XY
+        | StandardGate::RXY
+        | StandardGate::PauliRXY
+        | StandardGate::PauliRXZ
+        | StandardGate::PauliRYX
+        | StandardGate::PauliRYZ
+        | StandardGate::PauliRZY => {
             return Err(Qasm3DumpError::UnsupportedInstruction(format!(
                 "standard gate {gate}"
             )));
@@ -1430,17 +1436,21 @@ fn extension_definition_order(used: &HashSet<StandardGate>) -> Vec<StandardGate>
         StandardGate::Y2M,
         StandardGate::XY2P,
         StandardGate::XY2M,
-        StandardGate::RXX,
-        StandardGate::RYY,
-        StandardGate::RZZ,
-        StandardGate::RZX,
+        StandardGate::PauliRXX,
+        StandardGate::PauliRYY,
+        StandardGate::PauliRZZ,
+        StandardGate::PauliRZX,
     ] {
         if used.contains(&gate) {
             out.push(gate);
         }
     }
     if used.contains(&StandardGate::FSIM) {
-        for gate in [StandardGate::RXX, StandardGate::RYY, StandardGate::RZZ] {
+        for gate in [
+            StandardGate::PauliRXX,
+            StandardGate::PauliRYY,
+            StandardGate::PauliRZZ,
+        ] {
             if !out.contains(&gate) {
                 out.push(gate);
             }
@@ -1458,14 +1468,16 @@ fn extension_gate_definition(gate: StandardGate) -> Option<&'static str> {
         StandardGate::Y2M => Some("gate y2m q { ry(-pi/2) q; }"),
         StandardGate::XY2P => Some("gate xy2p(phi) q { rz(-phi) q; x2p q; rz(phi) q; }"),
         StandardGate::XY2M => Some("gate xy2m(phi) q { rz(-phi) q; x2m q; rz(phi) q; }"),
-        StandardGate::RXX => {
+        StandardGate::PauliRXX => {
             Some("gate rxx(theta) a,b { h a; h b; cx a,b; rz(theta) b; cx a,b; h a; h b; }")
         }
-        StandardGate::RYY => Some(
+        StandardGate::PauliRYY => Some(
             "gate ryy(theta) a,b { rx(pi/2) a; rx(pi/2) b; cx a,b; rz(theta) b; cx a,b; rx(-pi/2) a; rx(-pi/2) b; }",
         ),
-        StandardGate::RZZ => Some("gate rzz(theta) a,b { cx a,b; rz(theta) b; cx a,b; }"),
-        StandardGate::RZX => Some("gate rzx(theta) a,b { h b; cx a,b; rz(theta) b; cx a,b; h b; }"),
+        StandardGate::PauliRZZ => Some("gate rzz(theta) a,b { cx a,b; rz(theta) b; cx a,b; }"),
+        StandardGate::PauliRZX => {
+            Some("gate rzx(theta) a,b { h b; cx a,b; rz(theta) b; cx a,b; h b; }")
+        }
         StandardGate::FSIM => Some(
             "gate fsim(theta,phi) a,b { rxx(theta) a,b; ryy(theta) a,b; gphase(-phi/4); rz(-phi/2) a; rz(-phi/2) b; rzz(phi/2) a,b; }",
         ),

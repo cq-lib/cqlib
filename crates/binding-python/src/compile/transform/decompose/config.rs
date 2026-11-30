@@ -105,7 +105,7 @@ impl PyTwoQubitUnitaryDecomposeBasis {
             TwoQubitUnitaryDecomposeBasis::Cx => "TwoQubitUnitaryDecomposeBasis.cx()",
             TwoQubitUnitaryDecomposeBasis::Cy => "TwoQubitUnitaryDecomposeBasis.cy()",
             TwoQubitUnitaryDecomposeBasis::Cz => "TwoQubitUnitaryDecomposeBasis.cz()",
-            TwoQubitUnitaryDecomposeBasis::Rzz => "TwoQubitUnitaryDecomposeBasis.rzz()",
+            TwoQubitUnitaryDecomposeBasis::Rzz => "TwoQubitUnitaryDecomposeBasis.pauli_rzz()",
         }
     }
 }
@@ -252,14 +252,18 @@ pub(crate) fn target_for_basis(basis: TwoQubitUnitaryDecomposeBasis) -> TwoQubit
     let (native_1q, native_2q) = match basis {
         TwoQubitUnitaryDecomposeBasis::PauliRotations => (
             vec![StandardGate::U],
-            vec![StandardGate::RXX, StandardGate::RYY, StandardGate::RZZ],
+            vec![
+                StandardGate::PauliRXX,
+                StandardGate::PauliRYY,
+                StandardGate::PauliRZZ,
+            ],
         ),
         TwoQubitUnitaryDecomposeBasis::Cx => (vec![StandardGate::U], vec![StandardGate::CX]),
         TwoQubitUnitaryDecomposeBasis::Cy => (vec![StandardGate::U], vec![StandardGate::CY]),
         TwoQubitUnitaryDecomposeBasis::Cz => (vec![StandardGate::U], vec![StandardGate::CZ]),
         TwoQubitUnitaryDecomposeBasis::Rzz => (
             vec![StandardGate::U, StandardGate::H, StandardGate::RX],
-            vec![StandardGate::RZZ],
+            vec![StandardGate::PauliRZZ],
         ),
     };
     TwoQubitSynthesisTarget::from_standard_gates(native_1q, native_2q, false)

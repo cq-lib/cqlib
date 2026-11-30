@@ -148,8 +148,8 @@ fn decompose_fsim_with(
     let negative_phi = phi.scaled(-1.0);
     let mut flattened_controls = controls.to_vec();
     flattened_controls.push(first);
-    let mut operations = decompose_pauli_rotation(StandardGate::RXX, theta)?;
-    operations.extend(decompose_pauli_rotation(StandardGate::RYY, theta)?);
+    let mut operations = decompose_pauli_rotation(StandardGate::PauliRXX, theta)?;
+    operations.extend(decompose_pauli_rotation(StandardGate::PauliRYY, theta)?);
     operations.extend(decompose_phase(&negative_half_phi)?);
     operations.extend(decompose_rotation(&negative_phi, &flattened_controls)?);
     Ok(operations)

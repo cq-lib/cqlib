@@ -810,25 +810,25 @@ impl PyCircuit {
 
     fn rxx(&mut self, a: PyIntOrQubit, b: PyIntOrQubit, theta: PyParamLike) -> PyResult<()> {
         self.inner
-            .rxx(a.into(), b.into(), theta.into_value()?)
+            .pauli_rxx(a.into(), b.into(), theta.into_value()?)
             .map_err(|error| PyCircuitError::new_err(error.to_string()))
     }
 
     fn ryy(&mut self, a: PyIntOrQubit, b: PyIntOrQubit, theta: PyParamLike) -> PyResult<()> {
         self.inner
-            .ryy(a.into(), b.into(), theta.into_value()?)
+            .pauli_ryy(a.into(), b.into(), theta.into_value()?)
             .map_err(|error| PyCircuitError::new_err(error.to_string()))
     }
 
     fn rzz(&mut self, a: PyIntOrQubit, b: PyIntOrQubit, theta: PyParamLike) -> PyResult<()> {
         self.inner
-            .rzz(a.into(), b.into(), theta.into_value()?)
+            .pauli_rzz(a.into(), b.into(), theta.into_value()?)
             .map_err(|error| PyCircuitError::new_err(error.to_string()))
     }
 
     fn rzx(&mut self, a: PyIntOrQubit, b: PyIntOrQubit, theta: PyParamLike) -> PyResult<()> {
         self.inner
-            .rzx(a.into(), b.into(), theta.into_value()?)
+            .pauli_rzx(a.into(), b.into(), theta.into_value()?)
             .map_err(|error| PyCircuitError::new_err(error.to_string()))
     }
 

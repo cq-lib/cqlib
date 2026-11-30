@@ -163,10 +163,10 @@ fn dumps_ising_gate_definitions_and_keeps_call_names() {
     let q0 = Qubit::new(0);
     let q1 = Qubit::new(1);
     let mut circuit = Circuit::new(2);
-    circuit.rxx(q0, q1, 0.1).unwrap();
-    circuit.ryy(q0, q1, 0.2).unwrap();
-    circuit.rzz(q0, q1, 0.3).unwrap();
-    circuit.rzx(q0, q1, 0.4).unwrap();
+    circuit.pauli_rxx(q0, q1, 0.1).unwrap();
+    circuit.pauli_ryy(q0, q1, 0.2).unwrap();
+    circuit.pauli_rzz(q0, q1, 0.3).unwrap();
+    circuit.pauli_rzx(q0, q1, 0.4).unwrap();
 
     let qasm = dumps(&circuit).unwrap();
 
@@ -194,10 +194,10 @@ rzx(0.4) q[0],q[1];
     assert_round_trip_standard_gates(
         &qasm,
         &[
-            StandardGate::RXX,
-            StandardGate::RYY,
-            StandardGate::RZZ,
-            StandardGate::RZX,
+            StandardGate::PauliRXX,
+            StandardGate::PauliRYY,
+            StandardGate::PauliRZZ,
+            StandardGate::PauliRZX,
         ],
     );
 }

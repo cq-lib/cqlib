@@ -204,7 +204,7 @@ fn reverse_rzx_direction_template_preserves_symbolic_unitary() {
     let q1 = Qubit::new(1);
     let theta = Parameter::symbol("theta");
     let mut source = Circuit::new(2);
-    source.rzx(q0, q1, theta).unwrap();
+    source.pauli_rzx(q0, q1, theta).unwrap();
     let device = Device::line_from_qubits(
         "reverse-rzx-equivalence",
         vec![PhysicalQubit::new(1), PhysicalQubit::new(0)],
@@ -212,7 +212,7 @@ fn reverse_rzx_direction_template_preserves_symbolic_unitary() {
     .unwrap()
     .with_native_gates(vec![
         Instruction::Standard(StandardGate::H),
-        Instruction::Standard(StandardGate::RZX),
+        Instruction::Standard(StandardGate::PauliRZX),
     ])
     .unwrap();
 
@@ -225,7 +225,7 @@ fn reverse_rzx_direction_template_preserves_symbolic_unitary() {
         vec![
             StandardGate::H,
             StandardGate::H,
-            StandardGate::RZX,
+            StandardGate::PauliRZX,
             StandardGate::H,
             StandardGate::H,
         ]
@@ -248,9 +248,9 @@ fn symmetric_direction_templates_preserve_unitary() {
     let cases = [
         (StandardGate::CZ, vec![]),
         (StandardGate::SWAP, vec![]),
-        (StandardGate::RXX, vec![ParameterValue::Fixed(0.37)]),
-        (StandardGate::RYY, vec![ParameterValue::Fixed(-0.41)]),
-        (StandardGate::RZZ, vec![ParameterValue::Fixed(0.23)]),
+        (StandardGate::PauliRXX, vec![ParameterValue::Fixed(0.37)]),
+        (StandardGate::PauliRYY, vec![ParameterValue::Fixed(-0.41)]),
+        (StandardGate::PauliRZZ, vec![ParameterValue::Fixed(0.23)]),
         (
             StandardGate::FSIM,
             vec![ParameterValue::Fixed(0.31), ParameterValue::Fixed(-0.27)],

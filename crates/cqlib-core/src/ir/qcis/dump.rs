@@ -303,13 +303,13 @@ fn standard_gate_to_qcis(
     let gate_name = match gate {
         StandardGate::H => "H",
         StandardGate::RX => "RX",
-        StandardGate::RXX => "RXX",
+        StandardGate::PauliRXX => "RXX",
         StandardGate::RXY => "RXY",
         StandardGate::RY => "RY",
-        StandardGate::RYY => "RYY",
+        StandardGate::PauliRYY => "RYY",
         StandardGate::RZ => "RZ",
-        StandardGate::RZX => "RZX",
-        StandardGate::RZZ => "RZZ",
+        StandardGate::PauliRZX => "RZX",
+        StandardGate::PauliRZZ => "RZZ",
         StandardGate::S => "S",
         StandardGate::SDG => "SD",
         StandardGate::SWAP => "SWAP",
@@ -335,7 +335,13 @@ fn standard_gate_to_qcis(
         StandardGate::CRY => "CRY",
         StandardGate::CRZ => "CRZ",
         StandardGate::FSIM => "FSIM",
-        StandardGate::I | StandardGate::GPhase => {
+        StandardGate::I
+        | StandardGate::GPhase
+        | StandardGate::PauliRXY
+        | StandardGate::PauliRXZ
+        | StandardGate::PauliRYX
+        | StandardGate::PauliRYZ
+        | StandardGate::PauliRZY => {
             return Err(QcisDumpError::UnsupportedGate(format!("{gate:?}")));
         }
     };

@@ -399,10 +399,15 @@ impl DensityMatrixNoise {
             StandardGate::CY => self.apply_cy(qs[0], qs[1])?,
             StandardGate::CZ => self.apply_cz(qs[0], qs[1])?,
             StandardGate::SWAP => self.apply_swap(qs[0], qs[1])?,
-            StandardGate::RXX => self.apply_rxx(qs[0], qs[1], params[0])?,
-            StandardGate::RYY => self.apply_ryy(qs[0], qs[1], params[0])?,
-            StandardGate::RZZ => self.apply_rzz(qs[0], qs[1], params[0])?,
-            StandardGate::RZX => self.apply_rzx(qs[0], qs[1], params[0])?,
+            StandardGate::PauliRXX => self.apply_pauli_rxx(qs[0], qs[1], params[0])?,
+            StandardGate::PauliRXY => self.apply_pauli_rxy(qs[0], qs[1], params[0])?,
+            StandardGate::PauliRXZ => self.apply_pauli_rxz(qs[0], qs[1], params[0])?,
+            StandardGate::PauliRYX => self.apply_pauli_ryx(qs[0], qs[1], params[0])?,
+            StandardGate::PauliRYY => self.apply_pauli_ryy(qs[0], qs[1], params[0])?,
+            StandardGate::PauliRYZ => self.apply_pauli_ryz(qs[0], qs[1], params[0])?,
+            StandardGate::PauliRZX => self.apply_pauli_rzx(qs[0], qs[1], params[0])?,
+            StandardGate::PauliRZY => self.apply_pauli_rzy(qs[0], qs[1], params[0])?,
+            StandardGate::PauliRZZ => self.apply_pauli_rzz(qs[0], qs[1], params[0])?,
 
             StandardGate::CRX => self.apply_crx(qs[0], qs[1], params[0])?,
             StandardGate::CRY => self.apply_cry(qs[0], qs[1], params[0])?,
@@ -778,56 +783,103 @@ impl DensityMatrixNoise {
         Ok(())
     }
 
-    /// Applies the RXX gate (XX rotation) with optional noise.
-    ///
-    /// # Arguments
-    ///
-    /// * `q0` - First qubit index.
-    /// * `q1` - Second qubit index.
-    /// * `theta` - Rotation angle in radians.
+    /// Applies the PauliRXX gate with optional noise.
+    pub fn apply_pauli_rxx(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.state.apply_pauli_rxx(q0, q1, theta)?;
+        self.apply_noise(StandardGate::PauliRXX, &[q0, q1])?;
+        Ok(())
+    }
+
+    /// Applies the PauliRXY gate with optional noise.
+    pub fn apply_pauli_rxy(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.state.apply_pauli_rxy(q0, q1, theta)?;
+        self.apply_noise(StandardGate::PauliRXY, &[q0, q1])?;
+        Ok(())
+    }
+
+    /// Applies the PauliRXZ gate with optional noise.
+    pub fn apply_pauli_rxz(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.state.apply_pauli_rxz(q0, q1, theta)?;
+        self.apply_noise(StandardGate::PauliRXZ, &[q0, q1])?;
+        Ok(())
+    }
+
+    /// Applies the PauliRYX gate with optional noise.
+    pub fn apply_pauli_ryx(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.state.apply_pauli_ryx(q0, q1, theta)?;
+        self.apply_noise(StandardGate::PauliRYX, &[q0, q1])?;
+        Ok(())
+    }
+
+    /// Applies the PauliRYY gate with optional noise.
+    pub fn apply_pauli_ryy(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.state.apply_pauli_ryy(q0, q1, theta)?;
+        self.apply_noise(StandardGate::PauliRYY, &[q0, q1])?;
+        Ok(())
+    }
+
+    /// Applies the PauliRYZ gate with optional noise.
+    pub fn apply_pauli_ryz(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.state.apply_pauli_ryz(q0, q1, theta)?;
+        self.apply_noise(StandardGate::PauliRYZ, &[q0, q1])?;
+        Ok(())
+    }
+
+    /// Applies the PauliRZX gate with optional noise.
+    pub fn apply_pauli_rzx(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.state.apply_pauli_rzx(q0, q1, theta)?;
+        self.apply_noise(StandardGate::PauliRZX, &[q0, q1])?;
+        Ok(())
+    }
+
+    /// Applies the PauliRZY gate with optional noise.
+    pub fn apply_pauli_rzy(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.state.apply_pauli_rzy(q0, q1, theta)?;
+        self.apply_noise(StandardGate::PauliRZY, &[q0, q1])?;
+        Ok(())
+    }
+
+    /// Applies the PauliRZZ gate with optional noise.
+    pub fn apply_pauli_rzz(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.state.apply_pauli_rzz(q0, q1, theta)?;
+        self.apply_noise(StandardGate::PauliRZZ, &[q0, q1])?;
+        Ok(())
+    }
+
+    /// Legacy alias for [`DensityMatrixNoise::apply_pauli_rxx`].
+    #[deprecated(
+        since = "0.1.0-beta.7",
+        note = "Use `DensityMatrixNoise::apply_pauli_rxx` instead"
+    )]
     pub fn apply_rxx(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
-        self.state.apply_rxx(q0, q1, theta)?;
-        self.apply_noise(StandardGate::RXX, &[q0, q1])?;
-        Ok(())
+        self.apply_pauli_rxx(q0, q1, theta)
     }
 
-    /// Applies the RYY gate (YY rotation) with optional noise.
-    ///
-    /// # Arguments
-    ///
-    /// * `q0` - First qubit index.
-    /// * `q1` - Second qubit index.
-    /// * `theta` - Rotation angle in radians.
+    /// Legacy alias for [`DensityMatrixNoise::apply_pauli_ryy`].
+    #[deprecated(
+        since = "0.1.0-beta.7",
+        note = "Use `DensityMatrixNoise::apply_pauli_ryy` instead"
+    )]
     pub fn apply_ryy(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
-        self.state.apply_ryy(q0, q1, theta)?;
-        self.apply_noise(StandardGate::RYY, &[q0, q1])?;
-        Ok(())
+        self.apply_pauli_ryy(q0, q1, theta)
     }
 
-    /// Applies the RZZ gate (ZZ rotation) with optional noise.
-    ///
-    /// # Arguments
-    ///
-    /// * `q0` - First qubit index.
-    /// * `q1` - Second qubit index.
-    /// * `theta` - Rotation angle in radians.
+    /// Legacy alias for [`DensityMatrixNoise::apply_pauli_rzz`].
+    #[deprecated(
+        since = "0.1.0-beta.7",
+        note = "Use `DensityMatrixNoise::apply_pauli_rzz` instead"
+    )]
     pub fn apply_rzz(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
-        self.state.apply_rzz(q0, q1, theta)?;
-        self.apply_noise(StandardGate::RZZ, &[q0, q1])?;
-        Ok(())
+        self.apply_pauli_rzz(q0, q1, theta)
     }
 
-    /// Applies the RZX gate (ZX rotation) with optional noise.
-    ///
-    /// # Arguments
-    ///
-    /// * `q0` - First qubit index.
-    /// * `q1` - Second qubit index.
-    /// * `theta` - Rotation angle in radians.
+    /// Legacy alias for [`DensityMatrixNoise::apply_pauli_rzx`].
+    #[deprecated(
+        since = "0.1.0-beta.7",
+        note = "Use `DensityMatrixNoise::apply_pauli_rzx` instead"
+    )]
     pub fn apply_rzx(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
-        self.state.apply_rzx(q0, q1, theta)?;
-        self.apply_noise(StandardGate::RZX, &[q0, q1])?;
-        Ok(())
+        self.apply_pauli_rzx(q0, q1, theta)
     }
 
     /// Applies the XY gate with optional noise.

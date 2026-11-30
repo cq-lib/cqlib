@@ -112,10 +112,10 @@ fn test_parameterized_gates_unitary() {
         assert_is_unitary(&u_gate(theta, 0.5, -0.5), 1e-10);
 
         // Two-qubit parameterized gates
-        assert_is_unitary(&rxx_gate(theta), 1e-10);
-        assert_is_unitary(&ryy_gate(theta), 1e-10);
-        assert_is_unitary(&rzz_gate(theta), 1e-10);
-        assert_is_unitary(&rzx_gate(theta), 1e-10);
+        assert_is_unitary(&pauli_rxx_gate(theta), 1e-10);
+        assert_is_unitary(&pauli_ryy_gate(theta), 1e-10);
+        assert_is_unitary(&pauli_rzz_gate(theta), 1e-10);
+        assert_is_unitary(&pauli_rzx_gate(theta), 1e-10);
         assert_is_unitary(&rxy_gate(theta, 0.5), 1e-10);
         assert_is_unitary(&crx_gate(theta), 1e-10);
         assert_is_unitary(&cry_gate(theta), 1e-10);
@@ -152,4 +152,73 @@ fn test_specific_physics_identities() {
     let rz_pi = rz_gate(PI);
     let expected = &*Z_GATE * Complex::new(0.0, -1.0);
     assert_matrix_approx_eq(&rz_pi, &expected);
+}
+
+#[test]
+fn test_all_nine_two_qubit_pauli_rotations_against_kronecker() {
+    fn kron2(a: &Array2<Complex<f64>>, b: &Array2<Complex<f64>>) -> Array2<Complex<f64>> {
+        let mut out = Array2::from_elem((4, 4), Complex::new(0.0, 0.0));
+        for r0 in 0..2 {
+            for r1 in 0..2 {
+                for c0 in 0..2 {
+                    for c1 in 0..2 {
+                        out[[(r0 << 1) | r1, (c0 << 1) | c1]] = a[[r0, c0]] * b[[r1, c1]];
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    fn assert_close(a: &Array2<Complex<f64>>, b: &Array2<Complex<f64>>, tol: f64) {
+        assert_eq!(a.shape(), b.shape(), "Matrix shapes differ");
+        for (x, y) in a.iter().zip(b.iter()) {
+            let diff = (x - y).norm();
+            assert!(
+                diff <= tol,
+                "Matrices not equal. Diff: {diff}, Expected: {y}, Actual: {x}"
+            );
+        }
+    }
+
+    let eye4 = kron2(&I_GATE, &I_GATE);
+    let neg_eye4 = &eye4 * Complex::new(-1.0, 0.0);
+    let cases = [
+        (StandardGate::PauliRXX, &*X_GATE, &*X_GATE),
+        (StandardGate::PauliRXY, &*X_GATE, &*Y_GATE),
+        (StandardGate::PauliRXZ, &*X_GATE, &*Z_GATE),
+        (StandardGate::PauliRYX, &*Y_GATE, &*X_GATE),
+        (StandardGate::PauliRYY, &*Y_GATE, &*Y_GATE),
+        (StandardGate::PauliRYZ, &*Y_GATE, &*Z_GATE),
+        (StandardGate::PauliRZX, &*Z_GATE, &*X_GATE),
+        (StandardGate::PauliRZY, &*Z_GATE, &*Y_GATE),
+        (StandardGate::PauliRZZ, &*Z_GATE, &*Z_GATE),
+    ];
+
+    for (gate, p, q) in cases {
+        let pq = kron2(p, q);
+        for theta in [0.0, 0.37, -1.23, PI / 2.0, PI, 2.0 * PI, 4.0 * PI] {
+            let (s, c) = (theta / 2.0).sin_cos();
+            let expected = &eye4 * Complex::new(c, 0.0) + &pq * Complex::new(0.0, -s);
+            let actual = gate.matrix(&[theta]).unwrap();
+            assert_close(&actual, &expected, 1e-12);
+            assert_is_unitary(&actual, 1e-12);
+
+            // Inverse check: R_PQ(theta) * R_PQ(-theta) = I
+            let inv = gate.matrix(&[-theta]).unwrap();
+            assert_close(&actual.dot(&*inv), &eye4, 1e-12);
+        }
+        assert_close(&gate.matrix(&[2.0 * PI]).unwrap(), &neg_eye4, 1e-12);
+        assert_close(&gate.matrix(&[4.0 * PI]).unwrap(), &eye4, 1e-12);
+    }
+
+    // Legacy alias functions must match canonical functions exactly
+    #[allow(deprecated)]
+    {
+        let theta = 0.73;
+        assert_matrix_approx_eq(&rxx_gate(theta), &pauli_rxx_gate(theta));
+        assert_matrix_approx_eq(&ryy_gate(theta), &pauli_ryy_gate(theta));
+        assert_matrix_approx_eq(&rzx_gate(theta), &pauli_rzx_gate(theta));
+        assert_matrix_approx_eq(&rzz_gate(theta), &pauli_rzz_gate(theta));
+    }
 }

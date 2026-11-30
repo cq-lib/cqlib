@@ -457,10 +457,10 @@ fn algebraic_checker_proves_controlled_axis_without_rule_or_matrix() {
 fn pauli_interactions_use_symplectic_commutation() {
     let checker = CommutationChecker::builtin();
     let result = checker.check(
-        &Instruction::Standard(StandardGate::RXX),
+        &Instruction::Standard(StandardGate::PauliRXX),
         &[Qubit::new(0), Qubit::new(1)],
         &[Parameter::symbol("a")],
-        &Instruction::Standard(StandardGate::RZZ),
+        &Instruction::Standard(StandardGate::PauliRZZ),
         &[Qubit::new(0), Qubit::new(1)],
         &[Parameter::symbol("b")],
     );
@@ -517,10 +517,10 @@ fn pi_rotations_use_pauli_product_phase() {
 fn symbolic_same_axis_rotations_commute_algebraically() {
     let checker = algebra_only_checker();
     let result = checker.check(
-        &Instruction::Standard(StandardGate::RXX),
+        &Instruction::Standard(StandardGate::PauliRXX),
         &[Qubit::new(0), Qubit::new(1)],
         &[Parameter::symbol("a")],
-        &Instruction::Standard(StandardGate::RXX),
+        &Instruction::Standard(StandardGate::PauliRXX),
         &[Qubit::new(0), Qubit::new(1)],
         &[Parameter::symbol("b")],
     );
@@ -532,10 +532,10 @@ fn symbolic_same_axis_rotations_commute_algebraically() {
 fn symbolic_anti_commuting_rotations_are_conservative() {
     let checker = algebra_only_checker();
     let result = checker.check(
-        &Instruction::Standard(StandardGate::RXX),
+        &Instruction::Standard(StandardGate::PauliRXX),
         &[Qubit::new(0), Qubit::new(1)],
         &[Parameter::symbol("a")],
-        &Instruction::Standard(StandardGate::RZX),
+        &Instruction::Standard(StandardGate::PauliRZX),
         &[Qubit::new(0), Qubit::new(1)],
         &[Parameter::symbol("b")],
     );
@@ -650,7 +650,7 @@ fn fsim_commutes_with_symmetric_diagonal_family() {
         &Instruction::Standard(StandardGate::FSIM),
         &[Qubit::new(0), Qubit::new(1)],
         &[Parameter::symbol("a"), Parameter::symbol("b")],
-        &Instruction::Standard(StandardGate::RZZ),
+        &Instruction::Standard(StandardGate::PauliRZZ),
         &[Qubit::new(1), Qubit::new(0)],
         &[Parameter::symbol("theta")],
     );
@@ -680,7 +680,7 @@ fn swap_commutes_with_symmetric_pauli_interaction_but_not_rzx() {
         &Instruction::Standard(StandardGate::SWAP),
         &[Qubit::new(0), Qubit::new(1)],
         &[],
-        &Instruction::Standard(StandardGate::RXX),
+        &Instruction::Standard(StandardGate::PauliRXX),
         &[Qubit::new(1), Qubit::new(0)],
         &[Parameter::symbol("theta")],
     );
@@ -688,7 +688,7 @@ fn swap_commutes_with_symmetric_pauli_interaction_but_not_rzx() {
         &Instruction::Standard(StandardGate::SWAP),
         &[Qubit::new(0), Qubit::new(1)],
         &[],
-        &Instruction::Standard(StandardGate::RZX),
+        &Instruction::Standard(StandardGate::PauliRZX),
         &[Qubit::new(1), Qubit::new(0)],
         &[Parameter::symbol("theta")],
     );

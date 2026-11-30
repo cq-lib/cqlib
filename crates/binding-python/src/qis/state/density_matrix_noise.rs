@@ -351,28 +351,28 @@ impl PyDensityMatrixNoise {
     /// Applies the RXX gate with optional noise.
     fn apply_rxx(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
         self.inner
-            .apply_rxx(q0, q1, theta)
+            .apply_pauli_rxx(q0, q1, theta)
             .map_err(qis_error_to_py_err)
     }
 
     /// Applies the RYY gate with optional noise.
     fn apply_ryy(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
         self.inner
-            .apply_ryy(q0, q1, theta)
+            .apply_pauli_ryy(q0, q1, theta)
             .map_err(qis_error_to_py_err)
     }
 
     /// Applies the RZZ gate with optional noise.
     fn apply_rzz(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
         self.inner
-            .apply_rzz(q0, q1, theta)
+            .apply_pauli_rzz(q0, q1, theta)
             .map_err(qis_error_to_py_err)
     }
 
     /// Applies the RZX gate with optional noise.
     fn apply_rzx(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
         self.inner
-            .apply_rzx(q0, q1, theta)
+            .apply_pauli_rzx(q0, q1, theta)
             .map_err(qis_error_to_py_err)
     }
 

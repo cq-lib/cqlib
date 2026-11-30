@@ -577,7 +577,7 @@ impl PyDensityMatrix {
     ///     theta: Rotation angle
     fn apply_rxx(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
         self.inner
-            .apply_rxx(q0, q1, theta)
+            .apply_pauli_rxx(q0, q1, theta)
             .map_err(qis_error_to_py_err)
     }
 
@@ -589,7 +589,7 @@ impl PyDensityMatrix {
     ///     theta: Rotation angle
     fn apply_ryy(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
         self.inner
-            .apply_ryy(q0, q1, theta)
+            .apply_pauli_ryy(q0, q1, theta)
             .map_err(qis_error_to_py_err)
     }
 
@@ -601,7 +601,7 @@ impl PyDensityMatrix {
     ///     theta: Rotation angle
     fn apply_rzz(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
         self.inner
-            .apply_rzz(q0, q1, theta)
+            .apply_pauli_rzz(q0, q1, theta)
             .map_err(qis_error_to_py_err)
     }
 
@@ -613,7 +613,7 @@ impl PyDensityMatrix {
     ///     theta: Rotation angle
     fn apply_rzx(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
         self.inner
-            .apply_rzx(q0, q1, theta)
+            .apply_pauli_rzx(q0, q1, theta)
             .map_err(qis_error_to_py_err)
     }
 

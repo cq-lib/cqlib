@@ -1210,15 +1210,24 @@ impl AstToCircuit {
 
             "rxx" | "RXX" => {
                 check_counts(2, 1)?;
-                Ok((Instruction::Standard(StandardGate::RXX), params.to_vec()))
+                Ok((
+                    Instruction::Standard(StandardGate::PauliRXX),
+                    params.to_vec(),
+                ))
             }
             "ryy" | "RYY" => {
                 check_counts(2, 1)?;
-                Ok((Instruction::Standard(StandardGate::RYY), params.to_vec()))
+                Ok((
+                    Instruction::Standard(StandardGate::PauliRYY),
+                    params.to_vec(),
+                ))
             }
             "rzz" | "RZZ" => {
                 check_counts(2, 1)?;
-                Ok((Instruction::Standard(StandardGate::RZZ), params.to_vec()))
+                Ok((
+                    Instruction::Standard(StandardGate::PauliRZZ),
+                    params.to_vec(),
+                ))
             }
             "fsim" | "FSIM" => {
                 check_counts(2, 2)?;

@@ -764,7 +764,7 @@ mod tests {
             StandardGate::CX,
             StandardGate::CY,
             StandardGate::CZ,
-            StandardGate::RZZ,
+            StandardGate::PauliRZZ,
         ] {
             let config = config_for_native_2q(gate);
             let (generic, stats) =
@@ -1064,9 +1064,9 @@ mod tests {
         assert!(decomposed.operations().iter().all(|operation| matches!(
             operation.instruction,
             Instruction::Standard(StandardGate::U)
-                | Instruction::Standard(StandardGate::RXX)
-                | Instruction::Standard(StandardGate::RYY)
-                | Instruction::Standard(StandardGate::RZZ)
+                | Instruction::Standard(StandardGate::PauliRXX)
+                | Instruction::Standard(StandardGate::PauliRYY)
+                | Instruction::Standard(StandardGate::PauliRZZ)
         )));
         assert_abs_diff_eq!(before, after, epsilon = 1e-8);
     }
@@ -1103,9 +1103,9 @@ mod tests {
         assert!(result.circuit.operations().iter().all(|operation| matches!(
             operation.instruction,
             Instruction::Standard(StandardGate::U)
-                | Instruction::Standard(StandardGate::RXX)
-                | Instruction::Standard(StandardGate::RYY)
-                | Instruction::Standard(StandardGate::RZZ)
+                | Instruction::Standard(StandardGate::PauliRXX)
+                | Instruction::Standard(StandardGate::PauliRYY)
+                | Instruction::Standard(StandardGate::PauliRZZ)
         )));
         assert_abs_diff_eq!(before, after, epsilon = 1e-8);
     }
@@ -1189,7 +1189,7 @@ mod tests {
         circuit
             .unitary(gate, vec![Qubit::new(0), Qubit::new(1)])
             .unwrap();
-        let config = config_for_native_2q(StandardGate::RZZ);
+        let config = config_for_native_2q(StandardGate::PauliRZZ);
 
         let before = circuit_to_matrix(&circuit, None).unwrap();
         let decomposed = decompose_unitaries(&circuit, config).unwrap();
@@ -1200,7 +1200,7 @@ mod tests {
             Instruction::Standard(StandardGate::U)
                 | Instruction::Standard(StandardGate::H)
                 | Instruction::Standard(StandardGate::RX)
-                | Instruction::Standard(StandardGate::RZZ)
+                | Instruction::Standard(StandardGate::PauliRZZ)
         )));
         assert_eq!(
             decomposed
@@ -1208,7 +1208,7 @@ mod tests {
                 .iter()
                 .filter(|operation| matches!(
                     operation.instruction,
-                    Instruction::Standard(StandardGate::RZZ)
+                    Instruction::Standard(StandardGate::PauliRZZ)
                 ))
                 .count(),
             3
@@ -1223,7 +1223,7 @@ mod tests {
         let theta = Parameter::symbol("theta");
         circuit
             .append(
-                Instruction::Standard(StandardGate::RXX),
+                Instruction::Standard(StandardGate::PauliRXX),
                 [Qubit::new(0), Qubit::new(1)],
                 [ParameterValue::Param(theta)],
                 None,

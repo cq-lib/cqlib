@@ -40,6 +40,7 @@
 //! let rx_pi_2 = rx_gate(std::f64::consts::PI / 2.0);
 //! ```
 
+use crate::circuit::gate::standard_gate::PauliAxis;
 use ndarray::prelude::*;
 use num_complex::Complex;
 use std::f64::consts::FRAC_1_SQRT_2;
@@ -365,23 +366,63 @@ pub fn rx_gate(theta: f64) -> Array2<Complex<f64>> {
     array![[cos, neg_i_sin], [neg_i_sin, cos]]
 }
 
-/// Returns the two-qubit rotation gate around the XX-axis (RXX).
-///
-/// Defined as:
-/// ```text
-/// [
-///   [cos(theta/2),       0,              0,        -i*sin(theta/2)],
-///   [      0,       cos(theta/2), -i*sin(theta/2),       0        ],
-///   [      0,      -i*sin(theta/2), cos(theta/2),        0        ],
-///   [-i*sin(theta/2),    0,              0,         cos(theta/2)]
-/// ]
-/// ```
-///
-/// # Arguments
-///
-/// * `theta` - The rotation angle in radians.
+/// Returns the 2×2 matrix for a single-qubit Pauli axis (`X`, `Y`, or `Z`).
 #[inline]
-pub fn rxx_gate(theta: f64) -> Array2<Complex<f64>> {
+const fn pauli_2x2(axis: PauliAxis) -> [[Complex<f64>; 2]; 2] {
+    match axis {
+        PauliAxis::X => [[ZERO, ONE], [ONE, ZERO]],
+        PauliAxis::Y => [[ZERO, Complex::new(0.0, -1.0)], [I, ZERO]],
+        PauliAxis::Z => [[ONE, ZERO], [ZERO, Complex::new(-1.0, 0.0)]],
+    }
+}
+
+/// Computes the 4×4 unitary matrix for $R_{PQ}(\theta) = \exp[-i\theta (P \otimes Q)/2]$
+/// as a stack-allocated array in big-endian local basis order $(|00\rangle, |01\rangle, |10\rangle, |11\rangle)$.
+#[inline]
+pub(crate) fn pauli_two_qubit_rotation_array(
+    p: PauliAxis,
+    q: PauliAxis,
+    theta: f64,
+) -> [[Complex<f64>; 4]; 4] {
+    let (sin_val, cos_val) = (theta / 2.0).sin_cos();
+    let cos = Complex::new(cos_val, 0.0);
+    let neg_i_sin = Complex::new(0.0, -sin_val);
+    let pm = pauli_2x2(p);
+    let qm = pauli_2x2(q);
+    let mut mat = [[ZERO; 4]; 4];
+    for (r0, pm_row) in pm.iter().enumerate() {
+        for (r1, qm_row) in qm.iter().enumerate() {
+            let r = (r0 << 1) | r1;
+            mat[r][r] += cos;
+            for (c0, &p_val) in pm_row.iter().enumerate() {
+                for (c1, &q_val) in qm_row.iter().enumerate() {
+                    let c = (c0 << 1) | c1;
+                    let pq = p_val * q_val;
+                    if pq != ZERO {
+                        mat[r][c] += neg_i_sin * pq;
+                    }
+                }
+            }
+        }
+    }
+    mat
+}
+
+/// Computes the 4×4 unitary matrix for $R_{PQ}(\theta) = \exp[-i\theta (P \otimes Q)/2]$
+/// in big-endian local basis order $(|00\rangle, |01\rangle, |10\rangle, |11\rangle)$.
+#[inline]
+pub(crate) fn pauli_two_qubit_rotation_gate(
+    p: PauliAxis,
+    q: PauliAxis,
+    theta: f64,
+) -> Array2<Complex<f64>> {
+    let arr = pauli_two_qubit_rotation_array(p, q, theta);
+    Array2::from_shape_fn((4, 4), |(r, c)| arr[r][c])
+}
+
+/// Returns the two-qubit Pauli XX rotation gate: $\exp[-i\theta (X \otimes X) / 2]$.
+#[inline]
+pub fn pauli_rxx_gate(theta: f64) -> Array2<Complex<f64>> {
     let (sin_val, cos_val) = (theta / 2.0).sin_cos();
     let cos = Complex::new(cos_val, 0.0);
     let neg_i_sin = Complex::new(0.0, -sin_val);
@@ -391,6 +432,87 @@ pub fn rxx_gate(theta: f64) -> Array2<Complex<f64>> {
         [ZERO, neg_i_sin, cos, ZERO],
         [neg_i_sin, ZERO, ZERO, cos]
     ]
+}
+
+/// Returns the two-qubit Pauli XY rotation gate: $\exp[-i\theta (X \otimes Y) / 2]$.
+#[inline]
+pub fn pauli_rxy_gate(theta: f64) -> Array2<Complex<f64>> {
+    pauli_two_qubit_rotation_gate(PauliAxis::X, PauliAxis::Y, theta)
+}
+
+/// Returns the two-qubit Pauli XZ rotation gate: $\exp[-i\theta (X \otimes Z) / 2]$.
+#[inline]
+pub fn pauli_rxz_gate(theta: f64) -> Array2<Complex<f64>> {
+    pauli_two_qubit_rotation_gate(PauliAxis::X, PauliAxis::Z, theta)
+}
+
+/// Returns the two-qubit Pauli YX rotation gate: $\exp[-i\theta (Y \otimes X) / 2]$.
+#[inline]
+pub fn pauli_ryx_gate(theta: f64) -> Array2<Complex<f64>> {
+    pauli_two_qubit_rotation_gate(PauliAxis::Y, PauliAxis::X, theta)
+}
+
+/// Returns the two-qubit Pauli YY rotation gate: $\exp[-i\theta (Y \otimes Y) / 2]$.
+#[inline]
+pub fn pauli_ryy_gate(theta: f64) -> Array2<Complex<f64>> {
+    let (sin_val, cos_val) = (theta / 2.0).sin_cos();
+    let cos = Complex::new(cos_val, 0.0);
+    let i_sin = Complex::new(0.0, sin_val);
+    let neg_i_sin = -i_sin;
+    array![
+        [cos, ZERO, ZERO, i_sin],
+        [ZERO, cos, neg_i_sin, ZERO],
+        [ZERO, neg_i_sin, cos, ZERO],
+        [i_sin, ZERO, ZERO, cos]
+    ]
+}
+
+/// Returns the two-qubit Pauli YZ rotation gate: $\exp[-i\theta (Y \otimes Z) / 2]$.
+#[inline]
+pub fn pauli_ryz_gate(theta: f64) -> Array2<Complex<f64>> {
+    pauli_two_qubit_rotation_gate(PauliAxis::Y, PauliAxis::Z, theta)
+}
+
+/// Returns the two-qubit Pauli ZX rotation gate: $\exp[-i\theta (Z \otimes X) / 2]$.
+#[inline]
+pub fn pauli_rzx_gate(theta: f64) -> Array2<Complex<f64>> {
+    let (sin_val, cos_val) = (theta / 2.0).sin_cos();
+    let cos = Complex::new(cos_val, 0.0);
+    let i_sin = Complex::new(0.0, sin_val);
+    let neg_i_sin = -i_sin;
+    array![
+        [cos, neg_i_sin, ZERO, ZERO],
+        [neg_i_sin, cos, ZERO, ZERO],
+        [ZERO, ZERO, cos, i_sin],
+        [ZERO, ZERO, i_sin, cos]
+    ]
+}
+
+/// Returns the two-qubit Pauli ZY rotation gate: $\exp[-i\theta (Z \otimes Y) / 2]$.
+#[inline]
+pub fn pauli_rzy_gate(theta: f64) -> Array2<Complex<f64>> {
+    pauli_two_qubit_rotation_gate(PauliAxis::Z, PauliAxis::Y, theta)
+}
+
+/// Returns the two-qubit Pauli ZZ rotation gate: $\exp[-i\theta (Z \otimes Z) / 2]$.
+#[inline]
+pub fn pauli_rzz_gate(theta: f64) -> Array2<Complex<f64>> {
+    let (sin_val, cos_val) = (theta / 2.0).sin_cos();
+    let exp_neg = Complex::new(cos_val, -sin_val);
+    let exp_pos = Complex::new(cos_val, sin_val);
+    array![
+        [exp_neg, ZERO, ZERO, ZERO],
+        [ZERO, exp_pos, ZERO, ZERO],
+        [ZERO, ZERO, exp_pos, ZERO],
+        [ZERO, ZERO, ZERO, exp_neg]
+    ]
+}
+
+/// Legacy alias for [`pauli_rxx_gate`].
+#[deprecated(since = "0.1.0-beta.7", note = "Use `pauli_rxx_gate` instead")]
+#[inline]
+pub fn rxx_gate(theta: f64) -> Array2<Complex<f64>> {
+    pauli_rxx_gate(theta)
 }
 
 /// Returns the single-qubit rotation gate around an arbitrary axis in the XY plane.
@@ -469,18 +591,12 @@ pub fn ry_gate(theta: f64) -> Array2<Complex<f64>> {
 /// # Arguments
 ///
 /// * `theta` - The rotation angle in radians.
+///
+/// Legacy alias for [`pauli_ryy_gate`].
+#[deprecated(since = "0.1.0-beta.7", note = "Use `pauli_ryy_gate` instead")]
 #[inline]
 pub fn ryy_gate(theta: f64) -> Array2<Complex<f64>> {
-    let (sin_val, cos_val) = (theta / 2.0).sin_cos();
-    let cos = Complex::new(cos_val, 0.0);
-    let i_sin = Complex::new(0.0, sin_val);
-    let neg_i_sin = -i_sin;
-    array![
-        [cos, ZERO, ZERO, i_sin],
-        [ZERO, cos, neg_i_sin, ZERO],
-        [ZERO, neg_i_sin, cos, ZERO],
-        [i_sin, ZERO, ZERO, cos]
-    ]
+    pauli_ryy_gate(theta)
 }
 
 /// Returns the single-qubit rotation gate around the Z-axis (RZ).
@@ -519,18 +635,12 @@ pub fn rz_gate(theta: f64) -> Array2<Complex<f64>> {
 /// # Arguments
 ///
 /// * `theta` - The rotation angle in radians.
+///
+/// Legacy alias for [`pauli_rzx_gate`].
+#[deprecated(since = "0.1.0-beta.7", note = "Use `pauli_rzx_gate` instead")]
 #[inline]
 pub fn rzx_gate(theta: f64) -> Array2<Complex<f64>> {
-    let (sin_val, cos_val) = (theta / 2.0).sin_cos();
-    let cos = Complex::new(cos_val, 0.0);
-    let i_sin = Complex::new(0.0, sin_val);
-    let neg_i_sin = -i_sin;
-    array![
-        [cos, neg_i_sin, ZERO, ZERO],
-        [neg_i_sin, cos, ZERO, ZERO],
-        [ZERO, ZERO, cos, i_sin],
-        [ZERO, ZERO, i_sin, cos]
-    ]
+    pauli_rzx_gate(theta)
 }
 
 /// Returns the two-qubit rotation gate around the ZZ-axis (RZZ).
@@ -548,17 +658,12 @@ pub fn rzx_gate(theta: f64) -> Array2<Complex<f64>> {
 /// # Arguments
 ///
 /// * `theta` - The rotation angle in radians.
+///
+/// Legacy alias for [`pauli_rzz_gate`].
+#[deprecated(since = "0.1.0-beta.7", note = "Use `pauli_rzz_gate` instead")]
 #[inline]
 pub fn rzz_gate(theta: f64) -> Array2<Complex<f64>> {
-    let (sin_val, cos_val) = (theta / 2.0).sin_cos();
-    let exp_neg = Complex::new(cos_val, -sin_val);
-    let exp_pos = Complex::new(cos_val, sin_val);
-    array![
-        [exp_neg, ZERO, ZERO, ZERO],
-        [ZERO, exp_pos, ZERO, ZERO],
-        [ZERO, ZERO, exp_pos, ZERO],
-        [ZERO, ZERO, ZERO, exp_neg]
-    ]
+    pauli_rzz_gate(theta)
 }
 
 /// Returns the Phase gate (P gate).

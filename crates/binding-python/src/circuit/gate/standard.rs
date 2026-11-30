@@ -411,11 +411,11 @@ pub fn register_gates(module: &Bound<'_, PyModule>) -> PyResult<()> {
     add_gate("CCX", StandardGate::CCX)?; // 3-qubit
     add_gate("SWAP", StandardGate::SWAP)?;
 
-    add_gate("RXX", StandardGate::RXX)?;
+    add_gate("RXX", StandardGate::PauliRXX)?;
     add_gate("RXY", StandardGate::RXY)?;
-    add_gate("RYY", StandardGate::RYY)?;
-    add_gate("RZX", StandardGate::RZX)?;
-    add_gate("RZZ", StandardGate::RZZ)?;
+    add_gate("RYY", StandardGate::PauliRYY)?;
+    add_gate("RZX", StandardGate::PauliRZX)?;
+    add_gate("RZZ", StandardGate::PauliRZZ)?;
 
     add_gate("CRX", StandardGate::CRX)?;
     add_gate("CRY", StandardGate::CRY)?;

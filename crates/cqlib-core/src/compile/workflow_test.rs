@@ -115,7 +115,7 @@ fn xy_basis_compiles_generic_u_to_three_rotations_in_both_modes() {
     circuit.u(Qubit::new(0), 0.37, 0.23, 0.29).unwrap();
     circuit.set_global_phase(Parameter::from(-0.41));
     for mode in [CompileMode::Normal, CompileMode::Enhanced] {
-        for entangler in [StandardGate::CX, StandardGate::CZ, StandardGate::RXX] {
+        for entangler in [StandardGate::CX, StandardGate::CZ, StandardGate::PauliRXX] {
             let config = CompileConfig {
                 target: CompileTarget::Basis(
                     [StandardGate::RX, StandardGate::RY, entangler]
@@ -1616,9 +1616,9 @@ fn workflow_uses_cx_kak_for_cx_target() {
         3
     );
     assert!(!ops.contains(&StandardGate::CZ));
-    assert!(!ops.contains(&StandardGate::RXX));
-    assert!(!ops.contains(&StandardGate::RYY));
-    assert!(!ops.contains(&StandardGate::RZZ));
+    assert!(!ops.contains(&StandardGate::PauliRXX));
+    assert!(!ops.contains(&StandardGate::PauliRYY));
+    assert!(!ops.contains(&StandardGate::PauliRZZ));
     assert_compiled_circuit_equivalent(&result.circuit, &circuit);
 }
 
@@ -1970,9 +1970,9 @@ fn workflow_uses_cz_kak_for_cz_target() {
         3
     );
     assert!(!ops.contains(&StandardGate::CX));
-    assert!(!ops.contains(&StandardGate::RXX));
-    assert!(!ops.contains(&StandardGate::RYY));
-    assert!(!ops.contains(&StandardGate::RZZ));
+    assert!(!ops.contains(&StandardGate::PauliRXX));
+    assert!(!ops.contains(&StandardGate::PauliRYY));
+    assert!(!ops.contains(&StandardGate::PauliRZZ));
     assert_compiled_circuit_equivalent(&result.circuit, &circuit);
 }
 
@@ -2003,9 +2003,9 @@ fn workflow_uses_cy_kak_for_cy_target() {
     );
     assert!(!ops.contains(&StandardGate::CX));
     assert!(!ops.contains(&StandardGate::CZ));
-    assert!(!ops.contains(&StandardGate::RXX));
-    assert!(!ops.contains(&StandardGate::RYY));
-    assert!(!ops.contains(&StandardGate::RZZ));
+    assert!(!ops.contains(&StandardGate::PauliRXX));
+    assert!(!ops.contains(&StandardGate::PauliRYY));
+    assert!(!ops.contains(&StandardGate::PauliRZZ));
     assert_compiled_circuit_equivalent(&result.circuit, &circuit);
 }
 
@@ -2023,7 +2023,7 @@ fn workflow_uses_rzz_kak_for_rzz_only_entangler_target() {
             Instruction::Standard(StandardGate::U),
             Instruction::Standard(StandardGate::H),
             Instruction::Standard(StandardGate::RX),
-            Instruction::Standard(StandardGate::RZZ),
+            Instruction::Standard(StandardGate::PauliRZZ),
         ]),
         ..compile_config(CompileMode::Normal)
     };
@@ -2034,15 +2034,15 @@ fn workflow_uses_rzz_kak_for_rzz_only_entangler_target() {
     assert!(result.step_changed("decompose.unitary"));
     assert_eq!(
         ops.iter()
-            .filter(|gate| **gate == StandardGate::RZZ)
+            .filter(|gate| **gate == StandardGate::PauliRZZ)
             .count(),
         3
     );
     assert!(!ops.contains(&StandardGate::CX));
     assert!(!ops.contains(&StandardGate::CY));
     assert!(!ops.contains(&StandardGate::CZ));
-    assert!(!ops.contains(&StandardGate::RXX));
-    assert!(!ops.contains(&StandardGate::RYY));
+    assert!(!ops.contains(&StandardGate::PauliRXX));
+    assert!(!ops.contains(&StandardGate::PauliRYY));
     assert_compiled_circuit_equivalent(&result.circuit, &circuit);
 }
 
@@ -2058,9 +2058,9 @@ fn workflow_keeps_pauli_kak_for_full_ising_target() {
     let config = CompileConfig {
         target: CompileTarget::Basis(vec![
             Instruction::Standard(StandardGate::U),
-            Instruction::Standard(StandardGate::RXX),
-            Instruction::Standard(StandardGate::RYY),
-            Instruction::Standard(StandardGate::RZZ),
+            Instruction::Standard(StandardGate::PauliRXX),
+            Instruction::Standard(StandardGate::PauliRYY),
+            Instruction::Standard(StandardGate::PauliRZZ),
         ]),
         ..compile_config(CompileMode::Normal)
     };
@@ -2072,16 +2072,16 @@ fn workflow_keeps_pauli_kak_for_full_ising_target() {
     assert!(!ops.contains(&StandardGate::CX));
     assert!(!ops.contains(&StandardGate::CY));
     assert!(!ops.contains(&StandardGate::CZ));
-    assert!(ops.contains(&StandardGate::RXX));
-    assert!(ops.contains(&StandardGate::RYY));
-    assert!(ops.contains(&StandardGate::RZZ));
+    assert!(ops.contains(&StandardGate::PauliRXX));
+    assert!(ops.contains(&StandardGate::PauliRYY));
+    assert!(ops.contains(&StandardGate::PauliRZZ));
     assert_compiled_circuit_equivalent(&result.circuit, &circuit);
 }
 
 #[test]
 fn workflow_keeps_pauli_kak_for_partial_ising_target() {
-    let rxx = StandardGate::RXX.matrix(&[0.7]).unwrap().into_owned();
-    let ryy = StandardGate::RYY.matrix(&[-0.4]).unwrap().into_owned();
+    let rxx = StandardGate::PauliRXX.matrix(&[0.7]).unwrap().into_owned();
+    let ryy = StandardGate::PauliRYY.matrix(&[-0.4]).unwrap().into_owned();
     let matrix = rxx.dot(&ryy);
     let gate = UnitaryGate::new("PARTIAL_ISING_MATRIX", 2, 0)
         .with_matrix(matrix)
@@ -2095,8 +2095,8 @@ fn workflow_keeps_pauli_kak_for_partial_ising_target() {
             Instruction::Standard(StandardGate::U),
             Instruction::Standard(StandardGate::H),
             Instruction::Standard(StandardGate::RX),
-            Instruction::Standard(StandardGate::RXX),
-            Instruction::Standard(StandardGate::RZZ),
+            Instruction::Standard(StandardGate::PauliRXX),
+            Instruction::Standard(StandardGate::PauliRZZ),
         ]),
         ..compile_config(CompileMode::Normal)
     };
@@ -2105,9 +2105,9 @@ fn workflow_keeps_pauli_kak_for_partial_ising_target() {
     let ops = standard_ops(&result.circuit);
 
     assert!(result.step_changed("decompose.unitary"));
-    assert!(ops.contains(&StandardGate::RZZ));
-    assert!(!ops.contains(&StandardGate::RXX));
-    assert!(!ops.contains(&StandardGate::RYY));
+    assert!(ops.contains(&StandardGate::PauliRZZ));
+    assert!(!ops.contains(&StandardGate::PauliRXX));
+    assert!(!ops.contains(&StandardGate::PauliRYY));
     assert!(!ops.contains(&StandardGate::CX));
     assert!(!ops.contains(&StandardGate::CY));
     assert!(!ops.contains(&StandardGate::CZ));
@@ -2132,9 +2132,9 @@ fn workflow_keeps_pauli_kak_without_target() {
     assert!(!ops.contains(&StandardGate::CY));
     assert!(!ops.contains(&StandardGate::CZ));
     assert!(
-        ops.contains(&StandardGate::RXX)
-            || ops.contains(&StandardGate::RYY)
-            || ops.contains(&StandardGate::RZZ)
+        ops.contains(&StandardGate::PauliRXX)
+            || ops.contains(&StandardGate::PauliRYY)
+            || ops.contains(&StandardGate::PauliRZZ)
     );
     assert_compiled_circuit_equivalent(&result.circuit, &circuit);
 }

@@ -371,7 +371,7 @@ pub extern "C" fn density_matrix_apply_rxx(
     if !theta.is_finite() {
         return CqlibError::InvalidParam as i32;
     }
-    apply_two(ptr, q0, q1, |dm, a, b| dm.apply_rxx(a, b, theta))
+    apply_two(ptr, q0, q1, |dm, a, b| dm.apply_pauli_rxx(a, b, theta))
 }
 
 #[unsafe(no_mangle)]
@@ -384,7 +384,7 @@ pub extern "C" fn density_matrix_apply_ryy(
     if !theta.is_finite() {
         return CqlibError::InvalidParam as i32;
     }
-    apply_two(ptr, q0, q1, |dm, a, b| dm.apply_ryy(a, b, theta))
+    apply_two(ptr, q0, q1, |dm, a, b| dm.apply_pauli_ryy(a, b, theta))
 }
 
 #[unsafe(no_mangle)]
@@ -397,7 +397,7 @@ pub extern "C" fn density_matrix_apply_rzz(
     if !theta.is_finite() {
         return CqlibError::InvalidParam as i32;
     }
-    apply_two(ptr, q0, q1, |dm, a, b| dm.apply_rzz(a, b, theta))
+    apply_two(ptr, q0, q1, |dm, a, b| dm.apply_pauli_rzz(a, b, theta))
 }
 
 #[unsafe(no_mangle)]
@@ -410,7 +410,7 @@ pub extern "C" fn density_matrix_apply_rzx(
     if !theta.is_finite() {
         return CqlibError::InvalidParam as i32;
     }
-    apply_two(ptr, q0, q1, |dm, a, b| dm.apply_rzx(a, b, theta))
+    apply_two(ptr, q0, q1, |dm, a, b| dm.apply_pauli_rzx(a, b, theta))
 }
 
 #[unsafe(no_mangle)]
