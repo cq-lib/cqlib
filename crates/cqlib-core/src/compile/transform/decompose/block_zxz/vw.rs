@@ -415,7 +415,6 @@ mod tests {
         assert!(max_abs_diff(&product, &target) <= 1.0e-9);
     }
 
-
     /// The A.2 fallback diagonal gate must realize `d` *exactly* - overall
     /// phase included, not merely up to a global phase. `run_a2_chain`
     /// composes this circuit directly into the exact Block-ZXZ

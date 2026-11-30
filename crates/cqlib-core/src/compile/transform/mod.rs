@@ -60,7 +60,6 @@
 
 pub mod analysis;
 pub mod canonicalize;
-pub mod clifford;
 pub mod commutative_cancellation;
 pub mod decompose;
 pub mod device_lowering;
@@ -84,7 +83,6 @@ pub use analysis::CircuitAnalysis;
 pub use canonicalize::{
     CanonicalizeConfig, CanonicalizeResult, Canonicalizer, canonicalize_circuit,
 };
-pub use clifford::{CollectCliffords, LitinskiTransform, OptimizeCliffordT, OptimizeCliffords};
 pub use commutative_cancellation::CommutativeCancellation;
 pub use device_lowering::DeviceLowerer;
 pub use layout::{
