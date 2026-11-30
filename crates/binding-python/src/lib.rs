@@ -10,6 +10,15 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+// pyo3 0.29's `#[pyclass(from_py_object)]` codegen emits
+// `Clone::clone(&*obj.extract::<PyClassGuard<_>>())`, and newer clippy
+// builds (1.98+) lint macro-expansion code, tripping `clippy::clone_on_copy`
+// on the crate's Copy wrapper types. The call lives in upstream macro
+// output and cannot be edited here, so allow it until pyo3 0.30 fixes the
+// span. (Older clippy, e.g. the 1.97.1 used by CI, does not lint macro
+// output, making this allow a no-op there.)
+#![allow(clippy::clone_on_copy)]
+
 pub mod circuit;
 pub mod compile;
 pub mod device;

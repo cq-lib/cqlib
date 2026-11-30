@@ -207,8 +207,15 @@ pub fn synth_two_cnot_with_diagonal(target: &Cm) -> Result<TwoCnotSynthesis, Str
 /// This is the exact remainder gate of the A.2 fallback: when folding the
 /// accumulated diagonal remainder into a leaf's synthesis target is not
 /// numerically feasible, the leaf is synthesized directly and the remainder
-/// is emitted here instead. The overall phase `e^{i phi00}` is dropped, as
-/// only relative phases are observable.
+/// is emitted here instead. Unlike a purely relative-phase construction, the
+/// emitted circuit also carries the diagonal's overall phase: each `Rz`
+/// primitive contributes its own `e^{-i theta/2}` global phase, so the gate
+/// product alone reproduces `d` only up to a constant. That missing overall
+/// phase is folded into the circuit's `global_phase` at the end, so
+/// `circuit.to_matrix()` equals `d` exactly, not merely up to a global
+/// phase. Dropping it would leak one global phase per emitted remainder into
+/// the assembled Block-ZXZ circuit whenever the A.2 chain degrades here and
+/// break the exact-phase contract of `decompose_block_zxz`.
 pub fn diagonal_gate_circuit(d: &Cm) -> Result<Circuit, String> {
     if d.dim() != (4, 4) {
         return Err("diagonal gate synthesis requires a 4x4 matrix".into());
@@ -249,6 +256,20 @@ pub fn diagonal_gate_circuit(d: &Cm) -> Result<Circuit, String> {
     circuit
         .rz(q1, alpha + gamma / 2.0)
         .map_err(|e| e.to_string())?;
+
+    // The gate product above fixes every *relative* phase exactly, but the
+    // four `Rz` primitives each contribute a `e^{-i theta/2}` global phase,
+    // so the circuit currently realizes `d` only up to a constant overall
+    // phase. Recover that phase from the diagonal overlap of the emitted
+    // matrix with `d` and fold it into `global_phase`, so `to_matrix()`
+    // equals `d` exactly (see the doc comment). Both matrices are diagonal
+    // with unit-modulus entries, so the overlap / 4 is exactly that phase.
+    let current = circuit.to_matrix(None).map_err(|e| e.to_string())?;
+    let mut overlap = Complex64::new(0.0, 0.0);
+    for i in 0..4 {
+        overlap += current[[i, i]].conj() * d[[i, i]];
+    }
+    circuit.set_global_phase(Parameter::from(overlap.arg()));
     Ok(circuit)
 }
 
@@ -392,5 +413,34 @@ mod tests {
         let dense = synthesis.circuit.to_matrix(None).unwrap();
         let product = mat_mul(&synthesis.diagonal_out, &dense);
         assert!(max_abs_diff(&product, &target) <= 1.0e-9);
+    }
+
+
+    /// The A.2 fallback diagonal gate must realize `d` *exactly* - overall
+    /// phase included, not merely up to a global phase. `run_a2_chain`
+    /// composes this circuit directly into the exact Block-ZXZ
+    /// reconstruction contract (`D_out @ circuit.to_matrix() == target`),
+    /// so a dropped overall phase here propagates into the assembled
+    /// circuit. This is the full-matrix regression assertion for that fix.
+    #[test]
+    fn diagonal_gate_realizes_input_exactly() {
+        for phases in [
+            [0.1, 0.1, -2.2, 1.05],
+            [0.4, -1.4, -2.6, 1.9],
+            [-3.0, 2.5, 0.0, 1.2],
+            [0.0, 0.0, 0.0, 0.0],
+        ] {
+            let mut d = Cm::zeros((4, 4));
+            for (i, phase) in phases.iter().enumerate() {
+                d[[i, i]] = Complex64::from_polar(1.0, *phase);
+            }
+            let circuit = diagonal_gate_circuit(&d).expect("diagonal synthesis must succeed");
+            let dense = circuit.to_matrix(None).unwrap();
+            let err = max_abs_diff(&dense, &d);
+            assert!(
+                err <= 1.0e-12,
+                "diagonal gate not exact: max |circuit - d| = {err}"
+            );
+        }
     }
 }
