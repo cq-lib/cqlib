@@ -172,3 +172,13 @@ double den_mean = 0.0, den_var = 0.0;
 virtual_distillation_run_denominator_circuit(vd, 512, estimate,
                                              &den_mean, &den_var);
 ```
+
+---
+
+## Context-Aware Callback Entry Points
+
+- `virtual_distillation_run_numerator_circuit_with_context(ptr, hamiltonian, shots, estimator, user_data, out_mean, out_variance)`
+- `virtual_distillation_run_denominator_circuit_with_context(ptr, shots, estimator, user_data, out_mean, out_variance)`
+- `virtual_distillation_run_vd_with_context(ptr, hamiltonian, shots_numerator, shots_denominator, estimator, user_data, out_mean, out_variance)`
+
+These match their legacy counterparts while forwarding `void *user_data` and short-circuiting on non-zero callback status (leaving output pointers unchanged on failure). See [Overview](0_overview.md) for the callback contract.

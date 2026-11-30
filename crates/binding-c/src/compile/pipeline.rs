@@ -264,7 +264,8 @@ pub extern "C" fn compile_result_step_name(
     }
 }
 
-/// Return 1 if step `index` changed the circuit, 0 otherwise, or -1 on error.
+/// Return 1 if step `index` changed the circuit, 0 otherwise, -1 for NULL,
+/// or -8 when `index` is out of bounds.
 #[unsafe(no_mangle)]
 pub extern "C" fn compile_result_step_changed(ptr: *const CCompileResult, index: usize) -> i32 {
     if ptr.is_null() {

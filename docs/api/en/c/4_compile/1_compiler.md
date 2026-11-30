@@ -8,14 +8,30 @@ This page covers the compilation entry points `compile` / `compile_with_device` 
 
 ### compile(circuit, config)
 
-Runs the compilation workflow with a `CompileConfigC`: `config.mode` selects the Normal or Enhanced workflow; `config.target` selects the `Logical` target, and other target values are handled as logical compilation.
+Runs the logical compilation workflow with a `CompileConfigC`: `config.mode` selects the Normal or Enhanced workflow; `config.target` only supports `COMPILE_TARGET_LOGICAL`, and other target values return `NULL` (recording `CQLIB_STATUS_INVALID_PARAM` in thread-local last error).
 
 Parameters:
 
 - `circuit` (`const CCircuit*`): input circuit.
 - `config` (`struct CompileConfigC`): compile configuration (passed by value).
 
-Returns: a new `CCompileResult*` on success; NULL on NULL input or compilation failure.
+Returns: a new `CCompileResult*` on success; NULL on NULL input, invalid target, or compilation failure.
+
+### compile_with_policy / compile_with_basis / compile_with_device_and_policy / compile_with_topology_basis
+
+One-shot compilation entry points accepting an optional `const struct CResourcePolicy *policy` (`NULL` for the default policy) and explicit target specifications:
+
+- `compile_with_policy(circuit, config, policy)`: logical target (`COMPILE_TARGET_LOGICAL`) with an explicit resource policy.
+- `compile_with_basis(circuit, mode, gate_names, len, policy)`: lowers to the standard gate basis `gate_names[0..len]`.
+- `compile_with_device_and_policy(circuit, mode, device, initial_layout, seed, policy)`: device target with an explicit resource policy (negative `seed` means no seed; non-negative values must fit in `uint32_t`).
+- `compile_with_topology_basis(circuit, mode, device, initial_layout, seed, gate_names, len, policy)`: routes on `device`'s topology and lowers to a custom basis gate set.
+
+Matching reusable workflow constructors (used with `compiler_workflow_run` / `compiler_workflow_free`):
+
+- `compiler_workflow_new_with_policy(config, policy)`
+- `compiler_workflow_new_with_basis(mode, gate_names, len, policy)`
+- `compiler_workflow_new_with_device(mode, device, initial_layout, seed, policy)`
+- `compiler_workflow_new_with_topology_basis(mode, device, initial_layout, seed, gate_names, len, policy)`
 
 ### compile_with_device(circuit, mode, device, initial_layout, seed)
 
@@ -87,7 +103,7 @@ Returns: a heap-allocated C string; free with `cqlib_string_free`. NULL on out-o
 
 Tests whether step `index` changed the circuit.
 
-Returns: 1 when changed; 0 otherwise; -1 on error.
+Returns: 1 when changed; 0 otherwise; -1 for NULL; -8 when `index` is out of bounds.
 
 ### compile_result_step_reason(ptr, index)
 

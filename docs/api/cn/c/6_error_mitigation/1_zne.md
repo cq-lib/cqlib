@@ -295,3 +295,10 @@ for (uintptr_t i = 0; i < m; i++) {
 }
 free(buf);
 ```
+
+---
+
+## 带上下文的回调入口
+
+- `zne_run_em_sequence_with_context(ptr, gate_names, hamiltonian, estimator, user_data, buffer, len)`：与 `zne_run_em_sequence` 相同，但使用 `CEstimatorWithContextFn` 并透传 `user_data`；回调返回非零值时立即短路并原样返回，且不修改 `buffer`。
+- `zne_run_em_sequence_with_shots_with_context(ptr, gate_names, hamiltonian, shots, estimator, user_data, buffer, len)`：带 `shots` 的上下文回调版本。回调契约见 [模块概览](0_overview.md)。

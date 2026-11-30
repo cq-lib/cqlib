@@ -49,7 +49,7 @@
 - `counts` (`const uint64_t*`)：计数数组，与 `bitstrings` 平行。
 - `num_entries` (`uintptr_t`)：条目数。
 
-返回：成功返回新建的 `CExecutionResult*`；失败返回 NULL。
+返回：成功返回新建的 `CExecutionResult*`；失败（空指针、位串长度不等于 `num_qubits`、非法字符、或计数溢出）返回 NULL。
 
 ### execution_result_free(ptr)
 
@@ -75,7 +75,7 @@
 - `counts` (`const uint64_t*`)：计数数组。
 - `num_entries` (`uintptr_t`)：条目数。
 
-返回：0 成功；-1 空指针；-4 比特串非法（长度或字符）。
+返回：0 成功；-1 空指针；-4 比特串含非法字符或非 UTF-8；-8 比特串长度与 `num_qubits` 不符或计数累加溢出。
 
 ### execution_result_fail(ptr, msg, code)
 

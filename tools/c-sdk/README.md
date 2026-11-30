@@ -34,11 +34,24 @@ assertions in Release mode. Their CMake file is also a consumer-linking example.
 
 ## Integrate
 
+### With CMake (`find_package`)
+
+The SDK includes a relocatable CMake package configuration at `lib/cmake/cqlib/cqlibConfig.cmake` exporting `cqlib::shared` and `cqlib::static`:
+
+```cmake
+find_package(cqlib CONFIG REQUIRED)
+target_link_libraries(my_app PRIVATE cqlib::shared) # or cqlib::static
+```
+
+Configure your project with `-DCMAKE_PREFIX_PATH=/path/to/unpacked-sdk`. `cqlib::static` automatically attaches the required platform system libraries listed below.
+
+### Manual linking
+
 Include `include/cqlib_c.h`. Never free CQLib-owned objects with the system
 `free`: use their matching API functions such as `circuit_free` and `param_free`.
 
 For static linking, pass the full static-library path and these platform system
-libraries, as demonstrated in `tests/CMakeLists.txt`:
+libraries:
 
 | Platform | Additional libraries |
 | --- | --- |
@@ -54,12 +67,12 @@ RPATH such as `@executable_path/../lib`; the dylib uses
 `@rpath/libbinding_c.dylib` as its install name. No checkout or Cargo build
 directory is needed by SDK consumers.
 
-Circuit construction, parameters, fermionic algebra, Jordan-Wigner mapping and
-checked sparse Pauli algebra are documented in the generated header and
-illustrated in `tests/test_circuit.c` and `tests/test_qis_algebra.c`.
-`tests/test_density_matrix_targets.c` checks rejection of duplicate targets and
-preservation of the density matrix. All three suites run against static and
-shared libraries. New checked algebra APIs return error
-codes and deliver owned results through output pointers; failed calls leave
-outputs unchanged. Initialize object output slots to NULL and free results with
-their corresponding functions.
+Circuit construction, parameters, fermionic algebra, Jordan-Wigner mapping,
+checked sparse Pauli algebra, and error/version diagnostics are documented in
+the generated header and illustrated in `tests/test_circuit.c`,
+`tests/test_qis_algebra.c`, `tests/test_density_matrix_targets.c`, and
+`tests/test_error_version.c`. All four suites run against static and shared
+libraries via `find_package(cqlib CONFIG REQUIRED)`. New checked algebra APIs
+return error codes and deliver owned results through output pointers; failed
+calls leave outputs unchanged. Initialize object output slots to NULL and free
+results with their corresponding functions.
