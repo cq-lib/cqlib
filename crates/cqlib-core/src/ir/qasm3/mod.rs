@@ -48,7 +48,8 @@
 //! - classical `bit`, `bit[n]`, `bool`, and fixed-width `uint[n]` declarations
 //! - standard gates that map to [`StandardGate`], including Cqlib extension names
 //!   such as `x2p`, `x2m`, `y2p`, `y2m`, `xy2p`, `xy2m`, `rxx`, `ryy`, `rzz`,
-//!   `rzx`, and `fsim`
+//!   `rzx`, `paulirxy`, `paulirxz`, `pauliryx`, `pauliryz`, `paulirzy` (plus
+//!   `paulirxx`/`pauliryy`/`paulirzx`/`paulirzz` import aliases), and `fsim`
 //! - circuit-backed custom `gate` definitions
 //! - measurements, reset, barrier, global phase, and gate-level `if`/`else`
 //! - statically unrollable `for` loops and supported exact-value `switch` cases
@@ -120,7 +121,7 @@
 //! let q1 = Qubit::new(1);
 //! let mut circuit = Circuit::new(2);
 //! circuit.x2p(q0).unwrap();
-//! circuit.rzz(q0, q1, 0.25).unwrap();
+//! circuit.pauli_rzz(q0, q1, 0.25).unwrap();
 //!
 //! let qasm = qasm3_dumps(&circuit).unwrap();
 //! assert_eq!(

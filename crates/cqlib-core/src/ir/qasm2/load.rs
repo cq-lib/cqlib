@@ -76,6 +76,7 @@ use crate::circuit::gate::{Directive, Instruction, StandardGate};
 use crate::circuit::{Circuit, CircuitError, ClassicalExpr, ClassicalType, ClassicalVar};
 
 use crate::circuit::parameter::Parameter;
+use crate::ir::pauli_qasm::qasm_pauli_rotation_by_import_name;
 use crate::ir::qasm2::ast::{
     Argument, Expression, OpCode, OpenQASMProgram, Statement, UnaryOpCode,
 };
@@ -130,11 +131,6 @@ const QELIB1_DIRECT_GATES: &[&str] = &[
 ];
 
 const QELIB1_CUSTOM_GATES: &[&str] = &["ch", "cu1", "cu3"];
-
-#[allow(dead_code)]
-const CQLIB_BUILTIN_EXTENSION_GATES: &[&str] = &[
-    "p", "sx", "sxdg", "rxx", "ryy", "rzz", "rzx", "fsim", "crx", "cry", "swap", "toffoli",
-];
 
 /// Gate names declared by OpenQASM 2.0 qelib1.inc.
 ///
@@ -1172,6 +1168,11 @@ impl AstToCircuit {
             Ok(())
         };
 
+        if let Some(gate) = qasm_pauli_rotation_by_import_name(name) {
+            check_counts(2, 1)?;
+            return Ok((Instruction::Standard(gate), params.to_vec()));
+        }
+
         match name {
             "u2" | "U2" => {
                 check_counts(1, 2)?;
@@ -1208,21 +1209,21 @@ impl AstToCircuit {
                 Ok((Instruction::Standard(StandardGate::U), params.to_vec()))
             }
 
-            "rxx" | "RXX" => {
+            "RXX" => {
                 check_counts(2, 1)?;
                 Ok((
                     Instruction::Standard(StandardGate::PauliRXX),
                     params.to_vec(),
                 ))
             }
-            "ryy" | "RYY" => {
+            "RYY" => {
                 check_counts(2, 1)?;
                 Ok((
                     Instruction::Standard(StandardGate::PauliRYY),
                     params.to_vec(),
                 ))
             }
-            "rzz" | "RZZ" => {
+            "RZZ" => {
                 check_counts(2, 1)?;
                 Ok((
                     Instruction::Standard(StandardGate::PauliRZZ),

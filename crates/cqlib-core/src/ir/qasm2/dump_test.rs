@@ -19,6 +19,7 @@ use crate::circuit::{Circuit, ClassicalExpr, ClassicalType, Instruction, Paramet
 use crate::ir::qasm2::dump::{QasmDumpError, dump, dumps, to_path, to_string};
 use crate::ir::qasm2::load::loads;
 use std::fs;
+use std::iter::empty;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -115,10 +116,12 @@ fn assert_qasm_unitary_matches(qasm: &str, circuit: &Circuit, allow_global_phase
 /// Force extension calls through their emitted definitions instead of the
 /// loader's implicit Cqlib builtins. This also checks the definition bodies.
 fn without_implicit_extension_gates(qasm: &str) -> String {
-    regex::Regex::new(r"\b(crx|cry|rxx|ryy|rzz|rzx|swap|cswap|fsim)\b")
-        .unwrap()
-        .replace_all(qasm, "exported_$1")
-        .into_owned()
+    regex::Regex::new(
+        r"\b(crx|cry|rxx|ryy|rzz|rzx|paulirxy|paulirxz|pauliryx|pauliryz|paulirzy|swap|cswap|fsim)\b",
+    )
+    .unwrap()
+    .replace_all(qasm, "exported_$1")
+    .into_owned()
 }
 
 fn extension_test_circuit(gate: StandardGate, controlled: bool, values: [f64; 2]) -> Circuit {
@@ -2271,4 +2274,102 @@ fn export_preserves_indexed_constants_and_symbol_substitution() {
         super::format_params(&circuit.operations()[1], &circuit, &replacements).unwrap(),
         "(angle0)"
     );
+}
+
+#[test]
+fn portable_qasm2_all_nine_pauli_rotations_definitions_and_single_declaration() {
+    let cases = [
+        (StandardGate::PauliRXX, "rxx"),
+        (StandardGate::PauliRXY, "paulirxy"),
+        (StandardGate::PauliRXZ, "paulirxz"),
+        (StandardGate::PauliRYX, "pauliryx"),
+        (StandardGate::PauliRYY, "ryy"),
+        (StandardGate::PauliRYZ, "pauliryz"),
+        (StandardGate::PauliRZX, "rzx"),
+        (StandardGate::PauliRZY, "paulirzy"),
+        (StandardGate::PauliRZZ, "rzz"),
+    ];
+
+    for (gate, export_name) in cases {
+        assert_portable_gate_definition(gate, false);
+
+        // Repeated calls (including reversed operand order) emit the gate definition exactly once.
+        let mut circuit = Circuit::new(2);
+        let q0 = Qubit::new(0);
+        let q1 = Qubit::new(1);
+        circuit
+            .append(
+                Instruction::Standard(gate),
+                [q0, q1],
+                [ParameterValue::Fixed(0.37)],
+                None,
+            )
+            .unwrap();
+        circuit
+            .append(
+                Instruction::Standard(gate),
+                [q1, q0],
+                [ParameterValue::Fixed(-0.53)],
+                None,
+            )
+            .unwrap();
+        let qasm = dumps(&circuit).unwrap();
+        let decl_prefix = format!("gate {export_name}(");
+        assert_eq!(
+            qasm.matches(&decl_prefix).count(),
+            1,
+            "expected single definition for {export_name}:\n{qasm}"
+        );
+        assert_qasm_unitary_matches(&without_implicit_extension_gates(&qasm), &circuit, false);
+    }
+}
+
+#[test]
+fn portable_qasm2_pauli_rotation_conflicts_are_rejected() {
+    for (name, gate) in [
+        ("rxx", StandardGate::PauliRXX),
+        ("paulirxy", StandardGate::PauliRXY),
+        ("paulirxz", StandardGate::PauliRXZ),
+        ("pauliryx", StandardGate::PauliRYX),
+        ("ryy", StandardGate::PauliRYY),
+        ("pauliryz", StandardGate::PauliRYZ),
+        ("rzx", StandardGate::PauliRZX),
+        ("paulirzy", StandardGate::PauliRZY),
+        ("rzz", StandardGate::PauliRZZ),
+    ] {
+        let mut inner = Circuit::new(1);
+        inner.x(Qubit::new(0)).unwrap();
+        let custom = inner.clone().to_gate(name).unwrap();
+        let unitary = UnitaryGate::new(name, 1, 0)
+            .with_circuit(Arc::new(FrozenCircuit::new(inner)))
+            .unwrap();
+        let opaque = UnitaryGate::new(name, 1, 0);
+
+        for instruction in [
+            custom,
+            Instruction::UnitaryGate(Box::new(unitary)),
+            Instruction::UnitaryGate(Box::new(opaque)),
+        ] {
+            let mut custom_only = Circuit::new(1);
+            custom_only
+                .append(instruction.clone(), [Qubit::new(0)], empty(), None)
+                .unwrap();
+            assert!(
+                dumps(&custom_only).is_ok(),
+                "custom-only gate '{name}' should be allowed when extension is unused"
+            );
+
+            let mut circuit = extension_test_circuit(gate, false, [0.731, 0.0]);
+            circuit
+                .append(instruction, [Qubit::new(0)], empty(), None)
+                .unwrap();
+            assert!(
+                matches!(
+                    dumps(&circuit),
+                    Err(QasmDumpError::FormatError(message)) if message.contains(name)
+                ),
+                "expected conflict error for '{name}'"
+            );
+        }
+    }
 }

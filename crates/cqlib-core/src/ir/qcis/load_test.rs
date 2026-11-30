@@ -445,13 +445,18 @@ fn test_all_supported_standard_gates_roundtrip() {
     let cases = [
         ("H Q0", StandardGate::H),
         ("RX Q0 0.1", StandardGate::RX),
-        ("RXX Q0 Q1 0.1", StandardGate::PauliRXX),
+        ("PAULIRXX Q0 Q1 0.1", StandardGate::PauliRXX),
+        ("PAULIRXY Q0 Q1 0.1", StandardGate::PauliRXY),
+        ("PAULIRXZ Q0 Q1 0.1", StandardGate::PauliRXZ),
         ("RXY Q0 0.1 0.2", StandardGate::RXY),
         ("RY Q0 0.1", StandardGate::RY),
-        ("RYY Q0 Q1 0.1", StandardGate::PauliRYY),
+        ("PAULIRYX Q0 Q1 0.1", StandardGate::PauliRYX),
+        ("PAULIRYY Q0 Q1 0.1", StandardGate::PauliRYY),
+        ("PAULIRYZ Q0 Q1 0.1", StandardGate::PauliRYZ),
         ("RZ Q0 0.1", StandardGate::RZ),
-        ("RZX Q0 Q1 0.1", StandardGate::PauliRZX),
-        ("RZZ Q0 Q1 0.1", StandardGate::PauliRZZ),
+        ("PAULIRZX Q0 Q1 0.1", StandardGate::PauliRZX),
+        ("PAULIRZY Q0 Q1 0.1", StandardGate::PauliRZY),
+        ("PAULIRZZ Q0 Q1 0.1", StandardGate::PauliRZZ),
         ("S Q0", StandardGate::S),
         ("SD Q0", StandardGate::SDG),
         ("SWAP Q0 Q1", StandardGate::SWAP),
@@ -488,6 +493,129 @@ fn test_all_supported_standard_gates_roundtrip() {
             "{source}"
         );
         assert_eq!(qcis_dumps(&circuit).unwrap(), format!("{source}\n"));
+    }
+}
+
+#[test]
+fn test_legacy_pauli_rotation_opcodes_normalize_on_dump() {
+    let cases = [
+        (
+            "RXX Q0 Q1 0.37",
+            StandardGate::PauliRXX,
+            "PAULIRXX Q0 Q1 0.37\n",
+        ),
+        (
+            "RYY Q1 Q0 -0.41",
+            StandardGate::PauliRYY,
+            "PAULIRYY Q1 Q0 -0.41\n",
+        ),
+        (
+            "RZX Q1 Q0 pi/2",
+            StandardGate::PauliRZX,
+            "PAULIRZX Q1 Q0 pi/2\n",
+        ),
+        (
+            "RZZ Q0 Q1 theta",
+            StandardGate::PauliRZZ,
+            "PAULIRZZ Q0 Q1 theta\n",
+        ),
+    ];
+
+    for (source, expected_gate, expected_dump) in cases {
+        let circuit = loads(source).unwrap_or_else(|error| panic!("{source}: {error}"));
+        let operations = circuit.operations();
+        assert_eq!(operations.len(), 1, "{source}");
+        assert!(
+            matches!(operations[0].instruction, Instruction::Standard(gate) if gate == expected_gate),
+            "{source}"
+        );
+        assert_eq!(qcis_dumps(&circuit).unwrap(), expected_dump, "{source}");
+    }
+}
+
+#[test]
+fn test_pauli_rotation_disambiguation_and_validation() {
+    // Bare new mixed-axis names, underscore spellings, and lowercase spellings are rejected.
+    for unknown in [
+        "RXZ Q0 Q1 0.5",
+        "RYX Q0 Q1 0.5",
+        "RYZ Q0 Q1 0.5",
+        "RZY Q0 Q1 0.5",
+        "PAULI_RXY Q0 Q1 0.5",
+        "paulirxx Q0 Q1 0.5",
+    ] {
+        assert!(
+            matches!(loads(unknown), Err(QcisParseError::UnknownGate(_))),
+            "expected UnknownGate for '{unknown}'"
+        );
+    }
+
+    // Single-qubit RXY vs two-qubit PAULIRXY arity checks.
+    assert!(matches!(
+        loads("RXY Q0 Q1 0.5"),
+        Err(QcisParseError::QubitCountMismatch {
+            gate,
+            expected: 1,
+            actual: 2,
+        }) if gate == "RXY"
+    ));
+    assert!(matches!(
+        loads("RXY Q0 0.5"),
+        Err(QcisParseError::ParameterCountMismatch {
+            gate,
+            expected: 2,
+            actual: 1,
+        }) if gate == "RXY"
+    ));
+
+    for opcode in [
+        "PAULIRXX", "PAULIRXY", "PAULIRXZ", "PAULIRYX", "PAULIRYY", "PAULIRYZ", "PAULIRZX",
+        "PAULIRZY", "PAULIRZZ",
+    ] {
+        assert!(
+            matches!(
+                loads(&format!("{opcode} Q0 0.5")),
+                Err(QcisParseError::QubitCountMismatch {
+                    expected: 2,
+                    actual: 1,
+                    ..
+                })
+            ),
+            "{opcode} should reject 1 qubit"
+        );
+        assert!(
+            matches!(
+                loads(&format!("{opcode} Q0 Q1 Q2 0.5")),
+                Err(QcisParseError::QubitCountMismatch {
+                    expected: 2,
+                    actual: 3,
+                    ..
+                })
+            ),
+            "{opcode} should reject 3 qubits"
+        );
+        assert!(
+            matches!(
+                loads(&format!("{opcode} Q0 Q1")),
+                Err(QcisParseError::ParameterCountMismatch {
+                    expected: 1,
+                    actual: 0,
+                    ..
+                })
+            ),
+            "{opcode} should reject 0 params"
+        );
+        assert!(
+            matches!(
+                loads(&format!("{opcode} Q0 Q1 0.5 0.6")),
+                Err(QcisParseError::ParameterCountMismatch {
+                    expected: 1,
+                    actual: 2,
+                    ..
+                })
+            ),
+            "{opcode} should reject 2 params"
+        );
     }
 }
 

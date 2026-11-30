@@ -86,6 +86,7 @@
 //! let qcis = qcis_dumps(&circuit).unwrap();
 //! ```
 
+mod pauli_qasm;
 pub mod qasm2;
 pub mod qasm3;
 pub mod qcis;

@@ -21,13 +21,18 @@ from cqlib.ir import qcis
 SUPPORTED_STANDARD_GATES = [
     "H Q0",
     "RX Q0 0.1",
-    "RXX Q0 Q1 0.1",
+    "PAULIRXX Q0 Q1 0.1",
+    "PAULIRXY Q0 Q1 0.1",
+    "PAULIRXZ Q0 Q1 0.1",
     "RXY Q0 0.1 0.2",
     "RY Q0 0.1",
-    "RYY Q0 Q1 0.1",
+    "PAULIRYX Q0 Q1 0.1",
+    "PAULIRYY Q0 Q1 0.1",
+    "PAULIRYZ Q0 Q1 0.1",
     "RZ Q0 0.1",
-    "RZX Q0 Q1 0.1",
-    "RZZ Q0 Q1 0.1",
+    "PAULIRZX Q0 Q1 0.1",
+    "PAULIRZY Q0 Q1 0.1",
+    "PAULIRZZ Q0 Q1 0.1",
     "S Q0",
     "SD Q0",
     "SWAP Q0 Q1",
@@ -63,9 +68,16 @@ def test_supported_standard_gate_roundtrip(source: str) -> None:
 
 @pytest.mark.parametrize(
     ("source", "expected"),
-    [("SDG Q0", "SD Q0\n"), ("TDG Q0", "TD Q0\n")],
+    [
+        ("SDG Q0", "SD Q0\n"),
+        ("TDG Q0", "TD Q0\n"),
+        ("RXX Q0 Q1 0.1", "PAULIRXX Q0 Q1 0.1\n"),
+        ("RYY Q0 Q1 0.1", "PAULIRYY Q0 Q1 0.1\n"),
+        ("RZX Q0 Q1 0.1", "PAULIRZX Q0 Q1 0.1\n"),
+        ("RZZ Q0 Q1 0.1", "PAULIRZZ Q0 Q1 0.1\n"),
+    ],
 )
-def test_dagger_aliases_are_normalized(source: str, expected: str) -> None:
+def test_legacy_aliases_are_normalized(source: str, expected: str) -> None:
     assert qcis.dumps(qcis.loads(source)) == expected
 
 

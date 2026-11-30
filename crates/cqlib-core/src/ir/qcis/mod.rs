@@ -39,8 +39,9 @@
 //!   `Y2P`, `Y2M`, and `Z`.
 //! - Parameterized single-qubit gates: `RX`, `RXY`, `RY`, `RZ`, `U`, `XY`,
 //!   `XY2P`, `XY2M`, and `PHASE`.
-//! - Multi-qubit gates: `RXX`, `RYY`, `RZX`, `RZZ`, `SWAP`, `CX`, `CCX`, `CY`,
-//!   `CZ`, `CRX`, `CRY`, `CRZ`, and `FSIM`.
+//! - Multi-qubit gates: `PAULIRXX`, `PAULIRXY`, `PAULIRXZ`, `PAULIRYX`,
+//!   `PAULIRYY`, `PAULIRYZ`, `PAULIRZX`, `PAULIRZY`, `PAULIRZZ`, `SWAP`,
+//!   `CX`, `CCX`, `CY`, `CZ`, `CRX`, `CRY`, `CRZ`, and `FSIM`.
 //! - `I Qn t`: delay/no-op on `Qn` for `t` ticks. In QCIS, `t` must be a fixed
 //!   non-negative integer count whose unit is 0.5 ns, so `t = 1` means 0.5 ns.
 //!   This is represented as
@@ -51,8 +52,10 @@
 //!   operations when present.
 //! - `B Qn [Qm ...]` or `Barrier Qn [Qm ...]`: barrier.
 //!
-//! The loader accepts `SDG` and `TDG` as aliases. The dumper normalizes them to
-//! `SD` and `TD`.
+//! The loader accepts `SDG` and `TDG` as aliases (normalized to `SD` and `TD`
+//! on dump) as well as legacy two-qubit Pauli rotation opcodes `RXX`, `RYY`,
+//! `RZX`, and `RZZ` (normalized to `PAULIRXX`, `PAULIRYY`, `PAULIRZX`, and
+//! `PAULIRZZ` on dump). Single-qubit `RXY` remains a 1-qubit, 2-parameter gate.
 //!
 //! QCIS `I` is not an alias for the cqlib identity gate. To emit `I Qn t`, use
 //! [`Circuit::delay`](crate::circuit::Circuit::delay). A standard identity gate

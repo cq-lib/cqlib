@@ -40,6 +40,7 @@ use crate::compile::{
     SabreRoutingFailure, compile,
 };
 use crate::device::{Device, EdgeProp, InstructionProp, Layout, LogicalQubit, PhysicalQubit};
+use crate::ir::qcis::{dumps as qcis_dumps, loads as qcis_loads};
 use ndarray::array;
 use num_complex::Complex64;
 use std::collections::{HashMap, HashSet};
@@ -4041,6 +4042,116 @@ fn universal_native_bases_route_on_directed_chain_with_exact_layout_isometry() {
                         );
                     }
                 }
+            }
+        }
+    }
+}
+
+#[test]
+fn device_pauli_rotations_dump_as_native_qcis() {
+    let q0 = Qubit::new(0);
+    let q1 = Qubit::new(1);
+    let mut source = Circuit::new(2);
+    source.pauli_rxx(q0, q1, 0.31).unwrap();
+    source.pauli_rxy(q1, q0, -0.43).unwrap();
+    source.pauli_rxz(q0, q1, 0.57).unwrap();
+    source.pauli_ryx(q1, q0, -0.69).unwrap();
+    source.pauli_ryy(q0, q1, 0.83).unwrap();
+    source.pauli_ryz(q1, q0, -0.91).unwrap();
+    source.pauli_rzx(q0, q1, 1.07).unwrap();
+    source.pauli_rzy(q1, q0, -1.19).unwrap();
+    source.pauli_rzz(q0, q1, 0.41).unwrap();
+
+    let source_qcis = qcis_dumps(&source).unwrap();
+    for opcode in [
+        "PAULIRXX", "PAULIRXY", "PAULIRXZ", "PAULIRYX", "PAULIRYY", "PAULIRYZ", "PAULIRZX",
+        "PAULIRZY", "PAULIRZZ",
+    ] {
+        assert!(
+            source_qcis.contains(opcode),
+            "uncompiled QCIS should contain {opcode}, got:\n{source_qcis}"
+        );
+    }
+
+    let expected = source.to_matrix(None).unwrap();
+    let initial_layout = Layout::from_pairs(&[(0, 0), (1, 1)], 2).unwrap();
+
+    let device_bases: &[(&str, &[StandardGate], &[&str])] = &[
+        (
+            "rz_x2p_cz",
+            &[StandardGate::RZ, StandardGate::X2P, StandardGate::CZ],
+            &["RZ", "X2P", "CZ"],
+        ),
+        (
+            "h_rz_cx",
+            &[StandardGate::H, StandardGate::RZ, StandardGate::CX],
+            &["H", "RZ", "CX"],
+        ),
+    ];
+
+    for (label, native_gates, allowed_opcodes) in device_bases {
+        let device = Device::line(format!("pauli-qcis-{label}"), 2)
+            .unwrap()
+            .with_native_gates(
+                native_gates
+                    .iter()
+                    .copied()
+                    .map(Instruction::Standard)
+                    .collect(),
+            )
+            .unwrap();
+
+        for mode in [CompileMode::Normal, CompileMode::Enhanced] {
+            let result = compile(
+                &source,
+                CompileConfig {
+                    target: CompileTarget::Device(DeviceCompileTarget {
+                        device: device.clone(),
+                        initial_layout: Some(initial_layout.clone()),
+                        seed: Some(7),
+                    }),
+                    ..compile_config(mode)
+                },
+            )
+            .unwrap_or_else(|e| panic!("{label}/{mode:?}: {e}"));
+
+            device.validate_circuit(&result.circuit).unwrap();
+            assert!(
+                standard_ops(&result.circuit)
+                    .iter()
+                    .all(|gate| native_gates.contains(gate)),
+                "{label}/{mode:?}: non-native gate remained"
+            );
+
+            let compiled_mat = result.circuit.to_matrix(None).unwrap();
+            for (lhs, rhs) in expected.iter().zip(compiled_mat.iter()) {
+                assert!(
+                    (lhs - rhs).norm() < 1e-8,
+                    "{label}/{mode:?}: compiled matrix mismatch {lhs} vs {rhs}"
+                );
+            }
+
+            let dumped = qcis_dumps(&result.circuit).unwrap();
+            assert!(
+                !dumped.contains("PAULIR"),
+                "{label}/{mode:?}: compiled QCIS should not contain PAULIR*:\n{dumped}"
+            );
+            for line in dumped.lines().filter(|line| !line.trim().is_empty()) {
+                let opcode = line.split_whitespace().next().unwrap();
+                assert!(
+                    allowed_opcodes.contains(&opcode),
+                    "{label}/{mode:?}: unexpected QCIS opcode '{opcode}' in line '{line}'"
+                );
+            }
+
+            let mut reloaded = qcis_loads(&dumped).unwrap();
+            reloaded.set_global_phase(result.circuit.global_phase());
+            let reloaded_mat = reloaded.to_matrix(None).unwrap();
+            for (lhs, rhs) in expected.iter().zip(reloaded_mat.iter()) {
+                assert!(
+                    (lhs - rhs).norm() < 1e-8,
+                    "{label}/{mode:?}: reloaded QCIS matrix mismatch {lhs} vs {rhs}"
+                );
             }
         }
     }

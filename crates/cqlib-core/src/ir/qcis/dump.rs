@@ -68,12 +68,9 @@ use crate::circuit::gate::directive::Directive;
 use crate::circuit::gate::standard_gate::StandardGate;
 use crate::circuit::gate::{ClassicalDataOp, Instruction};
 use crate::circuit::operation::Operation;
+use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 use std::fmt::Write;
 use std::path::Path;
-
-const PI: f64 = std::f64::consts::PI;
-const PI_2: f64 = std::f64::consts::PI / 2.0;
-const PI_4: f64 = std::f64::consts::PI / 4.0;
 
 /// Errors that can occur during QCIS dumping.
 #[derive(Debug)]
@@ -261,13 +258,13 @@ fn format_float(v: f64) -> String {
         "pi".to_string()
     } else if (v - (-PI)).abs() < 1e-10 {
         "-pi".to_string()
-    } else if (v - PI_2).abs() < 1e-10 {
+    } else if (v - FRAC_PI_2).abs() < 1e-10 {
         "pi/2".to_string()
-    } else if (v - (-PI_2)).abs() < 1e-10 {
+    } else if (v - (-FRAC_PI_2)).abs() < 1e-10 {
         "-pi/2".to_string()
-    } else if (v - PI_4).abs() < 1e-10 {
+    } else if (v - FRAC_PI_4).abs() < 1e-10 {
         "pi/4".to_string()
-    } else if (v - (-PI_4)).abs() < 1e-10 {
+    } else if (v - (-FRAC_PI_4)).abs() < 1e-10 {
         "-pi/4".to_string()
     } else if v == 0.0 {
         "0".to_string()
@@ -303,13 +300,18 @@ fn standard_gate_to_qcis(
     let gate_name = match gate {
         StandardGate::H => "H",
         StandardGate::RX => "RX",
-        StandardGate::PauliRXX => "RXX",
+        StandardGate::PauliRXX => "PAULIRXX",
+        StandardGate::PauliRXY => "PAULIRXY",
+        StandardGate::PauliRXZ => "PAULIRXZ",
         StandardGate::RXY => "RXY",
         StandardGate::RY => "RY",
-        StandardGate::PauliRYY => "RYY",
+        StandardGate::PauliRYX => "PAULIRYX",
+        StandardGate::PauliRYY => "PAULIRYY",
+        StandardGate::PauliRYZ => "PAULIRYZ",
         StandardGate::RZ => "RZ",
-        StandardGate::PauliRZX => "RZX",
-        StandardGate::PauliRZZ => "RZZ",
+        StandardGate::PauliRZX => "PAULIRZX",
+        StandardGate::PauliRZY => "PAULIRZY",
+        StandardGate::PauliRZZ => "PAULIRZZ",
         StandardGate::S => "S",
         StandardGate::SDG => "SD",
         StandardGate::SWAP => "SWAP",
@@ -335,13 +337,7 @@ fn standard_gate_to_qcis(
         StandardGate::CRY => "CRY",
         StandardGate::CRZ => "CRZ",
         StandardGate::FSIM => "FSIM",
-        StandardGate::I
-        | StandardGate::GPhase
-        | StandardGate::PauliRXY
-        | StandardGate::PauliRXZ
-        | StandardGate::PauliRYX
-        | StandardGate::PauliRYZ
-        | StandardGate::PauliRZY => {
+        StandardGate::I | StandardGate::GPhase => {
             return Err(QcisDumpError::UnsupportedGate(format!("{gate:?}")));
         }
     };
