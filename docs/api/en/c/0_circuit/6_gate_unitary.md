@@ -92,9 +92,29 @@ circuit_free(c);
 
 ---
 
-## Evaluating a Unitary Matrix at Parameter Values
+## Standalone Custom Unitary Gate Handle (`CUnitaryGate`)
 
-The C ABI has no standalone unitary-gate handle, so evaluating a gate definition outside a circuit reuses the `circuit_unitary_with_params` inputs: a symbolic matrix plus the ordered formal parameter names.
+In addition to appending unitary gates directly onto a circuit, the C ABI provides a standalone opaque `CUnitaryGate` handle (16 exported functions) supporting numeric matrices, symbolic matrices, and circuit-backed definitions, controlled extensions, and reuse across circuits:
+
+- **Lifecycle**:
+  - `unitary_gate_new_numeric(label, num_qubits, matrix, matrix_len)`: builds from a row-major `Complex64` matrix (validates unitarity).
+  - `unitary_gate_new_symbolic(label, matrix, param_names, param_names_len)`: builds from a `CSymbolicMatrix` and ordered formal parameter names.
+  - `unitary_gate_from_circuit(label, circuit)`: clones and freezes the source circuit into a unitary gate (independent of subsequent source circuit mutations or free).
+  - `unitary_gate_free(ptr)`: frees the handle; `NULL` is allowed.
+- **Metadata & definition queries**:
+  - `unitary_gate_label(ptr)` (heap string, free with `cqlib_string_free`), `unitary_gate_num_qubits(ptr)`, `unitary_gate_num_params(ptr)`.
+  - `unitary_gate_has_matrix(ptr)`, `unitary_gate_has_symbolic_matrix(ptr)`, `unitary_gate_has_circuit(ptr)` (`1`/`0`/`-1`).
+  - `unitary_gate_matrix_params_len(ptr)` / `unitary_gate_matrix_params(ptr, out, len)`: two-step read of formal parameter names; free each written string with `cqlib_string_free`.
+- **Matrix resolution, control, and circuit append**:
+  - `unitary_gate_resolve_matrix_len(ptr)` / `unitary_gate_resolve_matrix(ptr, params, params_len, buffer, buffer_len)`: resolves the numeric `Complex64` matrix at positional parameter values. Basis-ordering follows `cqlib-core`: explicit matrix definitions are MSB-first, while circuit-backed definitions are LSB-first.
+  - `unitary_gate_control(ptr, num_controls)`: returns a new controlled `CUnitaryGate*` with `num_controls >= 1` (`0` returns `NULL`).
+  - `circuit_unitary_gate(ptr, gate, qubits, qubits_len, params, params_len)`: appends `gate` onto a circuit.
+
+---
+
+## Evaluating a Unitary Matrix at Parameter Values (Legacy Helper)
+
+Callers holding a `CSymbolicMatrix*` directly may continue to use the following helper (new code should prefer `CUnitaryGate` + `unitary_gate_resolve_matrix`):
 
 ### unitary_gate_matrix_for_params_len(matrix)
 

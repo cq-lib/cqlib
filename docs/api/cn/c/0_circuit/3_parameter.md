@@ -25,9 +25,9 @@
 在给定绑定下把表达式求值为数值。
 
 - `ptr` (`const CParameter*`)：参数句柄。
-- `bindings` (`const char*`)：绑定串，格式为 `"name:value,name2:value2"`；传 NULL 或格式非法（值非有限浮点数）时按不提供绑定处理。
+- `bindings` (`const char*`)：绑定串，格式为 `"name:value,name2:value2"`；传 NULL 表示不提供绑定，格式非法（含非有限浮点数）时求值失败。
 
-返回：求值结果；`ptr` 为 NULL、表达式仍含未绑定符号或求值失败（含结果为 NaN）时返回 `0.0`。
+返回：求值结果；`ptr` 为 NULL、绑定串非法、表达式仍含未绑定符号或求值失败时返回 `NaN`。
 
 ```c
 CParameter *expr = param_parse("2 * theta + pi / 2");

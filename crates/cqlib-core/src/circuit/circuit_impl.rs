@@ -920,7 +920,7 @@ impl Circuit {
 
     /// Returns whether `qubit` belongs to this circuit without materializing
     /// the ordered qubit list.
-    pub(crate) fn contains_qubit(&self, qubit: &Qubit) -> bool {
+    pub fn contains_qubit(&self, qubit: &Qubit) -> bool {
         self.qubits.contains(qubit)
     }
 

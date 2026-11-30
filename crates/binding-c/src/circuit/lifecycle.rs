@@ -17,8 +17,7 @@
 
 use crate::circuit::CCircuit;
 use crate::circuit::advanced::CValueOperation;
-use cqlib_core::circuit::Circuit;
-use cqlib_core::circuit::{ControlBodyTransaction, Qubit};
+use cqlib_core::circuit::{Circuit, CircuitId, ControlBodyTransaction, Qubit};
 
 /// Create a new quantum circuit with `num_qubits` logical qubits.
 #[unsafe(no_mangle)]
@@ -185,11 +184,15 @@ pub extern "C" fn circuit_operations_structurally_equal(
 /// `checkpoint_free`.
 pub struct CCheckpoint {
     pub inner: ControlBodyTransaction,
+    pub(crate) circuit_ptr: usize,
+    pub(crate) circuit_id: CircuitId,
+    pub(crate) ops_len: usize,
+    pub(crate) params_len: usize,
 }
 
 /// Captures a checkpoint of the circuit state (operation list, parameter
 /// and symbol tables, classical tables, control scopes). The returned
-/// token is consumed exactly once by `circuit_commit`,
+/// token is bound to `ptr` and consumed exactly once by `circuit_commit`,
 /// `circuit_rollback_to`, or `circuit_rollback_control_body_transaction`.
 /// Returns a newly allocated `CCheckpoint*`, or NULL on NULL input.
 #[unsafe(no_mangle)]
@@ -200,7 +203,18 @@ pub extern "C" fn circuit_checkpoint(ptr: *const CCircuit) -> *mut CCheckpoint {
     let wrapper = unsafe { &*ptr };
     Box::into_raw(Box::new(CCheckpoint {
         inner: wrapper.inner.begin_control_body_transaction(),
+        circuit_ptr: ptr as usize,
+        circuit_id: wrapper.inner.id(),
+        ops_len: wrapper.inner.operations().len(),
+        params_len: wrapper.inner.parameters().len(),
     }))
+}
+
+fn checkpoint_matches_circuit(wrapper: &CCircuit, ptr: *const CCircuit, cp: &CCheckpoint) -> bool {
+    cp.circuit_ptr == (ptr as usize)
+        && cp.circuit_id == wrapper.inner.id()
+        && wrapper.inner.operations().len() >= cp.ops_len
+        && wrapper.inner.parameters().len() >= cp.params_len
 }
 
 /// Starts an externally driven construction transaction; equivalent to
@@ -212,13 +226,18 @@ pub extern "C" fn circuit_begin(ptr: *const CCircuit) -> *mut CCheckpoint {
 }
 
 /// Commits the state allocated since the token was captured and consumes
-/// the token. Returns 0 on success, -1 on NULL input.
+/// the token. Returns 0 on success, -1 on NULL input, or -3 when `checkpoint`
+/// belongs to a different circuit or is stale (in which case the token is NOT
+/// consumed).
 #[unsafe(no_mangle)]
 pub extern "C" fn circuit_commit(ptr: *mut CCircuit, checkpoint: *mut CCheckpoint) -> i32 {
     if ptr.is_null() || checkpoint.is_null() {
         return -1;
     }
     let wrapper = unsafe { &mut *ptr };
+    if !checkpoint_matches_circuit(wrapper, ptr, unsafe { &*checkpoint }) {
+        return -3;
+    }
     let token = unsafe { Box::from_raw(checkpoint) };
     wrapper.inner.commit_control_body_transaction(token.inner);
     0
@@ -227,7 +246,8 @@ pub extern "C" fn circuit_commit(ptr: *mut CCircuit, checkpoint: *mut CCheckpoin
 /// Rolls back every state allocated since the token was captured and
 /// consumes the token. Exposed through the transaction token because the
 /// core keeps the raw checkpoint type private. Returns 0 on success, -1 on
-/// NULL input.
+/// NULL input, or -3 when `checkpoint` belongs to a different circuit or is
+/// stale (in which case the token is NOT consumed).
 #[unsafe(no_mangle)]
 pub extern "C" fn circuit_rollback_to(ptr: *mut CCircuit, checkpoint: *mut CCheckpoint) -> i32 {
     circuit_rollback_control_body_transaction(ptr, checkpoint)
@@ -235,7 +255,8 @@ pub extern "C" fn circuit_rollback_to(ptr: *mut CCircuit, checkpoint: *mut CChec
 
 /// Rolls back every state allocated since the token was captured and
 /// consumes the token (core `rollback_control_body_transaction`). Returns
-/// 0 on success, -1 on NULL input.
+/// 0 on success, -1 on NULL input, or -3 when `checkpoint` belongs to a
+/// different circuit or is stale (in which case the token is NOT consumed).
 #[unsafe(no_mangle)]
 pub extern "C" fn circuit_rollback_control_body_transaction(
     ptr: *mut CCircuit,
@@ -245,6 +266,9 @@ pub extern "C" fn circuit_rollback_control_body_transaction(
         return -1;
     }
     let wrapper = unsafe { &mut *ptr };
+    if !checkpoint_matches_circuit(wrapper, ptr, unsafe { &*checkpoint }) {
+        return -3;
+    }
     let token = unsafe { Box::from_raw(checkpoint) };
     wrapper.inner.rollback_control_body_transaction(token.inner);
     0

@@ -61,6 +61,25 @@ Mitigation flows obtain expectation estimates through this callback. The contrac
 
 Inside the callback you can freely call simulator interfaces (e.g. `statevector_from_circuit` + `statevector_expectation` from the [Statevector](../3_qis/1_statevector.md) page) to compute the estimate.
 
+> **NULL callback protection**: passing a `NULL` callback returns `-1` (`CQLIB_STATUS_NULL_PTR`) rather than causing undefined behavior.
+
+### CEstimatorWithContextFn (Context-Aware Callback with Error Propagation)
+
+```c
+typedef int32_t (*CEstimatorWithContextFn)(const struct CCircuit *circuit,
+                                           const struct CHamiltonian *hamiltonian,
+                                           uintptr_t shots,
+                                           double *expectation,
+                                           double *variance,
+                                           void *user_data);
+```
+
+All `*_with_context` entry points accept this callback together with an opaque `void *user_data` pointer:
+
+- **Status propagation & short-circuit**: return `0` on success; any non-zero `int32_t` status code immediately aborts execution and is propagated verbatim to the caller (output buffers remain untouched, and the unified pipeline rolls back sampling state so the handle can be retried).
+- **Numeric validation**: returning `0` with a non-finite `expectation` or infinite `variance` yields `-7` (`CQLIB_STATUS_SIMULATION_ERROR`); a zero denominator or non-finite quotient in virtual distillation also yields `-7`.
+- **NULL callback**: passing `NULL` returns `-1`.
+
 ---
 
 ## Example

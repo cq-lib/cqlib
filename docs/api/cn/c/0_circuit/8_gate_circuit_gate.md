@@ -104,6 +104,15 @@
 
 ---
 
+## 显式签名、逆门、受控扩展与还原线路
+
+- `circuit_to_gate_with_signature(ptr, name, param_names, param_names_len)`：以显式位置参数签名封装线路为 `CCircuitGate*`（允许包含线路中未使用的声明参数名，但线路中的所有自由符号均须出现在签名中）。
+- `circuit_gate_inverse(ptr)`：返回逆复合门 `CCircuitGate*`（保留原调用签名并在名称后追加 `_dg`；用 `circuit_gate_free` 释放）。
+- `circuit_gate_control(ptr, num_controls)`：返回带 `num_controls >= 1` 个控制比特的 `CUnitaryGate*`（`num_controls == 0` 返回 `NULL`；用 `unitary_gate_free` 释放）。
+- `circuit_gate_to_circuit(ptr)`：将复合门还原为独立克隆的 `CCircuit*`（用 `circuit_free` 释放）。
+
+---
+
 ## 示例：封装 Bell 线路为门并复用
 
 ```c

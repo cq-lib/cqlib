@@ -92,12 +92,11 @@ fn copy_node_ids(nodes: &[NodeIndex], buffer: *mut u32, len: usize) -> i32 {
     if nodes.is_empty() {
         return 0;
     }
-    if buffer.is_null() {
-        return -1;
+    if let Err(code) = crate::error::validate_out_buffer(buffer, nodes.len()) {
+        return code;
     }
-    let slice = unsafe { std::slice::from_raw_parts_mut(buffer, nodes.len()) };
-    for (slot, node) in slice.iter_mut().zip(nodes.iter()) {
-        *slot = node.index() as u32;
+    for (i, node) in nodes.iter().enumerate() {
+        unsafe { std::ptr::write(buffer.add(i), node.index() as u32) };
     }
     0
 }
@@ -491,16 +490,22 @@ pub extern "C" fn circuit_dag_wires(
     if wires.is_empty() {
         return 0;
     }
-    if tags.is_null() || ids.is_null() {
-        return -1;
+    if let Err(code) = crate::error::validate_out_buffer(tags, wires.len()) {
+        return code;
     }
-    let tag_slice = unsafe { std::slice::from_raw_parts_mut(tags, wires.len()) };
-    let id_slice = unsafe { std::slice::from_raw_parts_mut(ids, wires.len()) };
-    for (slot, wire) in tag_slice.iter_mut().zip(wires.iter()) {
-        *slot = wire_tag(wire).0;
+    if let Err(code) = crate::error::validate_out_buffer(ids, wires.len()) {
+        return code;
     }
-    for (slot, wire) in id_slice.iter_mut().zip(wires.iter()) {
-        *slot = wire_tag(wire).1;
+    let bytes = wires.len().saturating_mul(std::mem::size_of::<u32>());
+    if crate::error::byte_ranges_overlap(tags.cast::<u8>(), bytes, ids.cast::<u8>(), bytes) {
+        return -8;
+    }
+    for (i, wire) in wires.iter().enumerate() {
+        let (tag, id) = wire_tag(wire);
+        unsafe {
+            std::ptr::write(tags.add(i), tag);
+            std::ptr::write(ids.add(i), id);
+        }
     }
     0
 }
@@ -1047,18 +1052,27 @@ pub extern "C" fn circuit_dag_node_layers(
     if entries.is_empty() {
         return 0;
     }
-    if nodes.is_null() || layers.is_null() {
-        return -1;
+    if let Err(code) = crate::error::validate_out_buffer(nodes, entries.len()) {
+        return code;
     }
-    let node_slice = unsafe { std::slice::from_raw_parts_mut(nodes, entries.len()) };
-    let layer_slice = unsafe { std::slice::from_raw_parts_mut(layers, entries.len()) };
-    for ((slot_node, slot_layer), (node, layer)) in node_slice
-        .iter_mut()
-        .zip(layer_slice.iter_mut())
-        .zip(entries.iter())
-    {
-        *slot_node = node.index() as u32;
-        *slot_layer = *layer;
+    if let Err(code) = crate::error::validate_out_buffer(layers, entries.len()) {
+        return code;
+    }
+    let nodes_bytes = entries.len().saturating_mul(std::mem::size_of::<u32>());
+    let layers_bytes = entries.len().saturating_mul(std::mem::size_of::<usize>());
+    if crate::error::byte_ranges_overlap(
+        nodes.cast::<u8>(),
+        nodes_bytes,
+        layers.cast::<u8>(),
+        layers_bytes,
+    ) {
+        return -8;
+    }
+    for (i, (node, layer)) in entries.iter().enumerate() {
+        unsafe {
+            std::ptr::write(nodes.add(i), node.index() as u32);
+            std::ptr::write(layers.add(i), *layer);
+        }
     }
     0
 }
@@ -1627,18 +1641,14 @@ pub extern "C" fn circuit_dag_substitute_node_with_dag(
     node: u32,
     replacement: *const CCircuitDag,
 ) -> i32 {
-    let dag = if !ptr.is_null() {
-        unsafe { &mut (*ptr).inner }
-    } else {
-        return -1;
-    };
-    if replacement.is_null() {
+    if ptr.is_null() || replacement.is_null() {
         return -1;
     }
+    let replacement = unsafe { (*replacement).inner.clone() };
+    let dag = unsafe { &mut (*ptr).inner };
     if !dag.is_operation(NodeIndex::new(node as usize)) {
         return -2;
     }
-    let replacement = unsafe { (*replacement).inner.clone() };
     match dag.substitute_node_with_dag(NodeIndex::new(node as usize), replacement) {
         Ok(()) => 0,
         Err(_) => -3,

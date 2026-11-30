@@ -118,6 +118,12 @@ struct CCircuit *decompose_unitaries(const struct CCircuit *circuit,
 
 返回：成功返回新建的 `CCircuit*`（用 `circuit_free` 释放）；`circuit` 为 NULL 或合成失败时返回 NULL。
 
+> **显式目标约束入口**：如需在合成与重综合阶段传入自定义 `const struct CDecomposeUnitaryTarget *target`（`NULL` 表示默认目标），请使用对应的目标版本：
+> - `decompose_unitaries_with_target(circuit, config, target)`
+> - `decompose_unitaries_with_rule_stats_and_target(circuit, config, stats, target)`
+> - `resynthesize_two_qubit_blocks_with_target(circuit, config, target)`
+> - 以及带边界校验的代价查询 `decompose_unitary_target_cost_of_fixed_operations_with_len(ptr, gate_names, qubit_ids, qubit_ids_len, qubit_counts, num_ops, out)`。
+
 矩阵酉门的构造见 [酉门](../0_circuit/6_gate_unitary.md)。
 
 ### decompose_unitaries_with_rule_stats(circuit, config, stats)

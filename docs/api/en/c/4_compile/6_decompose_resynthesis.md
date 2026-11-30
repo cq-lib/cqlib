@@ -118,6 +118,12 @@ Parameters:
 
 Returns: a new `CCircuit*` on success (free with `circuit_free`); NULL when `circuit` is NULL or synthesis fails.
 
+> **Target-constrained variants**: to pass a custom `const struct CDecomposeUnitaryTarget *target` (`NULL` for the default target), use:
+> - `decompose_unitaries_with_target(circuit, config, target)`
+> - `decompose_unitaries_with_rule_stats_and_target(circuit, config, stats, target)`
+> - `resynthesize_two_qubit_blocks_with_target(circuit, config, target)`
+> - and the bounds-checked cost query `decompose_unitary_target_cost_of_fixed_operations_with_len(ptr, gate_names, qubit_ids, qubit_ids_len, qubit_counts, num_ops, out)`.
+
 Construction of matrix-backed unitary gates is covered in [Unitary Gates](../0_circuit/6_gate_unitary.md).
 
 ### decompose_unitaries_with_rule_stats(circuit, config, stats)

@@ -153,7 +153,7 @@ Returns: a `COutcomeList*` (free with `outcome_list_free`); NULL input returns N
 
 ### stabilizer_probabilities_len(ptr) / stabilizer_probabilities(ptr, buffer, len)
 
-Two-step read of the probability distribution over all computational basis states: `*_len` returns the length `2^N` (0 for NULL), and the fill function copies the distribution into `buffer`, where index `i` corresponds to the basis state whose binary representation is `i` (qubit 0 is the least-significant bit). Only suitable for small systems.
+Two-step read of the probability distribution over all computational basis states: `*_len` returns the length `2^N` (0 for NULL, 0 qubits, or more than 20 qubits), and the fill function copies the distribution into `buffer`, where index `i` corresponds to the basis state whose binary representation is `i` (qubit 0 is the least-significant bit). Only suitable for systems up to 20 qubits.
 
 Returns (fill function): 0 on success; -1 for NULL pointers; -8 when `len` differs from `2^N` or the system exceeds the size limit.
 

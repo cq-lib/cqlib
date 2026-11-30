@@ -88,14 +88,19 @@ pub extern "C" fn stabilizer_free(ptr: *mut CStabilizerState) {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn stabilizer_from_circuit(circuit: *const CCircuit) -> *mut CStabilizerState {
-    if circuit.is_null() {
-        return std::ptr::null_mut();
-    }
-    let circuit = unsafe { &(*circuit).inner };
-    match StabilizerState::from_circuit(circuit) {
-        Ok(ss) => Box::into_raw(Box::new(CStabilizerState { inner: ss })),
-        Err(_) => std::ptr::null_mut(),
-    }
+    crate::error::catch_ffi_ptr(|| {
+        if circuit.is_null() {
+            return std::ptr::null_mut();
+        }
+        let circuit = unsafe { &(*circuit).inner };
+        if circuit.num_qubits() == 0 {
+            return std::ptr::null_mut();
+        }
+        match StabilizerState::from_circuit(circuit) {
+            Ok(ss) => Box::into_raw(Box::new(CStabilizerState { inner: ss })),
+            Err(_) => std::ptr::null_mut(),
+        }
+    })
 }
 
 #[unsafe(no_mangle)]
@@ -231,14 +236,21 @@ pub extern "C" fn stabilizer_reset(ptr: *mut CStabilizerState, qubit: u32) -> i3
     apply_single(ptr, qubit, StabilizerState::reset)
 }
 
-/// Return the number of basis-state probabilities (2^N), or 0 for NULL.
+/// Maximum qubit count supported by `StabilizerState::probabilities()`.
+const MAX_STABILIZER_PROBABILITIES_QUBITS: usize = 20;
+
+/// Return the number of basis-state probabilities (2^N), or 0 for NULL or when
+/// `num_qubits` exceeds the 20-qubit full-probability limit.
 #[unsafe(no_mangle)]
 pub extern "C" fn stabilizer_probabilities_len(ptr: *const CStabilizerState) -> usize {
     if ptr.is_null() {
         return 0;
     }
-    let wrapper = unsafe { &*ptr };
-    1usize << wrapper.inner.num_qubits()
+    let n = unsafe { (*ptr).inner.num_qubits() };
+    if n == 0 || n > MAX_STABILIZER_PROBABILITIES_QUBITS {
+        return 0;
+    }
+    1usize << n
 }
 
 /// Copy the probability distribution into `buffer`.

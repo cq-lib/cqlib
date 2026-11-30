@@ -272,6 +272,7 @@ Cqlib 文档
    ../api/cn/c/3_qis/7_hamiltonian
    ../api/cn/c/3_qis/8_evolution
    ../api/cn/c/3_qis/9_metrics_entropy
+   ../api/cn/c/3_qis/10_fermion
    ../api/cn/c/4_compile/0_overview
    ../api/cn/c/4_compile/1_compiler
    ../api/cn/c/4_compile/2_transform
@@ -293,5 +294,3 @@ Cqlib 文档
    ../api/cn/c/6_error_mitigation/1_zne
    ../api/cn/c/6_error_mitigation/2_virtual_distillation
    ../api/cn/c/6_error_mitigation/3_unified
-
-

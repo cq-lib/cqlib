@@ -170,3 +170,13 @@ double den_mean = 0.0, den_var = 0.0;
 virtual_distillation_run_denominator_circuit(vd, 512, estimate,
                                              &den_mean, &den_var);
 ```
+
+---
+
+## 带上下文的回调入口
+
+- `virtual_distillation_run_numerator_circuit_with_context(ptr, hamiltonian, shots, estimator, user_data, out_mean, out_variance)`
+- `virtual_distillation_run_denominator_circuit_with_context(ptr, shots, estimator, user_data, out_mean, out_variance)`
+- `virtual_distillation_run_vd_with_context(ptr, hamiltonian, shots_numerator, shots_denominator, estimator, user_data, out_mean, out_variance)`
+
+以上三个入口与非上下文版本行为一致，额外透传 `void *user_data` 并支持回调返回非零错误码短路终止（失败时不改写输出指针）。回调契约见 [模块概览](0_overview.md)。

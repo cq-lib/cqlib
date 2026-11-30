@@ -103,7 +103,7 @@ fn symbolic_parameters_can_be_evaluated_and_assigned() {
 #[test]
 fn invalid_parameters_return_null_or_error() {
     assert!(param_parse(std::ptr::null()).is_null());
-    assert_eq!(param_evaluate(std::ptr::null(), std::ptr::null()), 0.0);
+    assert!(param_evaluate(std::ptr::null(), std::ptr::null()).is_nan());
 
     let circuit = circuit_new(1);
     assert_eq!(circuit_rx_param(circuit, 0, std::ptr::null()), -1);

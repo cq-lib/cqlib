@@ -27,31 +27,43 @@ endif()
 
 set(RUST_LIB "${RUST_TARGET_DIR}/${CARGO_PROFILE}/${RUST_LIB_NAME}")
 
-find_program(CARGO_EXECUTABLE cargo REQUIRED)
+find_program(CARGO_EXECUTABLE cargo)
+if(NOT CARGO_EXECUTABLE)
+    message(FATAL_ERROR "cargo executable not found in PATH")
+endif()
 
 add_custom_target(cargo_build_binding_c
-    COMMAND ${CARGO_EXECUTABLE} build --package binding-c ${CARGO_FLAGS}
+    COMMAND ${CARGO_EXECUTABLE} build --locked --package binding-c ${CARGO_FLAGS}
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../.."
     COMMENT "Building Rust library binding-c (${CARGO_PROFILE})..."
     VERBATIM
 )
 
+add_library(cqlib::static STATIC IMPORTED)
+set_target_properties(cqlib::static PROPERTIES
+    IMPORTED_LOCATION "${RUST_LIB}"
+)
+
+if(APPLE)
+    set_target_properties(cqlib::static PROPERTIES
+        INTERFACE_LINK_LIBRARIES "c++;-framework CoreFoundation"
+    )
+elseif(UNIX)
+    set_target_properties(cqlib::static PROPERTIES
+        INTERFACE_LINK_LIBRARIES "pthread;dl;m"
+    )
+elseif(WIN32)
+    set_target_properties(cqlib::static PROPERTIES
+        INTERFACE_LINK_LIBRARIES "ntdll;ws2_32;bcrypt;userenv;advapi32"
+    )
+endif()
+
 add_executable(cqlib_c_example examples/main.c)
 add_dependencies(cqlib_c_example cargo_build_binding_c)
-
 target_include_directories(cqlib_c_example PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_link_libraries(cqlib_c_example PRIVATE ${RUST_LIB})
+target_link_libraries(cqlib_c_example PRIVATE cqlib::static)
 
 if(APPLE)
     enable_language(CXX)
     set_target_properties(cqlib_c_example PROPERTIES LINKER_LANGUAGE CXX)
-    target_link_libraries(cqlib_c_example PRIVATE c++ "-framework CoreFoundation")
-endif()
-
-if(UNIX AND NOT APPLE)
-    target_link_libraries(cqlib_c_example PRIVATE pthread dl m)
-endif()
-
-if(WIN32)
-    target_link_libraries(cqlib_c_example PRIVATE ntdll ws2_32 bcrypt userenv advapi32)
 endif()

@@ -49,12 +49,7 @@ static void test_qasm2_file_roundtrip(void) {
     CCircuit* circuit = qasm2_loads(QASM2_SAMPLE);
     assert(circuit != NULL);
 
-    const char* tmpdir = getenv("TEMP");
-    if (tmpdir == NULL) {
-        tmpdir = ".";
-    }
-    char path[512];
-    snprintf(path, sizeof(path), "%s\\cqlib_c_test_qasm2_dump.qasm", tmpdir);
+    const char* path = "cqlib_c_test_qasm2_dump.qasm";
 
     assert(qasm2_dump(circuit, path) == 0);
     CCircuit* loaded = qasm2_load(path);

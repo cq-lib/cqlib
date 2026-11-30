@@ -35,17 +35,33 @@ static void counting_estimator(const CCircuit* circuit, const CHamiltonian* hami
     *variance = 0.0;
 }
 
-/* Static estimator for virtual distillation: numerator invocations
- * (Hamiltonian present) report (4.0, 0.1); denominator invocations
- * (Hamiltonian NULL) report (2.0, 0.05). */
+/* Static estimator for virtual distillation: both numerator and denominator
+ * invocations receive a non-NULL Hamiltonian (numerator carries the observable
+ * on qubit 0 plus X on the ancilla; denominator carries I on qubit 0 and X on
+ * the ancilla). Return (4.0, 0.1) for the numerator and (2.0, 0.05) for the
+ * denominator. */
 static void static_vd_estimator(const CCircuit* circuit, const CHamiltonian* hamiltonian,
                                 uintptr_t shots, double* expectation, double* variance) {
     (void)circuit;
     (void)shots;
-    if (hamiltonian != NULL) {
+    assert(hamiltonian != NULL);
+    assert(hamiltonian_num_terms(hamiltonian) == 1);
+
+    CPauliString* term = NULL;
+    Complex64 coeff = {0.0, 0.0};
+    assert(hamiltonian_get_term(hamiltonian, 0, &term, &coeff) == 0);
+    assert(term != NULL);
+    uintptr_t nq = pauli_string_num_qubits(term);
+    assert(nq >= 2);
+    assert(pauli_string_get_pauli(term, (uint32_t)(nq - 1)) == PAULI_X);
+    int32_t q0 = pauli_string_get_pauli(term, 0);
+    pauli_string_free(term);
+
+    if (q0 == PAULI_Z) {
         *expectation = 4.0;
         *variance = 0.1;
     } else {
+        assert(q0 == PAULI_I);
         *expectation = 2.0;
         *variance = 0.05;
     }

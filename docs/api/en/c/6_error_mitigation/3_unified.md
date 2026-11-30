@@ -123,3 +123,9 @@ int main(void) {
 ```
 
 For the `new → run → get_mitigated` flow with the ZNE method, see the [module overview](0_overview.md); for fine-grained folding and extrapolation control see [Zero-Noise Extrapolation](1_zne.md), and for separate numerator/denominator execution see [Virtual Distillation](2_virtual_distillation.md).
+
+---
+
+## error_mitigation_run_with_context(ptr, method, hamiltonian, shots_a, shots_b, estimator, user_data)
+
+Context-aware counterpart of `error_mitigation_run` accepting `CEstimatorWithContextFn` and an opaque `void *user_data`. If the callback returns a non-zero status, execution short-circuits immediately and rolls back the pipeline's internal state (allowing a subsequent retry on the same `CErrorMitigation*` handle), propagating the callback status verbatim; if the callback returns `0` with a non-finite expectation or infinite variance, it likewise rolls back and returns `-7` (`-1` when `estimator` is `NULL`).

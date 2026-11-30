@@ -304,7 +304,7 @@ Commits the state allocated since the token was captured and consumes the token.
 - `ptr` (`CCircuit*`): circuit handle.
 - `checkpoint` (`CCheckpoint*`): token produced by `circuit_checkpoint` / `circuit_begin`.
 
-Returns: `0` on success; `-1` for NULL.
+Returns: `0` on success; `-1` for NULL; `-3` when `checkpoint` belongs to a different circuit or is stale (in which case the token is **not** consumed and must still be committed/rolled back on its owning circuit or freed with `checkpoint_free`).
 
 ### circuit_rollback_to(ptr, checkpoint)
 
@@ -313,7 +313,7 @@ Rolls back every state allocated since the token was captured and consumes the t
 - `ptr` (`CCircuit*`): circuit handle.
 - `checkpoint` (`CCheckpoint*`): token produced by `circuit_checkpoint` / `circuit_begin`.
 
-Returns: `0` on success; `-1` for NULL.
+Returns: `0` on success; `-1` for NULL; `-3` when `checkpoint` belongs to a different circuit or is stale (in which case the token is **not** consumed and must still be committed/rolled back on its owning circuit or freed with `checkpoint_free`).
 
 ### circuit_rollback_control_body_transaction(ptr, checkpoint)
 
@@ -322,7 +322,7 @@ Rolls back every state allocated since the token was captured and consumes the t
 - `ptr` (`CCircuit*`): circuit handle.
 - `checkpoint` (`CCheckpoint*`): token produced by `circuit_checkpoint` / `circuit_begin`.
 
-Returns: `0` on success; `-1` for NULL.
+Returns: `0` on success; `-1` for NULL; `-3` when `checkpoint` belongs to a different circuit or is stale (in which case the token is **not** consumed and must still be committed/rolled back on its owning circuit or freed with `checkpoint_free`).
 
 ### checkpoint_free(ptr)
 

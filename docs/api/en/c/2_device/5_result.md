@@ -49,7 +49,7 @@ Parameters:
 - `counts` (`const uint64_t*`): array of counts, parallel to `bitstrings`.
 - `num_entries` (`uintptr_t`): number of entries.
 
-Returns: a newly allocated `CExecutionResult*` on success; NULL on error.
+Returns: a newly allocated `CExecutionResult*` on success; NULL on error (NULL input, bitstring width != `num_qubits`, invalid characters, or count overflow).
 
 ### execution_result_free(ptr)
 
@@ -75,7 +75,7 @@ Parameters:
 - `counts` (`const uint64_t*`): array of counts.
 - `num_entries` (`uintptr_t`): number of entries.
 
-Returns: 0 on success; -1 on NULL; -4 for an invalid bitstring (length or characters).
+Returns: 0 on success; -1 on NULL; -4 for invalid characters or non-UTF-8; -8 for bitstring width mismatch or count overflow.
 
 ### execution_result_fail(ptr, msg, code)
 

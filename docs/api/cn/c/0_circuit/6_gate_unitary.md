@@ -92,9 +92,29 @@ circuit_free(c);
 
 ---
 
-## 在参数取值处求值酉矩阵
+## 独立自定义酉门句柄（`CUnitaryGate`）
 
-C ABI 没有独立的酉门句柄，因此在线路之外求值一个门定义时复用 `circuit_unitary_with_params` 的输入方式：符号矩阵加上按位置绑定的形式参数名。
+除直接向线路追加酉门外，C ABI 还提供独立的不透明句柄 `CUnitaryGate`（共 16 个导出函数），支持从数值矩阵、符号矩阵或子线路构造自定义门、构造受控扩展并复用到多条线路：
+
+- **构造与释放**：
+  - `unitary_gate_new_numeric(label, num_qubits, matrix, matrix_len)`：由行主序 `Complex64` 矩阵构造（校验酉性）。
+  - `unitary_gate_new_symbolic(label, matrix, param_names, param_names_len)`：由 `CSymbolicMatrix` 与有序形式参数名构造。
+  - `unitary_gate_from_circuit(label, circuit)`：克隆并冻结源线路为酉门定义（释放源线路不影响门句柄）。
+  - `unitary_gate_free(ptr)`：释放句柄，允许传 `NULL`。
+- **属性与定义类型查询**：
+  - `unitary_gate_label(ptr)`（返回堆字符串，用 `cqlib_string_free` 释放）、`unitary_gate_num_qubits(ptr)`、`unitary_gate_num_params(ptr)`。
+  - `unitary_gate_has_matrix(ptr)`、`unitary_gate_has_symbolic_matrix(ptr)`、`unitary_gate_has_circuit(ptr)`（返回 `1`/`0`/`-1`）。
+  - `unitary_gate_matrix_params_len(ptr)` / `unitary_gate_matrix_params(ptr, out, len)`：两步式读取形式参数名，写出的每个字符串须用 `cqlib_string_free` 释放。
+- **矩阵解析、受控扩展与线路追加**：
+  - `unitary_gate_resolve_matrix_len(ptr)` / `unitary_gate_resolve_matrix(ptr, params, params_len, buffer, buffer_len)`：在数值参数处求值并写入行主序 `Complex64` 矩阵。注意基序约定与核心库一致：显式矩阵定义按 MSB-first，线路定义按 LSB-first。
+  - `unitary_gate_control(ptr, num_controls)`：返回新增 `num_controls >= 1` 个控制比特的 `CUnitaryGate*`（`num_controls == 0` 返回 `NULL`）。
+  - `circuit_unitary_gate(ptr, gate, qubits, qubits_len, params, params_len)`：将 `CUnitaryGate` 追加到目标线路。
+
+---
+
+## 在参数取值处求值酉矩阵（兼容旧接口）
+
+对于直接持有 `CSymbolicMatrix*` 的调用方，仍保留以下便捷求值接口（新代码推荐使用 `CUnitaryGate` + `unitary_gate_resolve_matrix`）：
 
 ### unitary_gate_matrix_for_params_len(matrix)
 

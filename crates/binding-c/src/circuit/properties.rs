@@ -171,14 +171,23 @@ pub extern "C" fn circuit_compose(
     if ptr.is_null() || other.is_null() {
         return -1;
     }
-    let wrapper = unsafe { &mut *ptr };
-    let other_inner = unsafe { &(*other).inner };
-    let result = if qubits_map.is_null() || map_len == 0 {
-        wrapper.inner.compose(other_inner, None)
+    let map_qubits: Option<Vec<Qubit>> = if qubits_map.is_null() || map_len == 0 {
+        None
     } else {
-        let slice = unsafe { std::slice::from_raw_parts(qubits_map, map_len) };
-        let qubits: Vec<Qubit> = slice.iter().map(|&id| Qubit::new(id)).collect();
-        wrapper.inner.compose(other_inner, Some(qubits.as_slice()))
+        let slice = match unsafe { crate::error::checked_slice(qubits_map, map_len) } {
+            Ok(slice) => slice,
+            Err(code) => return code,
+        };
+        Some(slice.iter().map(|&id| Qubit::new(id)).collect())
+    };
+    let result = if std::ptr::eq(ptr, other) {
+        let cloned = unsafe { (*other).inner.clone() };
+        let wrapper = unsafe { &mut *ptr };
+        wrapper.inner.compose(&cloned, map_qubits.as_deref())
+    } else {
+        let wrapper = unsafe { &mut *ptr };
+        let other_inner = unsafe { &(*other).inner };
+        wrapper.inner.compose(other_inner, map_qubits.as_deref())
     };
     result.map_or(-3, |_| 0)
 }

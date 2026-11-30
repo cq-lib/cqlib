@@ -55,6 +55,7 @@ Cqlib C 绑定（`binding-c`）以纯 C ABI 提供量子线路构造、符号参
 - [哈密顿量](3_qis/7_hamiltonian.md)
 - [Pauli 演化](3_qis/8_evolution.md)
 - [度量与熵](3_qis/9_metrics_entropy.md)
+- [费米子代数与 Jordan–Wigner](3_qis/10_fermion.md)
 
 ### 编译优化（compile）
 
@@ -149,23 +150,31 @@ gcc -Icrates/binding-c/include main.c -Ltarget/x86_64-pc-windows-gnu/release -lb
 
 ---
 
-## 错误码
+## 错误码、诊断与版本信息
 
-返回 `int32_t` 的接口用 `0` 表示成功，负值表示错误：
+返回 `int32_t` 的接口使用 `CqlibStatus` 枚举常量：`0` 表示成功，负值表示错误：
 
-| 值 | 名称 | 典型场景 |
+| 枚举常量 | 值 | 典型场景 |
 | --- | --- | --- |
-| `0` | Ok | 成功。 |
-| `-1` | NullPtr | 传入 NULL 句柄、NULL 数组或非法 C 字符串。 |
-| `-2` | QubitOutOfBounds | 量子比特编号超出线路或设备范围。 |
-| `-3` | CircuitError | 线路结构错误：验证失败、门作用比特数量或参数数量不匹配、同一操作重复使用比特、不可逆、作用比特重复等。 |
-| `-4` | ParseError | 解析错误：未知门名、非法表达式语法、非法 UTF-8、非法 IR 文本。 |
-| `-5` | IoError | 文件读写失败。 |
-| `-6` | CompilerError | 编译流程错误。 |
-| `-7` | SimulationError | 模拟错误：非 Clifford 门进入稳定器模拟、尚未运行等。 |
-| `-8` | InvalidParam | 非法参数：概率越界、缓冲区过小、非法标签值等。 |
+| `CQLIB_STATUS_OK` | `0` | 成功。 |
+| `CQLIB_STATUS_NULL_PTR` | `-1` | 传入 NULL 句柄、NULL 数组或非法 C 字符串。 |
+| `CQLIB_STATUS_QUBIT_OUT_OF_BOUNDS` | `-2` | 量子比特编号超出线路或设备范围。 |
+| `CQLIB_STATUS_CIRCUIT_ERROR` | `-3` | 线路结构错误：验证失败、门作用比特数量或参数数量不匹配、同一操作重复使用比特、不可逆、跨线路/过期检查点等。 |
+| `CQLIB_STATUS_PARSE_ERROR` | `-4` | 解析错误：未知门名、非法表达式语法、非法 UTF-8、非法 IR 文本。 |
+| `CQLIB_STATUS_IO_ERROR` | `-5` | 文件读写失败。 |
+| `CQLIB_STATUS_COMPILER_ERROR` | `-6` | 编译流程错误。 |
+| `CQLIB_STATUS_SIMULATION_ERROR` | `-7` | 模拟错误：非 Clifford 门进入稳定器模拟、尚未运行等。 |
+| `CQLIB_STATUS_INVALID_PARAM` | `-8` | 非法参数：概率越界、缓冲区过小、非法标签值、步骤下标越界等。 |
 
-返回指针的接口用 `NULL` 表示失败；`param_evaluate` 求值失败（含符号未绑定）返回 `0.0`；`circuit_depth` 返回负值表示错误。布尔类查询返回 `1`/`0`，`-1` 通常表示 NULL 输入。
+返回指针的接口用 `NULL` 表示失败；`param_evaluate` 求值失败（含 NULL、非法绑定或符号未绑定）返回 `NaN`；`circuit_depth` 返回负值表示错误。布尔类查询返回 `1`/`0`，`-1` 通常表示 NULL 输入。
+
+### 线程局部错误诊断与版本查询
+
+- `int32_t cqlib_last_error_code(void)`：返回当前线程最近一次记录的错误码（无错误时为 `CQLIB_STATUS_OK`）。遵循 POSIX `errno` 语义，后续成功调用不会清除已有错误。
+- `const char *cqlib_last_error_message(void)`：返回当前线程最近一次记录的错误描述字符串，无错误时返回 `NULL`。返回的是线程局部借用指针，**切勿释放**，在同线程下次记录错误、调用 `cqlib_clear_error()` 或线程退出前有效。
+- `void cqlib_clear_error(void)`：清除当前线程的错误码与错误消息。
+- `const char *cqlib_status_string(int32_t status)`：返回状态码对应的静态可读字符串（**切勿释放**）。
+- `CQLIB_VERSION_MAJOR` / `CQLIB_VERSION_MINOR` / `CQLIB_VERSION_PATCH` / `CQLIB_ABI_VERSION`：编译期版本与 ABI 版本宏；运行期可通过 `const char *cqlib_version_string(void)`（静态字符串，**切勿释放**）和 `uint32_t cqlib_abi_version(void)` 查询。
 
 ---
 

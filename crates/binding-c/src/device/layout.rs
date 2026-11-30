@@ -71,7 +71,10 @@ pub extern "C" fn layout_from_pairs(
     if num_pairs == 0 || pairs.is_null() {
         return std::ptr::null_mut();
     }
-    let raw = unsafe { std::slice::from_raw_parts(pairs, num_pairs * 2) };
+    let raw = match unsafe { crate::error::checked_mul_slice(pairs, num_pairs, 2) } {
+        Ok(slice) => slice,
+        Err(_) => return std::ptr::null_mut(),
+    };
     let mapped: Vec<(u32, u32)> = raw.chunks_exact(2).map(|c| (c[0], c[1])).collect();
     match Layout::from_pairs(&mapped, physical_count) {
         Ok(layout) => Box::into_raw(Box::new(CLayout { inner: layout })),

@@ -61,6 +61,25 @@ typedef void (*CEstimatorFn)(const struct CCircuit *circuit,
 
 回调内部可自由调用模拟器接口（如 [态矢量](../3_qis/1_statevector.md) 的 `statevector_from_circuit` + `statevector_expectation`）完成估计。
 
+> **NULL 回调保护**：传入 `NULL` 回调会返回 `-1`（`CQLIB_STATUS_NULL_PTR`），不会触发未定义行为。
+
+### CEstimatorWithContextFn（带上下文与错误码的回调）
+
+```c
+typedef int32_t (*CEstimatorWithContextFn)(const struct CCircuit *circuit,
+                                           const struct CHamiltonian *hamiltonian,
+                                           uintptr_t shots,
+                                           double *expectation,
+                                           double *variance,
+                                           void *user_data);
+```
+
+所有 `*_with_context` 入口接收该回调与不透明的 `void *user_data` 上下文指针：
+
+- **返回值与短路**：回调返回 `0` 表示成功；返回非零 `int32_t` 错误码时立即短路终止本次执行并原样透传该错误码（输出缓冲区保持不变；统一流水线会自动回滚采样状态，允许在原句柄上重试）。
+- **数值校验**：回调返回 `0` 但未写入有限 `expectation` 或写入无限 `variance` 时返回 `-7`（`CQLIB_STATUS_SIMULATION_ERROR`）；虚拟蒸馏分母为 0 或商非有限时返回 `-7`。
+- **NULL 回调**：传入 `NULL` 返回 `-1`。
+
 ---
 
 ## 示例

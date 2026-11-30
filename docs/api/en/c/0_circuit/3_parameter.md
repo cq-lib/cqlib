@@ -25,9 +25,9 @@ Frees a parameter handle. Passing NULL is allowed.
 Evaluates the expression to a number under the given bindings.
 
 - `ptr` (`const CParameter*`): parameter handle.
-- `bindings` (`const char*`): binding string of the form `"name:value,name2:value2"`; NULL or a malformed string (a value that is not a finite floating-point number) is treated as no bindings.
+- `bindings` (`const char*`): binding string of the form `"name:value,name2:value2"`; pass NULL for no bindings; a malformed string (including non-finite numbers) causes evaluation to fail.
 
-Returns: the evaluated result; `0.0` when `ptr` is NULL, the expression still contains unbound symbols, or evaluation fails (including a NaN result).
+Returns: the evaluated result; `NaN` when `ptr` is NULL, `bindings` is malformed, the expression still contains unbound symbols, or evaluation fails.
 
 ```c
 CParameter *expr = param_parse("2 * theta + pi / 2");

@@ -164,12 +164,7 @@ static void test_render_plots_to_file(void) {
     char* svg = plot_bloch_vector(0.0, 0.0, 1.0, NULL);
     assert(svg != NULL);
 
-    const char* tmpdir = getenv("TEMP");
-    if (tmpdir == NULL) {
-        tmpdir = ".";
-    }
-    char path[512];
-    snprintf(path, sizeof(path), "%s\\cqlib_c_test_state_plot.svg", tmpdir);
+    const char* path = "cqlib_c_test_state_plot.svg";
 
     assert(render_state_plot_to_file(svg, path) == 0);
     FILE* fp = fopen(path, "rb");

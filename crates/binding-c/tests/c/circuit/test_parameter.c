@@ -18,6 +18,10 @@
 
 #include "cqlib_c.h"
 
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
 static void test_construction(void) {
     CParameter* theta = param_symbol("theta");
     assert(theta != NULL);

@@ -8,14 +8,30 @@
 
 ### compile(circuit, config)
 
-按 `CompileConfigC` 配置运行编译工作流：`config.mode` 选择普通或增强模式；`config.target` 选择 `Logical` 目标，其他目标值按逻辑编译处理。
+按 `CompileConfigC` 配置运行逻辑编译工作流：`config.mode` 选择普通或增强模式；`config.target` 仅支持 `COMPILE_TARGET_LOGICAL`，其他目标值返回 `NULL`（并在线程局部错误中记录 `CQLIB_STATUS_INVALID_PARAM`）。
 
 参数：
 
 - `circuit` (`const CCircuit*`)：输入线路。
 - `config` (`struct CompileConfigC`)：编译配置（按值传递）。
 
-返回：成功返回新建的 `CCompileResult*`；空指针或编译失败返回 NULL。
+返回：成功返回新建的 `CCompileResult*`；空指针、非法目标或编译失败返回 NULL。
+
+### compile_with_policy / compile_with_basis / compile_with_device_and_policy / compile_with_topology_basis
+
+支持显式传入可选 `const struct CResourcePolicy *policy`（`NULL` 表示默认策略）与完整目标配置的一步式编译入口：
+
+- `compile_with_policy(circuit, config, policy)`：逻辑目标（`COMPILE_TARGET_LOGICAL`）+ 显式资源策略。
+- `compile_with_basis(circuit, mode, gate_names, len, policy)`：降级到给定标准门名称数组 `gate_names[0..len]`。
+- `compile_with_device_and_policy(circuit, mode, device, initial_layout, seed, policy)`：设备目标 + 显式资源策略（`seed` 负值表示无种子，非负值须在 `uint32_t` 范围内）。
+- `compile_with_topology_basis(circuit, mode, device, initial_layout, seed, gate_names, len, policy)`：在设备拓扑上路由并降级到自定义基门集。
+
+对应可复用工作流构造器（与 `compiler_workflow_run` / `compiler_workflow_free` 配对使用）：
+
+- `compiler_workflow_new_with_policy(config, policy)`
+- `compiler_workflow_new_with_basis(mode, gate_names, len, policy)`
+- `compiler_workflow_new_with_device(mode, device, initial_layout, seed, policy)`
+- `compiler_workflow_new_with_topology_basis(mode, device, initial_layout, seed, gate_names, len, policy)`
 
 ### compile_with_device(circuit, mode, device, initial_layout, seed)
 
@@ -87,7 +103,7 @@
 
 判断第 `index` 个步骤是否改动了线路。
 
-返回：1 有改动；0 无改动；-1 出错。
+返回：1 有改动；0 无改动；-1 空指针；-8 `index` 越界。
 
 ### compile_result_step_reason(ptr, index)
 
