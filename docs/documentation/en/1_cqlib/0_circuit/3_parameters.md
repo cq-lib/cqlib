@@ -345,7 +345,7 @@ phi = Parameter("phi")
 c = Circuit(2)
 c.rx(0, theta)
 c.ry(1, phi)
-c.rzz(0, 1, 2 * theta - phi)
+c.pauli_rzz(0, 1, 2 * theta - phi)
 
 print(c.parameters)
 print(c.symbols)
@@ -464,4 +464,3 @@ Note that `params` in `with_symbolic_matrix(matrix, params)` is used to define t
 - [Circuit analysis and transformation](4_circuit_analysis.md): use tools such as inversion, decomposition, matrix conversion and operation inspection.
 - [Control flow](5_control_flow.md): use measurement results, classical variables and structured control flow to construct dynamic circuits.
 - [Intermediate Representation](../1_ir/0_overview.md): understand the bidirectional conversion flow between Circuit and IR.
-

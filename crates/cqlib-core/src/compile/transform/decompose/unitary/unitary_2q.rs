@@ -48,8 +48,8 @@ use num_complex::Complex64;
 use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_2, PI};
 use std::sync::{Arc, LazyLock};
 
-const ANGLE_EPS: f64 = 1e-12;
-const TWO_QUBIT_EXACT_TOLERANCE: f64 = 1e-10;
+const ANGLE_EPS: f64 = 64.0 * f64::EPSILON;
+pub(crate) const TWO_QUBIT_EXACT_TOLERANCE: f64 = 1e-10;
 
 /// Output basis used for two-qubit unitary synthesis.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -846,9 +846,9 @@ fn emit_pauli_rotations(
     builder.global_phase += decomp.global_phase;
     builder.push_local_u(first, &decomp.k2l)?;
     builder.push_local_u(second, &decomp.k2r)?;
-    builder.push_rotation(StandardGate::RXX, first, second, -2.0 * decomp.a);
-    builder.push_rotation(StandardGate::RYY, first, second, -2.0 * decomp.b);
-    builder.push_rotation(StandardGate::RZZ, first, second, -2.0 * decomp.c);
+    builder.push_rotation(StandardGate::PauliRXX, first, second, -2.0 * decomp.a);
+    builder.push_rotation(StandardGate::PauliRYY, first, second, -2.0 * decomp.b);
+    builder.push_rotation(StandardGate::PauliRZZ, first, second, -2.0 * decomp.c);
     builder.push_local_u(first, &decomp.k1l)?;
     builder.push_local_u(second, &decomp.k1r)?;
     Ok(())
@@ -863,11 +863,15 @@ fn should_generate_backend(
         TwoQubitUnitaryDecomposeBasis::Cx => target.native_2q().contains(&StandardGate::CX),
         TwoQubitUnitaryDecomposeBasis::Cy => target.native_2q().contains(&StandardGate::CY),
         TwoQubitUnitaryDecomposeBasis::Cz => target.native_2q().contains(&StandardGate::CZ),
-        TwoQubitUnitaryDecomposeBasis::Rzz => target.native_2q().contains(&StandardGate::RZZ),
+        TwoQubitUnitaryDecomposeBasis::Rzz => target.native_2q().contains(&StandardGate::PauliRZZ),
         TwoQubitUnitaryDecomposeBasis::PauliRotations => {
-            let has_full_pauli = [StandardGate::RXX, StandardGate::RYY, StandardGate::RZZ]
-                .iter()
-                .all(|gate| target.native_2q().contains(gate));
+            let has_full_pauli = [
+                StandardGate::PauliRXX,
+                StandardGate::PauliRYY,
+                StandardGate::PauliRZZ,
+            ]
+            .iter()
+            .all(|gate| target.native_2q().contains(gate));
             has_full_pauli || (target.fallback_pauli() && no_candidates_yet)
         }
     }
@@ -878,12 +882,16 @@ fn target_for_single_backend(
 ) -> Result<TwoQubitSynthesisTarget, CompilerError> {
     let native_2q = match basis {
         TwoQubitUnitaryDecomposeBasis::PauliRotations => {
-            vec![StandardGate::RXX, StandardGate::RYY, StandardGate::RZZ]
+            vec![
+                StandardGate::PauliRXX,
+                StandardGate::PauliRYY,
+                StandardGate::PauliRZZ,
+            ]
         }
         TwoQubitUnitaryDecomposeBasis::Cx => vec![StandardGate::CX],
         TwoQubitUnitaryDecomposeBasis::Cy => vec![StandardGate::CY],
         TwoQubitUnitaryDecomposeBasis::Cz => vec![StandardGate::CZ],
-        TwoQubitUnitaryDecomposeBasis::Rzz => vec![StandardGate::RZZ],
+        TwoQubitUnitaryDecomposeBasis::Rzz => vec![StandardGate::PauliRZZ],
     };
     let native_1q = match basis {
         TwoQubitUnitaryDecomposeBasis::Rzz => {
@@ -1085,10 +1093,15 @@ pub(crate) fn minimum_constructive_entanglers(
         minimum = Some(minimum_cx_family_entanglers(decomp));
     }
 
-    let has_full_pauli = [StandardGate::RXX, StandardGate::RYY, StandardGate::RZZ]
-        .iter()
-        .all(|gate| native_two_qubit_gates.contains(gate));
-    if native_two_qubit_gates.contains(&StandardGate::RZZ) || has_full_pauli || fallback_pauli {
+    let has_full_pauli = [
+        StandardGate::PauliRXX,
+        StandardGate::PauliRYY,
+        StandardGate::PauliRZZ,
+    ]
+    .iter()
+    .all(|gate| native_two_qubit_gates.contains(gate));
+    if native_two_qubit_gates.contains(&StandardGate::PauliRZZ) || has_full_pauli || fallback_pauli
+    {
         let pauli_minimum = minimum_pauli_entanglers(decomp);
         minimum = Some(minimum.map_or(pauli_minimum, |current| current.min(pauli_minimum)));
     }
@@ -1098,15 +1111,15 @@ pub(crate) fn minimum_constructive_entanglers(
 fn minimum_pauli_entanglers(decomp: &KakDecomposition) -> usize {
     [decomp.a, decomp.b, decomp.c]
         .into_iter()
-        .filter(|value| value.abs() > TWO_QUBIT_EXACT_TOLERANCE)
+        .filter(|value| value.abs() > ANGLE_EPS)
         .count()
 }
 
 fn minimum_cx_family_entanglers(decomp: &KakDecomposition) -> usize {
-    let near_zero = |value: f64| value.abs() <= TWO_QUBIT_EXACT_TOLERANCE;
+    let near_zero = |value: f64| value.abs() <= ANGLE_EPS;
     if near_zero(decomp.a) && near_zero(decomp.b) && near_zero(decomp.c) {
         0
-    } else if (decomp.a - std::f64::consts::FRAC_PI_4).abs() <= TWO_QUBIT_EXACT_TOLERANCE
+    } else if (decomp.a - std::f64::consts::FRAC_PI_4).abs() <= ANGLE_EPS
         && near_zero(decomp.b)
         && near_zero(decomp.c)
     {
@@ -1285,7 +1298,7 @@ fn emit_rzz_only(
     builder.push_local_u(second, &decomp.k2r)?;
     emit_rxx_as_rzz(builder, first, second, -2.0 * decomp.a);
     emit_ryy_as_rzz(builder, first, second, -2.0 * decomp.b);
-    builder.push_rotation(StandardGate::RZZ, first, second, -2.0 * decomp.c);
+    builder.push_rotation(StandardGate::PauliRZZ, first, second, -2.0 * decomp.c);
     builder.push_local_u(first, &decomp.k1l)?;
     builder.push_local_u(second, &decomp.k1r)?;
     Ok(())
@@ -1298,7 +1311,7 @@ fn emit_rxx_as_rzz(builder: &mut OperationBuilder, first: Qubit, second: Qubit, 
 
     builder.push_1q_gate(StandardGate::H, first);
     builder.push_1q_gate(StandardGate::H, second);
-    builder.push_rotation(StandardGate::RZZ, first, second, theta);
+    builder.push_rotation(StandardGate::PauliRZZ, first, second, theta);
     builder.push_1q_gate(StandardGate::H, second);
     builder.push_1q_gate(StandardGate::H, first);
 }
@@ -1310,7 +1323,7 @@ fn emit_ryy_as_rzz(builder: &mut OperationBuilder, first: Qubit, second: Qubit, 
 
     builder.push_1q_rotation(StandardGate::RX, first, FRAC_PI_2);
     builder.push_1q_rotation(StandardGate::RX, second, FRAC_PI_2);
-    builder.push_rotation(StandardGate::RZZ, first, second, theta);
+    builder.push_rotation(StandardGate::PauliRZZ, first, second, theta);
     builder.push_1q_rotation(StandardGate::RX, second, -FRAC_PI_2);
     builder.push_1q_rotation(StandardGate::RX, first, -FRAC_PI_2);
 }
@@ -2011,10 +2024,39 @@ mod tests {
         decomp.b = 0.17;
         assert_eq!(minimum_cx_family_entanglers(&decomp), 2);
 
-        decomp.c = 2.0 * TWO_QUBIT_EXACT_TOLERANCE;
+        decomp.c = 2.0 * ANGLE_EPS;
         assert_eq!(minimum_cx_family_entanglers(&decomp), 3);
-        decomp.c = 0.5 * TWO_QUBIT_EXACT_TOLERANCE;
+        decomp.c = 0.5 * ANGLE_EPS;
         assert_eq!(minimum_cx_family_entanglers(&decomp), 2);
+    }
+
+    #[test]
+    fn cx_family_backends_preserve_sub_tolerance_weak_xx_interaction() {
+        let angle = 9e-11_f64;
+        let u = Array2::from_shape_fn((4, 4), |(i, j)| match i ^ j {
+            0 => Complex64::from(angle.cos()),
+            3 => Complex64::i() * angle.sin(),
+            _ => Complex64::ZERO,
+        });
+        let qubits = [Qubit::new(1), Qubit::new(0)];
+        for basis in [
+            TwoQubitUnitaryDecomposeBasis::Cx,
+            TwoQubitUnitaryDecomposeBasis::Cy,
+            TwoQubitUnitaryDecomposeBasis::Cz,
+        ] {
+            let synth = synthesize_numeric_2q_unitary(&u, qubits, basis).unwrap();
+            let actual =
+                value_operations_matrix(&synth.operations, synth.global_phase, qubits).unwrap();
+            let max_err = actual
+                .iter()
+                .zip(u.iter())
+                .map(|(a, b)| (a - b).norm())
+                .fold(0.0_f64, f64::max);
+            assert!(
+                max_err < 1e-13,
+                "basis {basis:?} dropped weak XX interaction: max_err={max_err:e}"
+            );
+        }
     }
 
     #[test]
@@ -2246,7 +2288,7 @@ mod tests {
         let candidates = plan_numeric_2q_unitary(TwoQubitSynthesisRequest {
             matrix: &matrix,
             qubits: [Qubit::new(0), Qubit::new(1)],
-            target: target(vec![StandardGate::RZZ]),
+            target: target(vec![StandardGate::PauliRZZ]),
         })
         .unwrap();
 
@@ -2263,9 +2305,9 @@ mod tests {
                         )) | crate::circuit::ValueInstruction::Instruction(Instruction::Standard(
                             StandardGate::CZ
                         )) | crate::circuit::ValueInstruction::Instruction(Instruction::Standard(
-                            StandardGate::RXX
+                            StandardGate::PauliRXX
                         )) | crate::circuit::ValueInstruction::Instruction(Instruction::Standard(
-                            StandardGate::RYY
+                            StandardGate::PauliRYY
                         ))
                     )
                 })
@@ -2277,7 +2319,7 @@ mod tests {
         let q0 = Qubit::new(0);
         let q1 = Qubit::new(1);
         let native_1q = vec![StandardGate::U, StandardGate::H, StandardGate::RX];
-        let native_2q = vec![StandardGate::RXX];
+        let native_2q = vec![StandardGate::PauliRXX];
         let target = TwoQubitSynthesisTarget::from_standard_gates(
             native_1q.clone(),
             native_2q.clone(),
@@ -2316,7 +2358,7 @@ mod tests {
         assert!(lowered.operations().iter().all(|operation| matches!(
             operation.instruction,
             Instruction::Standard(
-                StandardGate::U | StandardGate::H | StandardGate::RX | StandardGate::RXX
+                StandardGate::U | StandardGate::H | StandardGate::RX | StandardGate::PauliRXX
             )
         )));
         assert_abs_diff_eq!(
@@ -2351,9 +2393,9 @@ mod tests {
             assert!(decomposed.operations().iter().all(|operation| matches!(
                 operation.instruction,
                 Instruction::Standard(StandardGate::U)
-                    | Instruction::Standard(StandardGate::RXX)
-                    | Instruction::Standard(StandardGate::RYY)
-                    | Instruction::Standard(StandardGate::RZZ)
+                    | Instruction::Standard(StandardGate::PauliRXX)
+                    | Instruction::Standard(StandardGate::PauliRYY)
+                    | Instruction::Standard(StandardGate::PauliRZZ)
             )));
             assert_abs_diff_eq!(before, after, epsilon = 1e-8);
         }
@@ -2361,8 +2403,8 @@ mod tests {
 
     #[test]
     fn cx_backend_uses_expected_exact_cx_counts() {
-        let rxx = StandardGate::RXX.matrix(&[0.7]).unwrap().into_owned();
-        let ryy = StandardGate::RYY.matrix(&[-0.4]).unwrap().into_owned();
+        let rxx = StandardGate::PauliRXX.matrix(&[0.7]).unwrap().into_owned();
+        let ryy = StandardGate::PauliRYY.matrix(&[-0.4]).unwrap().into_owned();
         let two_cx_matrix = rxx.dot(&ryy);
         let cases = [
             (Array2::eye(4), 0usize),
@@ -2386,8 +2428,8 @@ mod tests {
 
     #[test]
     fn cy_backend_uses_expected_exact_cy_counts() {
-        let rxx = StandardGate::RXX.matrix(&[0.7]).unwrap().into_owned();
-        let ryy = StandardGate::RYY.matrix(&[-0.4]).unwrap().into_owned();
+        let rxx = StandardGate::PauliRXX.matrix(&[0.7]).unwrap().into_owned();
+        let ryy = StandardGate::PauliRYY.matrix(&[-0.4]).unwrap().into_owned();
         let two_cy_matrix = rxx.dot(&ryy);
         let cases = [
             (Array2::eye(4), 0usize),
@@ -2413,8 +2455,8 @@ mod tests {
 
     #[test]
     fn cz_backend_uses_expected_exact_cz_counts() {
-        let rxx = StandardGate::RXX.matrix(&[0.7]).unwrap().into_owned();
-        let ryy = StandardGate::RYY.matrix(&[-0.4]).unwrap().into_owned();
+        let rxx = StandardGate::PauliRXX.matrix(&[0.7]).unwrap().into_owned();
+        let ryy = StandardGate::PauliRYY.matrix(&[-0.4]).unwrap().into_owned();
         let two_cz_matrix = rxx.dot(&ryy);
         let cases = [
             (Array2::eye(4), 0usize),
@@ -2439,12 +2481,12 @@ mod tests {
 
     #[test]
     fn rzz_backend_uses_rzz_only_for_cartan_core() {
-        let rxx = StandardGate::RXX.matrix(&[0.7]).unwrap().into_owned();
-        let ryy = StandardGate::RYY.matrix(&[-0.4]).unwrap().into_owned();
+        let rxx = StandardGate::PauliRXX.matrix(&[0.7]).unwrap().into_owned();
+        let ryy = StandardGate::PauliRYY.matrix(&[-0.4]).unwrap().into_owned();
         let cases = [
             (Array2::eye(4), 0usize),
             (
-                StandardGate::RZZ.matrix(&[0.5]).unwrap().into_owned(),
+                StandardGate::PauliRZZ.matrix(&[0.5]).unwrap().into_owned(),
                 1usize,
             ),
             (rxx.dot(&ryy), 2usize),
@@ -2455,18 +2497,21 @@ mod tests {
             let (decomposed, before, after) =
                 synthesized_output(&matrix, TwoQubitUnitaryDecomposeBasis::Rzz);
 
-            assert_eq!(count_gate(&decomposed, StandardGate::RZZ), expected_rzz);
+            assert_eq!(
+                count_gate(&decomposed, StandardGate::PauliRZZ),
+                expected_rzz
+            );
             assert_eq!(count_gate(&decomposed, StandardGate::CX), 0);
             assert_eq!(count_gate(&decomposed, StandardGate::CY), 0);
             assert_eq!(count_gate(&decomposed, StandardGate::CZ), 0);
-            assert_eq!(count_gate(&decomposed, StandardGate::RXX), 0);
-            assert_eq!(count_gate(&decomposed, StandardGate::RYY), 0);
+            assert_eq!(count_gate(&decomposed, StandardGate::PauliRXX), 0);
+            assert_eq!(count_gate(&decomposed, StandardGate::PauliRYY), 0);
             assert!(decomposed.operations().iter().all(|operation| matches!(
                 operation.instruction,
                 Instruction::Standard(StandardGate::U)
                     | Instruction::Standard(StandardGate::H)
                     | Instruction::Standard(StandardGate::RX)
-                    | Instruction::Standard(StandardGate::RZZ)
+                    | Instruction::Standard(StandardGate::PauliRZZ)
             )));
             assert_abs_diff_eq!(before, after, epsilon = 1e-8);
         }
@@ -2486,16 +2531,19 @@ mod tests {
             assert_eq!(count_gate(&decomposed, StandardGate::CX), 0);
             assert_eq!(count_gate(&decomposed, StandardGate::CY), 0);
             assert_eq!(count_gate(&decomposed, StandardGate::CZ), 0);
-            assert_eq!(count_gate(&decomposed, StandardGate::RXX), 0);
-            assert_eq!(count_gate(&decomposed, StandardGate::RYY), 0);
-            assert_eq!(count_gate(&decomposed, StandardGate::RZZ), 0);
+            assert_eq!(count_gate(&decomposed, StandardGate::PauliRXX), 0);
+            assert_eq!(count_gate(&decomposed, StandardGate::PauliRYY), 0);
+            assert_eq!(count_gate(&decomposed, StandardGate::PauliRZZ), 0);
             assert_abs_diff_eq!(before, after, epsilon = 1e-8);
         }
     }
 
     #[test]
     fn cx_backend_preserves_near_zero_entangling_rotation() {
-        let matrix = StandardGate::RXX.matrix(&[-1.0e-5]).unwrap().into_owned();
+        let matrix = StandardGate::PauliRXX
+            .matrix(&[-1.0e-5])
+            .unwrap()
+            .into_owned();
         let (decomposed, before, after) =
             synthesized_output(&matrix, TwoQubitUnitaryDecomposeBasis::Cx);
 
@@ -2521,9 +2569,9 @@ mod tests {
             assert_eq!(count_gate(&decomposed, StandardGate::CX), 0);
             assert_eq!(count_gate(&decomposed, StandardGate::CY), 0);
             assert_eq!(count_gate(&decomposed, StandardGate::CZ), 0);
-            assert_eq!(count_gate(&decomposed, StandardGate::RXX), 0);
-            assert_eq!(count_gate(&decomposed, StandardGate::RYY), 0);
-            assert_eq!(count_gate(&decomposed, StandardGate::RZZ), 0);
+            assert_eq!(count_gate(&decomposed, StandardGate::PauliRXX), 0);
+            assert_eq!(count_gate(&decomposed, StandardGate::PauliRYY), 0);
+            assert_eq!(count_gate(&decomposed, StandardGate::PauliRZZ), 0);
             assert_abs_diff_eq!(before, after, epsilon = 1e-8);
         }
     }
@@ -2534,9 +2582,9 @@ mod tests {
         let k1r = StandardGate::U.matrix(&[1.0, 0.8, -0.7]).unwrap();
         let k2l = StandardGate::U.matrix(&[0.7, -0.5, 0.1]).unwrap();
         let k2r = StandardGate::U.matrix(&[0.3, 0.6, -0.2]).unwrap();
-        let rxx = StandardGate::RXX.matrix(&[-0.62]).unwrap();
-        let ryy = StandardGate::RYY.matrix(&[-0.34]).unwrap();
-        let rzz = StandardGate::RZZ.matrix(&[0.16]).unwrap();
+        let rxx = StandardGate::PauliRXX.matrix(&[-0.62]).unwrap();
+        let ryy = StandardGate::PauliRYY.matrix(&[-0.34]).unwrap();
+        let rzz = StandardGate::PauliRZZ.matrix(&[0.16]).unwrap();
         let matrix = kron(k1l.as_ref(), k1r.as_ref())
             .dot(&rxx.dot(&ryy.dot(&rzz.dot(&kron(k2l.as_ref(), k2r.as_ref())))));
 
@@ -2559,9 +2607,12 @@ mod tests {
             StandardGate::CRX.matrix(&[0.31]).unwrap().into_owned(),
             StandardGate::CRY.matrix(&[-0.47]).unwrap().into_owned(),
             StandardGate::CRZ.matrix(&[0.83]).unwrap().into_owned(),
-            StandardGate::RXX.matrix(&[0.19]).unwrap().into_owned(),
-            StandardGate::RYY.matrix(&[-0.23]).unwrap().into_owned(),
-            StandardGate::RZZ
+            StandardGate::PauliRXX.matrix(&[0.19]).unwrap().into_owned(),
+            StandardGate::PauliRYY
+                .matrix(&[-0.23])
+                .unwrap()
+                .into_owned(),
+            StandardGate::PauliRZZ
                 .matrix(&[0.41])
                 .unwrap()
                 .into_owned()
@@ -2601,7 +2652,7 @@ mod tests {
                 assert!(count_gate(&decomposed, StandardGate::CY) <= 3);
                 assert!(count_gate(&decomposed, StandardGate::CZ) <= 3);
                 if basis == TwoQubitUnitaryDecomposeBasis::Rzz {
-                    assert!(count_gate(&decomposed, StandardGate::RZZ) <= 3);
+                    assert!(count_gate(&decomposed, StandardGate::PauliRZZ) <= 3);
                 }
             }
         }

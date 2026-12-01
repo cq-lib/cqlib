@@ -264,6 +264,66 @@ rule cancel_rzx_inverse_global_phase {
     rewrite { GPhase(π) }
 }
 
+rule cancel_pauli_rxy_inverse {
+    match { PauliRXY(a) 0 1, PauliRXY(b) 0 1 }
+    require { a + b == 0 mod 4*π }
+    rewrite {}
+}
+
+rule cancel_pauli_rxy_inverse_global_phase {
+    match { PauliRXY(a) 0 1, PauliRXY(b) 0 1 }
+    require { a + b == 2*π mod 4*π }
+    rewrite { GPhase(π) }
+}
+
+rule cancel_pauli_rxz_inverse {
+    match { PauliRXZ(a) 0 1, PauliRXZ(b) 0 1 }
+    require { a + b == 0 mod 4*π }
+    rewrite {}
+}
+
+rule cancel_pauli_rxz_inverse_global_phase {
+    match { PauliRXZ(a) 0 1, PauliRXZ(b) 0 1 }
+    require { a + b == 2*π mod 4*π }
+    rewrite { GPhase(π) }
+}
+
+rule cancel_pauli_ryx_inverse {
+    match { PauliRYX(a) 0 1, PauliRYX(b) 0 1 }
+    require { a + b == 0 mod 4*π }
+    rewrite {}
+}
+
+rule cancel_pauli_ryx_inverse_global_phase {
+    match { PauliRYX(a) 0 1, PauliRYX(b) 0 1 }
+    require { a + b == 2*π mod 4*π }
+    rewrite { GPhase(π) }
+}
+
+rule cancel_pauli_ryz_inverse {
+    match { PauliRYZ(a) 0 1, PauliRYZ(b) 0 1 }
+    require { a + b == 0 mod 4*π }
+    rewrite {}
+}
+
+rule cancel_pauli_ryz_inverse_global_phase {
+    match { PauliRYZ(a) 0 1, PauliRYZ(b) 0 1 }
+    require { a + b == 2*π mod 4*π }
+    rewrite { GPhase(π) }
+}
+
+rule cancel_pauli_rzy_inverse {
+    match { PauliRZY(a) 0 1, PauliRZY(b) 0 1 }
+    require { a + b == 0 mod 4*π }
+    rewrite {}
+}
+
+rule cancel_pauli_rzy_inverse_global_phase {
+    match { PauliRZY(a) 0 1, PauliRZY(b) 0 1 }
+    require { a + b == 2*π mod 4*π }
+    rewrite { GPhase(π) }
+}
+
 // Controlled rotations
 rule cancel_crx_inverse {
     match { CRX(a) 0 1, CRX(b) 0 1 }

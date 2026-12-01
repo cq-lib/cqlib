@@ -232,10 +232,10 @@ fn test_all_single_param_standard_gates_match_numeric() {
         StandardGate::RZ,
         StandardGate::Phase,
         StandardGate::GPhase,
-        StandardGate::RXX,
-        StandardGate::RYY,
-        StandardGate::RZZ,
-        StandardGate::RZX,
+        StandardGate::PauliRXX,
+        StandardGate::PauliRYY,
+        StandardGate::PauliRZZ,
+        StandardGate::PauliRZX,
         StandardGate::CRX,
         StandardGate::CRY,
         StandardGate::CRZ,
@@ -267,10 +267,10 @@ fn test_parametric_standard_gates_with_symbolic_params_match_numeric() {
         StandardGate::RY,
         StandardGate::RZ,
         StandardGate::Phase,
-        StandardGate::RXX,
-        StandardGate::RYY,
-        StandardGate::RZZ,
-        StandardGate::RZX,
+        StandardGate::PauliRXX,
+        StandardGate::PauliRYY,
+        StandardGate::PauliRZZ,
+        StandardGate::PauliRZX,
         StandardGate::CRX,
         StandardGate::CRY,
         StandardGate::CRZ,
@@ -425,7 +425,9 @@ fn test_symbolic_single_qubit_optimized_path_matches_numeric_circuit() {
 fn test_symbolic_two_qubit_optimized_path_matches_numeric_circuit() {
     let theta = Parameter::symbol("theta");
     let mut circuit = Circuit::new(3);
-    circuit.rxx(Qubit::new(2), Qubit::new(0), theta).unwrap();
+    circuit
+        .pauli_rxx(Qubit::new(2), Qubit::new(0), theta)
+        .unwrap();
     circuit.cx(Qubit::new(1), Qubit::new(2)).unwrap();
     circuit.ry(Qubit::new(0), 0.41).unwrap();
 
@@ -837,7 +839,7 @@ fn test_circuit_gate_parameter_substitution_order() {
 }
 
 #[test]
-fn test_substitution_collision_detection() {
+fn test_substitution_supports_internal_prefix_symbols_in_circuit_gate() {
     let mut inner = Circuit::new(1);
     inner
         .rx(
@@ -845,7 +847,7 @@ fn test_substitution_collision_detection() {
             Parameter::symbol("__cqlib_internal_sub_theta"),
         )
         .unwrap();
-    let gate = inner.to_gate("BadGate").unwrap();
+    let gate = inner.to_gate("PrefixedGate").unwrap();
 
     let mut circuit = Circuit::new(1);
     circuit
@@ -857,19 +859,27 @@ fn test_substitution_collision_detection() {
         )
         .unwrap();
 
-    let err = circuit_to_symbolic_matrix(&circuit, None).unwrap_err();
-    assert!(matches!(err, CircuitError::InvalidOperation(_)));
+    let symbolic = circuit_to_symbolic_matrix(&circuit, None).unwrap();
+    let evaluated =
+        evaluate_symbolic_matrix(&symbolic, &Some(HashMap::from([("x", 0.7_f64)]))).unwrap();
+    let expected = StandardGate::RX.matrix(&[0.7]).unwrap();
+    assert_matrix_approx_eq(&evaluated, expected.as_ref(), 1e-12);
 }
 
 #[test]
-fn test_substitution_rejects_internal_prefix_in_input_matrix() {
+fn test_substitution_preserves_unreplaced_internal_prefix_in_input_matrix() {
     let theta = Parameter::symbol("__cqlib_internal_sub_theta");
     let symbolic = standard_gate_symbolic_matrix(StandardGate::RX, &[theta]).unwrap();
     let replacements = HashMap::from([("theta".to_string(), Parameter::from(1.0))]);
 
-    let result = substitute_symbolic_matrix(symbolic, &replacements);
-
-    assert!(matches!(result, Err(CircuitError::InvalidOperation(_))));
+    let substituted = substitute_symbolic_matrix(symbolic, &replacements).unwrap();
+    let evaluated = evaluate_symbolic_matrix(
+        &substituted,
+        &Some(HashMap::from([("__cqlib_internal_sub_theta", 0.4_f64)])),
+    )
+    .unwrap();
+    let expected = StandardGate::RX.matrix(&[0.4]).unwrap();
+    assert_matrix_approx_eq(&evaluated, expected.as_ref(), 1e-12);
 }
 
 #[test]
@@ -1825,4 +1835,41 @@ fn test_random_small_circuit_consistency() {
     let expected = circuit_to_matrix(&bound, None).unwrap();
 
     assert_matrix_approx_eq(&evaluated, &expected, 1e-10);
+}
+
+#[test]
+fn test_all_nine_pauli_rotations_symbolic_matrix_matches_numeric() {
+    let theta = Parameter::symbol("theta");
+    let all_nine = [
+        StandardGate::PauliRXX,
+        StandardGate::PauliRXY,
+        StandardGate::PauliRXZ,
+        StandardGate::PauliRYX,
+        StandardGate::PauliRYY,
+        StandardGate::PauliRYZ,
+        StandardGate::PauliRZX,
+        StandardGate::PauliRZY,
+        StandardGate::PauliRZZ,
+    ];
+
+    for gate in all_nine {
+        let mut circuit = Circuit::new(2);
+        circuit
+            .append(
+                Instruction::Standard(gate),
+                [Qubit::new(0), Qubit::new(1)],
+                [ParameterValue::Param(theta.clone())],
+                None,
+            )
+            .unwrap();
+
+        let symbolic = circuit_to_symbolic_matrix(&circuit, None).unwrap();
+        for val in [0.0, 0.37, -1.19, PI, 2.0 * PI] {
+            let bindings = Some(HashMap::from([("theta", val)]));
+            let evaluated = evaluate_symbolic_matrix(&symbolic, &bindings).unwrap();
+            let bound = circuit.assign_parameters(&bindings).unwrap();
+            let expected = circuit_to_matrix(&bound, None).unwrap();
+            assert_matrix_approx_eq(&evaluated, &expected, 1e-12);
+        }
+    }
 }

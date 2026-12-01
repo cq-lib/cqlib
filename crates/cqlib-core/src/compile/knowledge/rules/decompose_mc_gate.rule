@@ -90,6 +90,31 @@ rule decompose_mcrzz0_to_rzz {
     rewrite { RZZ(theta) 0 1 }
 }
 
+rule decompose_mc_pauli_rxy0_to_pauli_rxy {
+    match { MCPauliRXY[0](theta) 0 1 }
+    rewrite { PauliRXY(theta) 0 1 }
+}
+
+rule decompose_mc_pauli_rxz0_to_pauli_rxz {
+    match { MCPauliRXZ[0](theta) 0 1 }
+    rewrite { PauliRXZ(theta) 0 1 }
+}
+
+rule decompose_mc_pauli_ryx0_to_pauli_ryx {
+    match { MCPauliRYX[0](theta) 0 1 }
+    rewrite { PauliRYX(theta) 0 1 }
+}
+
+rule decompose_mc_pauli_ryz0_to_pauli_ryz {
+    match { MCPauliRYZ[0](theta) 0 1 }
+    rewrite { PauliRYZ(theta) 0 1 }
+}
+
+rule decompose_mc_pauli_rzy0_to_pauli_rzy {
+    match { MCPauliRZY[0](theta) 0 1 }
+    rewrite { PauliRZY(theta) 0 1 }
+}
+
 rule decompose_mcs0_to_s {
     match { MCS[0] 0 }
     rewrite { S 0 }

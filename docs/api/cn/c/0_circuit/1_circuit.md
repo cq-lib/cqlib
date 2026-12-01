@@ -304,7 +304,7 @@ circuit_free(qc);
 - `ptr` (`CCircuit*`)：线路句柄。
 - `checkpoint` (`CCheckpoint*`)：`circuit_checkpoint` / `circuit_begin` 产生的令牌。
 
-返回：`0` 成功；`-1` NULL。
+返回：`0` 成功；`-1` NULL；`-3` 令牌属于另一条线路或已过期（此时**不消费**令牌，调用方仍需在原线路提交/回滚或用 `checkpoint_free` 释放）。
 
 ### circuit_rollback_to(ptr, checkpoint)
 
@@ -313,7 +313,7 @@ circuit_free(qc);
 - `ptr` (`CCircuit*`)：线路句柄。
 - `checkpoint` (`CCheckpoint*`)：`circuit_checkpoint` / `circuit_begin` 产生的令牌。
 
-返回：`0` 成功；`-1` NULL。
+返回：`0` 成功；`-1` NULL；`-3` 令牌属于另一条线路或已过期（此时**不消费**令牌，调用方仍需在原线路提交/回滚或用 `checkpoint_free` 释放）。
 
 ### circuit_rollback_control_body_transaction(ptr, checkpoint)
 
@@ -322,7 +322,7 @@ circuit_free(qc);
 - `ptr` (`CCircuit*`)：线路句柄。
 - `checkpoint` (`CCheckpoint*`)：`circuit_checkpoint` / `circuit_begin` 产生的令牌。
 
-返回：`0` 成功；`-1` NULL。
+返回：`0` 成功；`-1` NULL；`-3` 令牌属于另一条线路或已过期（此时**不消费**令牌，调用方仍需在原线路提交/回滚或用 `checkpoint_free` 释放）。
 
 ### checkpoint_free(ptr)
 

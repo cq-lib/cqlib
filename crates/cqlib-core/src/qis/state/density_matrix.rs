@@ -504,11 +504,11 @@ impl DensityMatrix {
                     }
                 }
                 Instruction::UnitaryGate(u_gate) => {
-                    if let Some(matrix) = u_gate.matrix() {
-                        dm.apply_unitary_gate(&qubit_indices, matrix)?;
-                    } else {
+                    if u_gate.matrix_repr().is_none() {
                         return Err(QisError::CircuitError(CircuitError::NoMatrixRepresentation));
                     }
+                    let matrix = u_gate.matrix_for_params_in_gate_order(&params)?;
+                    dm.apply_unitary_gate(&qubit_indices, matrix.as_ref())?;
                 }
                 Instruction::CircuitGate(_) => {
                     return Err(QisError::CircuitError(CircuitError::InvalidOperation(
@@ -592,10 +592,15 @@ impl DensityMatrix {
             StandardGate::CY => self.apply_cy(qubits[0], qubits[1])?,
             StandardGate::CZ => self.apply_cz(qubits[0], qubits[1])?,
             StandardGate::SWAP => self.apply_swap(qubits[0], qubits[1])?,
-            StandardGate::RXX => self.apply_rxx(qubits[0], qubits[1], params[0])?,
-            StandardGate::RYY => self.apply_ryy(qubits[0], qubits[1], params[0])?,
-            StandardGate::RZZ => self.apply_rzz(qubits[0], qubits[1], params[0])?,
-            StandardGate::RZX => self.apply_rzx(qubits[0], qubits[1], params[0])?,
+            StandardGate::PauliRXX => self.apply_pauli_rxx(qubits[0], qubits[1], params[0])?,
+            StandardGate::PauliRXY => self.apply_pauli_rxy(qubits[0], qubits[1], params[0])?,
+            StandardGate::PauliRXZ => self.apply_pauli_rxz(qubits[0], qubits[1], params[0])?,
+            StandardGate::PauliRYX => self.apply_pauli_ryx(qubits[0], qubits[1], params[0])?,
+            StandardGate::PauliRYY => self.apply_pauli_ryy(qubits[0], qubits[1], params[0])?,
+            StandardGate::PauliRYZ => self.apply_pauli_ryz(qubits[0], qubits[1], params[0])?,
+            StandardGate::PauliRZX => self.apply_pauli_rzx(qubits[0], qubits[1], params[0])?,
+            StandardGate::PauliRZY => self.apply_pauli_rzy(qubits[0], qubits[1], params[0])?,
+            StandardGate::PauliRZZ => self.apply_pauli_rzz(qubits[0], qubits[1], params[0])?,
 
             StandardGate::CRX => self.apply_crx(qubits[0], qubits[1], params[0])?,
             StandardGate::CRY => self.apply_cry(qubits[0], qubits[1], params[0])?,
@@ -1150,36 +1155,100 @@ impl DensityMatrix {
         Ok(())
     }
 
-    /// Applies the parameterized RXX (Ising XX) gate.
+    fn apply_pauli_two_qubit(
+        &mut self,
+        gate: StandardGate,
+        q0: usize,
+        q1: usize,
+        theta: f64,
+    ) -> Result<(), QisError> {
+        self.validate_two_qubits(q0, q1)?;
+        let mat = gate
+            .matrix(&[theta])
+            .map_err(|e| QisError::InvalidParameterValue(e.to_string()))?;
+        self.apply_unitary_gate(&[q0, q1], &mat)?;
+        Ok(())
+    }
+
+    /// Applies the parameterized PauliRXX gate.
+    pub fn apply_pauli_rxx(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.apply_pauli_two_qubit(StandardGate::PauliRXX, q0, q1, theta)
+    }
+
+    /// Applies the parameterized PauliRXY gate.
+    pub fn apply_pauli_rxy(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.apply_pauli_two_qubit(StandardGate::PauliRXY, q0, q1, theta)
+    }
+
+    /// Applies the parameterized PauliRXZ gate.
+    pub fn apply_pauli_rxz(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.apply_pauli_two_qubit(StandardGate::PauliRXZ, q0, q1, theta)
+    }
+
+    /// Applies the parameterized PauliRYX gate.
+    pub fn apply_pauli_ryx(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.apply_pauli_two_qubit(StandardGate::PauliRYX, q0, q1, theta)
+    }
+
+    /// Applies the parameterized PauliRYY gate.
+    pub fn apply_pauli_ryy(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.apply_pauli_two_qubit(StandardGate::PauliRYY, q0, q1, theta)
+    }
+
+    /// Applies the parameterized PauliRYZ gate.
+    pub fn apply_pauli_ryz(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.apply_pauli_two_qubit(StandardGate::PauliRYZ, q0, q1, theta)
+    }
+
+    /// Applies the parameterized PauliRZX gate.
+    pub fn apply_pauli_rzx(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.apply_pauli_two_qubit(StandardGate::PauliRZX, q0, q1, theta)
+    }
+
+    /// Applies the parameterized PauliRZY gate.
+    pub fn apply_pauli_rzy(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.apply_pauli_two_qubit(StandardGate::PauliRZY, q0, q1, theta)
+    }
+
+    /// Applies the parameterized PauliRZZ gate.
+    pub fn apply_pauli_rzz(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.apply_pauli_two_qubit(StandardGate::PauliRZZ, q0, q1, theta)
+    }
+
+    /// Legacy alias for [`DensityMatrix::apply_pauli_rxx`].
+    #[deprecated(
+        since = "0.1.0-beta.7",
+        note = "Use `DensityMatrix::apply_pauli_rxx` instead"
+    )]
     pub fn apply_rxx(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
-        self.validate_two_qubits(q0, q1)?;
-        let mat = StandardGate::RXX.matrix(&[theta]).unwrap();
-        self.apply_unitary_gate(&[q0, q1], &mat)?;
-        Ok(())
+        self.apply_pauli_rxx(q0, q1, theta)
     }
 
-    /// Applies the parameterized RYY (Ising YY) gate.
+    /// Legacy alias for [`DensityMatrix::apply_pauli_ryy`].
+    #[deprecated(
+        since = "0.1.0-beta.7",
+        note = "Use `DensityMatrix::apply_pauli_ryy` instead"
+    )]
     pub fn apply_ryy(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
-        self.validate_two_qubits(q0, q1)?;
-        let mat = StandardGate::RYY.matrix(&[theta]).unwrap();
-        self.apply_unitary_gate(&[q0, q1], &mat)?;
-        Ok(())
+        self.apply_pauli_ryy(q0, q1, theta)
     }
 
-    /// Applies the parameterized RZZ (Ising ZZ) gate.
+    /// Legacy alias for [`DensityMatrix::apply_pauli_rzz`].
+    #[deprecated(
+        since = "0.1.0-beta.7",
+        note = "Use `DensityMatrix::apply_pauli_rzz` instead"
+    )]
     pub fn apply_rzz(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
-        self.validate_two_qubits(q0, q1)?;
-        let mat = StandardGate::RZZ.matrix(&[theta]).unwrap();
-        self.apply_unitary_gate(&[q0, q1], &mat)?;
-        Ok(())
+        self.apply_pauli_rzz(q0, q1, theta)
     }
 
-    /// Applies the parameterized RZX gate.
+    /// Legacy alias for [`DensityMatrix::apply_pauli_rzx`].
+    #[deprecated(
+        since = "0.1.0-beta.7",
+        note = "Use `DensityMatrix::apply_pauli_rzx` instead"
+    )]
     pub fn apply_rzx(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
-        self.validate_two_qubits(q0, q1)?;
-        let mat = StandardGate::RZX.matrix(&[theta]).unwrap();
-        self.apply_unitary_gate(&[q0, q1], &mat)?;
-        Ok(())
+        self.apply_pauli_rzx(q0, q1, theta)
     }
 
     /// Applies the Controlled-RX gate.

@@ -77,6 +77,7 @@ use crate::circuit::{
     Circuit, ClassicalCast, ClassicalCompareOp, ClassicalControlOp, ClassicalExpr,
     ClassicalExprKind, ClassicalType, ClassicalUnaryOp, ClassicalValue, ClassicalVar, Qubit,
 };
+use crate::ir::pauli_qasm::{qasm_pauli_rotation_by_export_name, qasm_pauli_rotation_by_gate};
 use indexmap::IndexMap;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
@@ -293,7 +294,8 @@ pub fn dumps(circuit: &Circuit) -> Result<String, QasmDumpError> {
     collect_used_gate_names(circuit, &mut used_gate_names);
 
     let extended_gates = [
-        "crx", "cry", "rzz", "rxx", "ryy", "rzx", "swap", "fsim", "cswap",
+        "crx", "cry", "rzz", "rxx", "ryy", "rzx", "paulirxy", "paulirxz", "pauliryx", "pauliryz",
+        "paulirzy", "swap", "fsim", "cswap",
     ];
 
     for gate in extended_gates {
@@ -1058,11 +1060,7 @@ fn qasm2_builtin_gate_name(gate: StandardGate) -> Option<&'static str> {
         StandardGate::FSIM => Some("fsim"),
         StandardGate::CRX => Some("crx"),
         StandardGate::CRY => Some("cry"),
-        StandardGate::RXX => Some("rxx"),
-        StandardGate::RYY => Some("ryy"),
-        StandardGate::RZZ => Some("rzz"),
-        StandardGate::RZX => Some("rzx"),
-        _ => None,
+        other => qasm_pauli_rotation_by_gate(other).map(|spec| spec.export_name),
     }
 }
 
@@ -1573,17 +1571,14 @@ fn operation_to_qasm(
 // Definitions use only the original qelib1.inc, so no implicit extension
 // dependencies (or additional dependency ordering) are needed.
 fn get_extended_gate_definition(gate: &str) -> Option<&'static str> {
+    if let Some(spec) = qasm_pauli_rotation_by_export_name(gate) {
+        return Some(spec.definition);
+    }
     match gate {
         "crx" => {
             Some("gate crx(theta) a,b { h b;rz(theta/2) b; cx a,b; rz(-theta/2) b; cx a,b; h b;}")
         }
         "cry" => Some("gate cry(theta) a,b { ry(theta/2) b; cx a,b; ry(-theta/2) b; cx a,b; }"),
-        "rzz" => Some("gate rzz(theta) a,b { cx a,b; rz(theta) b; cx a,b; }"),
-        "rxx" => Some("gate rxx(theta) a,b { h a; h b; cx a,b; rz(theta) b; cx a,b; h a; h b; }"),
-        "ryy" => Some(
-            "gate ryy(theta) a,b { rx(pi/2) a; rx(pi/2) b; cx a,b; rz(theta) b; cx a,b; rx(-pi/2) a; rx(-pi/2) b; }",
-        ),
-        "rzx" => Some("gate rzx(theta) a,b { h b; cx a,b; rz(theta) b; cx a,b; h b; }"),
         "swap" => Some("gate swap a,b { cx a,b; cx b,a; cx a,b; }"),
         "cswap" => Some("gate cswap c,a,b { cx b,a; ccx c,a,b; cx b,a; }"),
         // FSIM(theta,phi) = RXX(theta) RYY(theta) CP(-phi), inlined to

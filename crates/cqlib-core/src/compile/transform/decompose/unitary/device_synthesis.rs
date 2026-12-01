@@ -726,9 +726,9 @@ fn native_backend_map(
         StandardGate::CX,
         StandardGate::CY,
         StandardGate::CZ,
-        StandardGate::RXX,
-        StandardGate::RYY,
-        StandardGate::RZZ,
+        StandardGate::PauliRXX,
+        StandardGate::PauliRYY,
+        StandardGate::PauliRZZ,
     ];
     ordered_pairs
         .iter()

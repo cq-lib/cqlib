@@ -104,6 +104,15 @@ Returns: `int32_t`, `0` on success; `-1` on NULL input (an array is NULL while i
 
 ---
 
+## Explicit Signature, Inverse, Control, and Circuit Extraction
+
+- `circuit_to_gate_with_signature(ptr, name, param_names, param_names_len)`: wraps `ptr` into a `CCircuitGate*` with an explicit positional parameter signature (unused declared names are permitted, but every free symbol in the circuit must appear in `param_names`).
+- `circuit_gate_inverse(ptr)`: returns the inverse `CCircuitGate*` preserving the call signature and appending `_dg` to the name (free with `circuit_gate_free`).
+- `circuit_gate_control(ptr, num_controls)`: returns a controlled `CUnitaryGate*` with `num_controls >= 1` (`0` returns `NULL`; free with `unitary_gate_free`).
+- `circuit_gate_to_circuit(ptr)`: returns an independent cloned `CCircuit*` (free with `circuit_free`).
+
+---
+
 ## Example: wrapping a Bell circuit as a gate and reusing it
 
 ```c

@@ -42,7 +42,7 @@ impl PyTargetBasisLowerer {
     fn new(py: Python<'_>, target_basis: Vec<PyTargetBasisItem>) -> PyResult<Self> {
         let target_basis = target_basis
             .into_iter()
-            .map(PyTargetBasisItem::into_instruction)
+            .map(|item| item.into_instruction(py))
             .collect::<PyResult<Vec<_>>>()?;
         py.detach(move || TargetBasisLowerer::new(target_basis))
             .map(|inner| Self { inner })
@@ -219,7 +219,7 @@ impl PyTargetBasisCostModel {
     fn new(py: Python<'_>, target_basis: Vec<PyTargetBasisItem>) -> PyResult<Self> {
         let target_basis = target_basis
             .into_iter()
-            .map(PyTargetBasisItem::into_instruction)
+            .map(|item| item.into_instruction(py))
             .collect::<PyResult<Vec<_>>>()?;
         py.detach(move || TargetBasisCostModel::new(target_basis))
             .map(|inner| Self { inner })

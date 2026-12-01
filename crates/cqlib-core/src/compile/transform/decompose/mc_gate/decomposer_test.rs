@@ -440,25 +440,25 @@ fn supported_gate_families_dispatch_and_preserve_no_aux_semantics() {
         Case {
             name: "RXX",
             additional_controls: 2,
-            base_gate: StandardGate::RXX,
+            base_gate: StandardGate::PauliRXX,
             params: &[0.29],
         },
         Case {
             name: "RYY",
             additional_controls: 2,
-            base_gate: StandardGate::RYY,
+            base_gate: StandardGate::PauliRYY,
             params: &[-0.43],
         },
         Case {
             name: "RZZ",
             additional_controls: 2,
-            base_gate: StandardGate::RZZ,
+            base_gate: StandardGate::PauliRZZ,
             params: &[0.59],
         },
         Case {
             name: "RZX",
             additional_controls: 2,
-            base_gate: StandardGate::RZX,
+            base_gate: StandardGate::PauliRZX,
             params: &[-0.67],
         },
         Case {

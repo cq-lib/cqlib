@@ -63,7 +63,7 @@ c = Circuit(3)
 c.h(0)
 c.cx(0, 1)
 c.cx(1, 2)
-c.rzz(0, 2, 0.5)
+c.pauli_rzz(0, 2, 0.5)
 
 names = []
 for op in c.operations:

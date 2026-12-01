@@ -295,3 +295,10 @@ for (uintptr_t i = 0; i < m; i++) {
 }
 free(buf);
 ```
+
+---
+
+## Context-Aware Callback Entry Points
+
+- `zne_run_em_sequence_with_context(ptr, gate_names, hamiltonian, estimator, user_data, buffer, len)`: same as `zne_run_em_sequence`, accepting `CEstimatorWithContextFn` and `user_data`; a non-zero callback status short-circuits immediately and leaves `buffer` untouched.
+- `zne_run_em_sequence_with_shots_with_context(ptr, gate_names, hamiltonian, shots, estimator, user_data, buffer, len)`: shots-aware counterpart. See [Overview](0_overview.md) for the callback contract.

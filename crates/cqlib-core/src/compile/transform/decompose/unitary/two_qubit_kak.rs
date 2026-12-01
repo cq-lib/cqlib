@@ -460,13 +460,13 @@ fn validate_reconstruction(
 ) -> Result<(), CompilerError> {
     let k1 = ndarray::linalg::kron(&decomp.k1l, &decomp.k1r);
     let k2 = ndarray::linalg::kron(&decomp.k2l, &decomp.k2r);
-    let rxx = StandardGate::RXX
+    let rxx = StandardGate::PauliRXX
         .matrix(&[-2.0 * decomp.a])
         .map_err(|e| kak_failed(format!("failed to get RXX matrix: {e}")))?;
-    let ryy = StandardGate::RYY
+    let ryy = StandardGate::PauliRYY
         .matrix(&[-2.0 * decomp.b])
         .map_err(|e| kak_failed(format!("failed to get RYY matrix: {e}")))?;
-    let rzz = StandardGate::RZZ
+    let rzz = StandardGate::PauliRZZ
         .matrix(&[-2.0 * decomp.c])
         .map_err(|e| kak_failed(format!("failed to get RZZ matrix: {e}")))?;
 
@@ -807,15 +807,15 @@ mod tests {
     fn reconstructed_from_kak(decomp: &KakDecomposition) -> Array2<Complex64> {
         let k1 = kron(&decomp.k1l, &decomp.k1r);
         let k2 = kron(&decomp.k2l, &decomp.k2r);
-        let rxx = StandardGate::RXX
+        let rxx = StandardGate::PauliRXX
             .matrix(&[-2.0 * decomp.a])
             .unwrap()
             .into_owned();
-        let ryy = StandardGate::RYY
+        let ryy = StandardGate::PauliRYY
             .matrix(&[-2.0 * decomp.b])
             .unwrap()
             .into_owned();
-        let rzz = StandardGate::RZZ
+        let rzz = StandardGate::PauliRZZ
             .matrix(&[-2.0 * decomp.c])
             .unwrap()
             .into_owned();
@@ -880,9 +880,9 @@ mod tests {
             for sign in [-1.0, 1.0] {
                 for c in [-0.03, 0.03, -1e-12, 1e-12] {
                     let a = FRAC_PI_4 + sign * delta;
-                    let rxx = StandardGate::RXX.matrix(&[-2.0 * a]).unwrap();
-                    let ryy = StandardGate::RYY.matrix(&[-0.4]).unwrap();
-                    let rzz = StandardGate::RZZ.matrix(&[-2.0 * c]).unwrap();
+                    let rxx = StandardGate::PauliRXX.matrix(&[-2.0 * a]).unwrap();
+                    let ryy = StandardGate::PauliRYY.matrix(&[-0.4]).unwrap();
+                    let rzz = StandardGate::PauliRZZ.matrix(&[-2.0 * c]).unwrap();
                     let matrix = left
                         .dot(&rxx.dot(&ryy.dot(&rzz.dot(&right))))
                         .mapv(|value| value * Complex64::from_polar(1.0, 0.37));
@@ -944,15 +944,15 @@ mod tests {
         let expected_a = 0.31;
         let expected_b = 0.17;
         let expected_c = -0.08;
-        let rxx = StandardGate::RXX
+        let rxx = StandardGate::PauliRXX
             .matrix(&[-2.0 * expected_a])
             .unwrap()
             .into_owned();
-        let ryy = StandardGate::RYY
+        let ryy = StandardGate::PauliRYY
             .matrix(&[-2.0 * expected_b])
             .unwrap()
             .into_owned();
-        let rzz = StandardGate::RZZ
+        let rzz = StandardGate::PauliRZZ
             .matrix(&[-2.0 * expected_c])
             .unwrap()
             .into_owned();
@@ -987,9 +987,15 @@ mod tests {
             .matrix(&[0.6, 1.0, -0.4])
             .unwrap()
             .into_owned();
-        let rxx = StandardGate::RXX.matrix(&[-0.42]).unwrap().into_owned();
-        let ryy = StandardGate::RYY.matrix(&[-0.28]).unwrap().into_owned();
-        let rzz = StandardGate::RZZ.matrix(&[0.12]).unwrap().into_owned();
+        let rxx = StandardGate::PauliRXX
+            .matrix(&[-0.42])
+            .unwrap()
+            .into_owned();
+        let ryy = StandardGate::PauliRYY
+            .matrix(&[-0.28])
+            .unwrap()
+            .into_owned();
+        let rzz = StandardGate::PauliRZZ.matrix(&[0.12]).unwrap().into_owned();
         let local_left = kron(&k1l, &k1r);
         let local_right = kron(&k2l, &k2r);
         let phase = Complex64::from_polar(1.0, 0.37);
@@ -1034,9 +1040,18 @@ mod tests {
         ];
 
         for (a, b, c, phase) in cases {
-            let rxx = StandardGate::RXX.matrix(&[-2.0 * a]).unwrap().into_owned();
-            let ryy = StandardGate::RYY.matrix(&[-2.0 * b]).unwrap().into_owned();
-            let rzz = StandardGate::RZZ.matrix(&[-2.0 * c]).unwrap().into_owned();
+            let rxx = StandardGate::PauliRXX
+                .matrix(&[-2.0 * a])
+                .unwrap()
+                .into_owned();
+            let ryy = StandardGate::PauliRYY
+                .matrix(&[-2.0 * b])
+                .unwrap()
+                .into_owned();
+            let rzz = StandardGate::PauliRZZ
+                .matrix(&[-2.0 * c])
+                .unwrap()
+                .into_owned();
             let matrix = local_left
                 .dot(&rxx.dot(&ryy.dot(&rzz.dot(&local_right))))
                 .mapv(|value| Complex64::from_polar(1.0, phase) * value);

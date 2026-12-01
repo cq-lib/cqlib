@@ -102,7 +102,7 @@ include "stdgates.inc";
 
 Cqlib relies on the OpenQASM 3 frontend to recognize standard library gates. On export, `include "stdgates.inc";` is written out as well, which makes it convenient for external OpenQASM 3 tools to read.
 
-For extension gates that Cqlib has but `stdgates.inc` does not necessarily provide directly, the exporter generates a gate definition before the main circuit. For example, `x2p`, `rxx`, `rzz`, `rzx`, `fsim` and others may be written as custom gates.
+For extension gates that Cqlib has but `stdgates.inc` does not necessarily provide directly, the exporter generates a gate definition before the main circuit. For example, `x2p`, `rxx`, `rzz`, `rzx`, `paulirxy`..`paulirzy`, `fsim` and others may be written as custom gates.
 
 ## 6. Measurement assignment
 

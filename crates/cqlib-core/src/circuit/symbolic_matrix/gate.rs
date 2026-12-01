@@ -156,7 +156,7 @@ pub fn standard_gate_symbolic_matrix(
             [z, SymbolicComplex::exp_i(params[0].clone())]
         ],
         StandardGate::GPhase => ndarray::array![[SymbolicComplex::exp_i(params[0].clone())]],
-        StandardGate::RXX => {
+        StandardGate::PauliRXX => {
             let c = cos_half(&params[0]);
             let s = neg_i_times(sin_half(&params[0]));
             ndarray::array![
@@ -166,7 +166,40 @@ pub fn standard_gate_symbolic_matrix(
                 [s, z.clone(), z, c]
             ]
         }
-        StandardGate::RYY => {
+        StandardGate::PauliRXY => {
+            let c = cos_half(&params[0]);
+            let s = SymbolicComplex::from_real(sin_half(&params[0]));
+            let ns = -s.clone();
+            ndarray::array![
+                [c.clone(), z.clone(), z.clone(), ns.clone()],
+                [z.clone(), c.clone(), s.clone(), z.clone()],
+                [z.clone(), ns, c.clone(), z.clone()],
+                [s, z.clone(), z, c]
+            ]
+        }
+        StandardGate::PauliRXZ => {
+            let c = cos_half(&params[0]);
+            let s = i_times(sin_half(&params[0]));
+            let ns = -s.clone();
+            ndarray::array![
+                [c.clone(), z.clone(), ns.clone(), z.clone()],
+                [z.clone(), c.clone(), z.clone(), s.clone()],
+                [ns, z.clone(), c.clone(), z.clone()],
+                [z.clone(), s, z, c]
+            ]
+        }
+        StandardGate::PauliRYX => {
+            let c = cos_half(&params[0]);
+            let s = SymbolicComplex::from_real(sin_half(&params[0]));
+            let ns = -s.clone();
+            ndarray::array![
+                [c.clone(), z.clone(), z.clone(), ns.clone()],
+                [z.clone(), c.clone(), ns, z.clone()],
+                [z.clone(), s.clone(), c.clone(), z.clone()],
+                [s, z.clone(), z, c]
+            ]
+        }
+        StandardGate::PauliRYY => {
             let c = cos_half(&params[0]);
             let s = i_times(sin_half(&params[0]));
             let ns = -s.clone();
@@ -177,7 +210,18 @@ pub fn standard_gate_symbolic_matrix(
                 [s, z.clone(), z, c]
             ]
         }
-        StandardGate::RZZ => {
+        StandardGate::PauliRYZ => {
+            let c = cos_half(&params[0]);
+            let s = SymbolicComplex::from_real(sin_half(&params[0]));
+            let ns = -s.clone();
+            ndarray::array![
+                [c.clone(), z.clone(), ns.clone(), z.clone()],
+                [z.clone(), c.clone(), z.clone(), s.clone()],
+                [s, z.clone(), c.clone(), z.clone()],
+                [z.clone(), ns, z, c]
+            ]
+        }
+        StandardGate::PauliRZZ => {
             let h = half(&params[0]);
             let exp_neg = exp_neg_i(h.clone());
             let exp_pos = SymbolicComplex::exp_i(h);
@@ -188,7 +232,7 @@ pub fn standard_gate_symbolic_matrix(
                 [z.clone(), z.clone(), z, exp_neg]
             ]
         }
-        StandardGate::RZX => {
+        StandardGate::PauliRZX => {
             let c = cos_half(&params[0]);
             let s = i_times(sin_half(&params[0]));
             let ns = -s.clone();
@@ -197,6 +241,17 @@ pub fn standard_gate_symbolic_matrix(
                 [ns, c.clone(), z.clone(), z.clone()],
                 [z.clone(), z.clone(), c.clone(), s.clone()],
                 [z.clone(), z.clone(), s, c]
+            ]
+        }
+        StandardGate::PauliRZY => {
+            let c = cos_half(&params[0]);
+            let s = SymbolicComplex::from_real(sin_half(&params[0]));
+            let ns = -s.clone();
+            ndarray::array![
+                [c.clone(), ns.clone(), z.clone(), z.clone()],
+                [s.clone(), c.clone(), z.clone(), z.clone()],
+                [z.clone(), z.clone(), c.clone(), s],
+                [z.clone(), z.clone(), ns, c]
             ]
         }
         StandardGate::CRX => {
@@ -544,7 +599,10 @@ pub fn circuit_to_symbolic_matrix(
                         .circuit()
                         .circuit()
                         .assign_parameters(&Some(bindings))
-                        .map_err(|_| CircuitError::SymbolicParameterError)?;
+                        .map_err(|err| match err {
+                            CircuitError::InvalidOperation(_) => err,
+                            _ => CircuitError::SymbolicParameterError,
+                        })?;
                     // Match CircuitGate argument positions to the inner storage order.
                     let order: Vec<usize> =
                         sub_circuit.qubits().iter().map(|q| q.index()).collect();

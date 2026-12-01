@@ -99,10 +99,20 @@ pub extern "C" fn resource_limits_default() -> CResourceLimits {
 }
 
 /// Converts a C resource policy into the core form.
-fn resource_policy_from_c(raw: &CResourcePolicy) -> ResourcePolicy {
+pub(crate) fn resource_policy_from_c(raw: &CResourcePolicy) -> ResourcePolicy {
     ResourcePolicy {
         max_pre_layout_clean_ancillas: raw.max_pre_layout_clean_ancillas,
         allow_dirty_borrowing: raw.allow_dirty_borrowing != 0,
+    }
+}
+
+/// Converts an optional `CResourcePolicy*` into the core form, falling back to
+/// `ResourcePolicy::default()` when `ptr` is NULL.
+pub(crate) fn resource_policy_or_default(ptr: *const CResourcePolicy) -> ResourcePolicy {
+    if ptr.is_null() {
+        ResourcePolicy::default()
+    } else {
+        resource_policy_from_c(unsafe { &*ptr })
     }
 }
 

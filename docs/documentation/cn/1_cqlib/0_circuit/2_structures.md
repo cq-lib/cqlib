@@ -195,7 +195,7 @@ from cqlib import Circuit
 c = Circuit(2)
 c.h(0)
 c.cx(0, 1)
-c.rzz(0, 1, 0.25)
+c.pauli_rzz(0, 1, 0.25)
 ```
 
 ### 2. 使用显式 gate 对象
@@ -290,7 +290,7 @@ print([q.index for q in main[1].qubits])  # [1, 2]
 - 如果传入 qubits 参数，其长度必须与 other.num_qubits 一致；
 - other 中第 i 个量子比特会被映射到 qubits[i] 指定的主线路量子比特；
 - 组合后的操作顺序保持为“当前线路已有操作在前，other 的操作在后”；
-  
+
 ---
 
 ## 子线路封装

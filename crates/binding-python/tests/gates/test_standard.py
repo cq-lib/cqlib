@@ -51,10 +51,15 @@ from cqlib.circuit.gates import (
     CRX,
     CRY,
     CRZ,
-    RXX,
-    RYY,
-    RZZ,
-    RZX,
+    PauliRXX,
+    PauliRXY,
+    PauliRXZ,
+    PauliRYX,
+    PauliRYY,
+    PauliRYZ,
+    PauliRZX,
+    PauliRZY,
+    PauliRZZ,
     RXY,
     FSIM,
     X2P,
@@ -100,7 +105,18 @@ class TestGateInstancesExist:
     SINGLE_QUBIT_GATES = [I, H, X, Y, Z, S, SDG, T, TDG]
     PARAMETRIC_GATES = [RX, RY, RZ, U, Phase, GPhase]
     TWO_QUBIT_GATES = [CX, CY, CZ, SWAP]
-    ISING_GATES = [RXX, RYY, RZZ, RZX, RXY]
+    ISING_GATES = [
+        PauliRXX,
+        PauliRXY,
+        PauliRXZ,
+        PauliRYX,
+        PauliRYY,
+        PauliRYZ,
+        PauliRZX,
+        PauliRZY,
+        PauliRZZ,
+        RXY,
+    ]
     CONTROLLED_ROTATION_GATES = [CRX, CRY, CRZ]
     SPECIAL_GATES = [X2P, X2M, Y2P, Y2M, XY, XY2P, XY2M, FSIM]
 
@@ -167,10 +183,15 @@ class TestGateProperties:
         (CRX, 2, 1, 1),
         (CRY, 2, 1, 1),
         (CRZ, 2, 1, 1),
-        (RXX, 2, 1, 0),
-        (RYY, 2, 1, 0),
-        (RZZ, 2, 1, 0),
-        (RZX, 2, 1, 0),
+        (PauliRXX, 2, 1, 0),
+        (PauliRXY, 2, 1, 0),
+        (PauliRXZ, 2, 1, 0),
+        (PauliRYX, 2, 1, 0),
+        (PauliRYY, 2, 1, 0),
+        (PauliRYZ, 2, 1, 0),
+        (PauliRZX, 2, 1, 0),
+        (PauliRZY, 2, 1, 0),
+        (PauliRZZ, 2, 1, 0),
         (RXY, 1, 2, 0),  # RXY is 1-qubit gate with 2 parameters
         (XY, 1, 1, 0),  # XY is 1-qubit gate with 1 parameter
         (X2P, 1, 0, 0),
@@ -765,6 +786,12 @@ class TestStandardGateFromName:
         assert StandardGate.from_name("H") == StandardGate.H
         assert StandardGate.from_name("X2P") == StandardGate.X2P
         assert StandardGate.from_name("Phase") == StandardGate.Phase
+        assert StandardGate.from_name("PauliRXX") == StandardGate.PauliRXX
+        assert StandardGate.from_name("PAULI_RZZ") == StandardGate.PauliRZZ
+        with pytest.warns(DeprecationWarning, match="PauliRXX"):
+            assert StandardGate.from_name("RXX") == StandardGate.PauliRXX
+        with pytest.warns(DeprecationWarning, match="PauliRZZ"):
+            assert StandardGate.from_name("rzz") == StandardGate.PauliRZZ
 
     def test_from_name_is_case_insensitive(self):
         assert StandardGate.from_name("h") == StandardGate.H
@@ -789,3 +816,19 @@ class TestStandardGateRepr:
 
         assert repr(gate) == "StandardGate.RX(1.5)"
         assert eval(repr(gate), {"StandardGate": StandardGate}) == gate
+
+        for name in (
+            "PauliRXX",
+            "PauliRXY",
+            "PauliRXZ",
+            "PauliRYX",
+            "PauliRYY",
+            "PauliRYZ",
+            "PauliRZX",
+            "PauliRZY",
+            "PauliRZZ",
+        ):
+            unbound = StandardGate.from_name(name)
+            bound = unbound(0.5)
+            assert eval(repr(unbound), {"StandardGate": StandardGate}) == unbound
+            assert eval(repr(bound), {"StandardGate": StandardGate}) == bound

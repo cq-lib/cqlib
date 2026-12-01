@@ -29,7 +29,8 @@ use cqlib_core::compile::transform::decompose::unitary::{
     synthesize_numeric_2q_unitary as core_synthesize_numeric_2q_unitary,
 };
 use cqlib_core::compile::transform::decompose::{
-    DecompositionRuleStats, McGateDecomposeConfig, UnitaryDecomposeConfig,
+    BlockZxzDecomposeOptions, DecompositionRuleStats, McGateDecomposeConfig,
+    UnitaryDecomposeConfig, decompose_block_zxz_with_options,
     decompose_mc_gates_with_rule_stats as core_decompose_mc_gates_with_rule_stats,
     decompose_unitaries_with_rule_stats as core_decompose_unitaries_with_rule_stats,
     expand_definitions as core_expand_definitions,
@@ -71,6 +72,18 @@ pub const KAK_FACTOR_K1R: u8 = 1;
 pub const KAK_FACTOR_K2L: u8 = 2;
 pub const KAK_FACTOR_K2R: u8 = 3;
 
+/// Hard side-length cap matching `MAX_UNITARY_QUBITS = 20` in `circuit_unitary`.
+const BLOCK_ZXZ_MAX_DIM: usize = 1usize << 20;
+
+/// Absorb two outer controlled rotations' boundary CX gates per recursive layer.
+pub const BLOCK_ZXZ_OPT_A1: u8 = 1;
+/// Use a diagonal remainder between consecutive two-qubit leaves.
+pub const BLOCK_ZXZ_OPT_A2: u8 = 2;
+/// Permit A.2 on block-diagonal inputs when BLOCK_ZXZ_OPT_A2 is set.
+pub const BLOCK_ZXZ_OPT_A2_FORCE: u8 = 4;
+/// Default optimizations, with automatic block-diagonal handling.
+pub const BLOCK_ZXZ_OPT_ALL: u8 = BLOCK_ZXZ_OPT_A1 | BLOCK_ZXZ_OPT_A2;
+
 /// C snapshot of pass-local decomposition-rule cache statistics.
 #[repr(C)]
 pub struct CDecompositionRuleStats {
@@ -84,15 +97,24 @@ pub struct CDecompositionRuleStats {
 
 /// C form of [`UnitaryDecomposeConfig`].
 ///
-/// The two-qubit synthesis target is fixed to the unconstrained default
-/// (neutral Pauli-rotation fallback); building a constrained target needs an
-/// `Instruction` list, which the C ABI does not parse.
+/// `decompose_unitaries` and `decompose_unitaries_with_rule_stats` use the
+/// unconstrained default two-qubit synthesis target; pass a
+/// `CDecomposeUnitaryTarget*` to `decompose_unitaries_with_target` or
+/// `decompose_unitaries_with_rule_stats_and_target` to constrain synthesis.
 #[repr(C)]
 pub struct CUnitaryDecomposeConfig {
     /// 1 recurses into control-flow bodies, 0 does not.
     pub recurse_control_flow: u8,
+    /// When nonzero, `block_zxz_options` selects the Block-ZXZ optimization
+    /// bitmask; when 0 (including zero-initialized structs), default
+    /// optimizations (`BLOCK_ZXZ_OPT_ALL`) are used.
+    pub has_block_zxz_options: u8,
+    /// Block-ZXZ optimization mask applied to three-or-more-qubit unitary gates
+    /// when `has_block_zxz_options != 0` (bitwise OR of `BLOCK_ZXZ_OPT_*`, or
+    /// 0 for unoptimized synthesis).
+    pub block_zxz_options: u8,
     /// Reserved padding to keep the struct layout stable.
-    pub _reserved: [u8; 7],
+    pub _reserved: [u8; 5],
 }
 
 /// C form of [`McGateDecomposeConfig`].
@@ -114,7 +136,9 @@ pub struct CMcGateDecomposeConfig {
 
 /// C form of [`TwoQubitBlockResynthesisConfig`].
 ///
-/// The two-qubit synthesis target is fixed to the unconstrained default; the
+/// `resynthesize_two_qubit_blocks` uses the unconstrained default two-qubit
+/// synthesis target; pass a `CDecomposeUnitaryTarget*` to
+/// `resynthesize_two_qubit_blocks_with_target` to constrain synthesis. The
 /// embedded commutation-engine configuration is exposed as scalar fields.
 #[repr(C)]
 pub struct CResynthesisConfig {
@@ -174,7 +198,9 @@ pub struct CTargetBasisLowerer {
 pub extern "C" fn decompose_unitary_config_default() -> CUnitaryDecomposeConfig {
     CUnitaryDecomposeConfig {
         recurse_control_flow: 1,
-        _reserved: [0; 7],
+        has_block_zxz_options: 1,
+        block_zxz_options: BLOCK_ZXZ_OPT_ALL,
+        _reserved: [0; 5],
     }
 }
 
@@ -219,10 +245,19 @@ fn resynthesis_config_from_core(config: TwoQubitBlockResynthesisConfig) -> CResy
     }
 }
 
-/// Converts a C resynthesis configuration into the core form.
-fn resynthesis_config_to_core(raw: &CResynthesisConfig) -> TwoQubitBlockResynthesisConfig {
+/// Converts a C resynthesis configuration into the core form with an optional
+/// `CDecomposeUnitaryTarget*` (`NULL` selects the unconstrained default).
+fn resynthesis_config_to_core(
+    raw: &CResynthesisConfig,
+    target: *const CDecomposeUnitaryTarget,
+) -> TwoQubitBlockResynthesisConfig {
+    let two_qubit_target = if target.is_null() {
+        TwoQubitSynthesisTarget::unconstrained()
+    } else {
+        unsafe { (*target).inner.clone() }
+    };
     TwoQubitBlockResynthesisConfig {
-        two_qubit_target: Default::default(),
+        two_qubit_target,
         max_block_ops: raw.max_block_ops,
         max_crossed_ops: raw.max_crossed_ops,
         max_scan_span: raw.max_scan_span,
@@ -271,6 +306,63 @@ pub extern "C" fn decompose_expand_definitions(circuit: *const CCircuit) -> *mut
     }
 }
 
+fn decompose_unitaries_impl(
+    api: &str,
+    circuit: *const CCircuit,
+    config: CUnitaryDecomposeConfig,
+    stats: *mut CDecompositionRuleStats,
+    target: *const CDecomposeUnitaryTarget,
+) -> *mut CCircuit {
+    crate::error::catch_ffi_ptr_with(CqlibError::CompilerError as i32, || {
+        if circuit.is_null() {
+            return crate::error::set_last_error_ptr(
+                CqlibError::NullPtr as i32,
+                format!("{api}: circuit is null"),
+            );
+        }
+        let block_zxz_options = if config.has_block_zxz_options == 0 {
+            BlockZxzDecomposeOptions::default()
+        } else {
+            let Some(options) = block_zxz_options_from_mask(config.block_zxz_options) else {
+                return crate::error::set_last_error_ptr(
+                    CqlibError::InvalidParam as i32,
+                    format!(
+                        "{api}: invalid block_zxz_options mask {}",
+                        config.block_zxz_options
+                    ),
+                );
+            };
+            options
+        };
+        let two_qubit_target = if target.is_null() {
+            TwoQubitSynthesisTarget::unconstrained()
+        } else {
+            unsafe { (*target).inner.clone() }
+        };
+        let config = UnitaryDecomposeConfig {
+            two_qubit_target,
+            recurse_control_flow: config.recurse_control_flow != 0,
+            block_zxz_options,
+        };
+        if !stats.is_null() && crate::error::validate_out_buffer(stats, 1).is_err() {
+            return std::ptr::null_mut();
+        }
+        let circuit = unsafe { &(*circuit).inner };
+        match core_decompose_unitaries_with_rule_stats(circuit, config) {
+            Ok((outcome, rule_stats)) => {
+                let inner = outcome.into_circuit(circuit);
+                let handle = Box::into_raw(Box::new(CCircuit { inner }));
+                write_rule_stats(stats, &rule_stats);
+                handle
+            }
+            Err(err) => crate::error::set_last_error_ptr(
+                CqlibError::CompilerError as i32,
+                format!("{api}: {err}"),
+            ),
+        }
+    })
+}
+
 /// Synthesizes matrix-backed unitary gates of `circuit` and returns the
 /// rebuilt circuit as an owned `CCircuit*` (free with `circuit_free`).
 ///
@@ -280,7 +372,13 @@ pub extern "C" fn decompose_unitaries(
     circuit: *const CCircuit,
     config: CUnitaryDecomposeConfig,
 ) -> *mut CCircuit {
-    decompose_unitaries_with_rule_stats(circuit, config, std::ptr::null_mut())
+    decompose_unitaries_impl(
+        "decompose_unitaries",
+        circuit,
+        config,
+        std::ptr::null_mut(),
+        std::ptr::null(),
+    )
 }
 
 /// Diagnostic form of [`decompose_unitaries`]: additionally writes the
@@ -294,23 +392,49 @@ pub extern "C" fn decompose_unitaries_with_rule_stats(
     config: CUnitaryDecomposeConfig,
     stats: *mut CDecompositionRuleStats,
 ) -> *mut CCircuit {
-    if circuit.is_null() {
-        return std::ptr::null_mut();
-    }
-    let config = UnitaryDecomposeConfig {
-        two_qubit_target: Default::default(),
-        recurse_control_flow: config.recurse_control_flow != 0,
-    };
-    let circuit = unsafe { &(*circuit).inner };
-    match core_decompose_unitaries_with_rule_stats(circuit, config) {
-        Ok((outcome, rule_stats)) => {
-            write_rule_stats(stats, &rule_stats);
-            Box::into_raw(Box::new(CCircuit {
-                inner: outcome.into_circuit(circuit),
-            }))
-        }
-        Err(_) => std::ptr::null_mut(),
-    }
+    decompose_unitaries_impl(
+        "decompose_unitaries_with_rule_stats",
+        circuit,
+        config,
+        stats,
+        std::ptr::null(),
+    )
+}
+
+/// Target-constrained form of [`decompose_unitaries`]: uses `target` when
+/// non-NULL, or the unconstrained default when NULL.
+#[unsafe(no_mangle)]
+pub extern "C" fn decompose_unitaries_with_target(
+    circuit: *const CCircuit,
+    config: CUnitaryDecomposeConfig,
+    target: *const CDecomposeUnitaryTarget,
+) -> *mut CCircuit {
+    decompose_unitaries_impl(
+        "decompose_unitaries_with_target",
+        circuit,
+        config,
+        std::ptr::null_mut(),
+        target,
+    )
+}
+
+/// Target-constrained + diagnostic form of [`decompose_unitaries`].
+///
+/// `stats` and `target` may each be NULL. On error `stats` is left untouched.
+#[unsafe(no_mangle)]
+pub extern "C" fn decompose_unitaries_with_rule_stats_and_target(
+    circuit: *const CCircuit,
+    config: CUnitaryDecomposeConfig,
+    stats: *mut CDecompositionRuleStats,
+    target: *const CDecomposeUnitaryTarget,
+) -> *mut CCircuit {
+    decompose_unitaries_impl(
+        "decompose_unitaries_with_rule_stats_and_target",
+        circuit,
+        config,
+        stats,
+        target,
+    )
 }
 
 /// Rewrites multi-controlled gates of `circuit` and returns the rebuilt
@@ -386,20 +510,50 @@ pub extern "C" fn decompose_mc_gates_for_device(
     }
 }
 
-/// Writes a rule-stats snapshot to `stats` when it is non-NULL.
+/// Writes a rule-stats snapshot to `stats` when it is non-NULL and valid.
 fn write_rule_stats(stats: *mut CDecompositionRuleStats, rule_stats: &DecompositionRuleStats) {
-    if !stats.is_null() {
+    if !stats.is_null() && crate::error::validate_out_buffer(stats, 1).is_ok() {
         unsafe {
-            *stats = CDecompositionRuleStats {
-                hits: rule_stats.hits,
-                misses: rule_stats.misses,
-                inserts: rule_stats.inserts,
-            };
+            std::ptr::write(
+                stats,
+                CDecompositionRuleStats {
+                    hits: rule_stats.hits,
+                    misses: rule_stats.misses,
+                    inserts: rule_stats.inserts,
+                },
+            );
         }
     }
 }
 
 // =====  Two-qubit block resynthesis  =====
+
+fn resynthesize_two_qubit_blocks_impl(
+    api: &str,
+    circuit: *const CCircuit,
+    config: CResynthesisConfig,
+    target: *const CDecomposeUnitaryTarget,
+) -> *mut CCircuit {
+    crate::error::catch_ffi_ptr_with(CqlibError::CompilerError as i32, || {
+        if circuit.is_null() {
+            return crate::error::set_last_error_ptr(
+                CqlibError::NullPtr as i32,
+                format!("{api}: circuit is null"),
+            );
+        }
+        let config = resynthesis_config_to_core(&config, target);
+        let circuit = unsafe { &(*circuit).inner };
+        match core_resynthesize_blocks(circuit, config) {
+            Ok(outcome) => Box::into_raw(Box::new(CCircuit {
+                inner: outcome.into_circuit(circuit),
+            })),
+            Err(err) => crate::error::set_last_error_ptr(
+                CqlibError::CompilerError as i32,
+                format!("{api}: {err}"),
+            ),
+        }
+    })
+}
 
 /// Resynthesizes two-qubit blocks of `circuit` and returns the rebuilt
 /// circuit as an owned `CCircuit*` (free with `circuit_free`).
@@ -410,17 +564,28 @@ pub extern "C" fn resynthesize_two_qubit_blocks(
     circuit: *const CCircuit,
     config: CResynthesisConfig,
 ) -> *mut CCircuit {
-    if circuit.is_null() {
-        return std::ptr::null_mut();
-    }
-    let config = resynthesis_config_to_core(&config);
-    let circuit = unsafe { &(*circuit).inner };
-    match core_resynthesize_blocks(circuit, config) {
-        Ok(outcome) => Box::into_raw(Box::new(CCircuit {
-            inner: outcome.into_circuit(circuit),
-        })),
-        Err(_) => std::ptr::null_mut(),
-    }
+    resynthesize_two_qubit_blocks_impl(
+        "resynthesize_two_qubit_blocks",
+        circuit,
+        config,
+        std::ptr::null(),
+    )
+}
+
+/// Target-constrained form of [`resynthesize_two_qubit_blocks`]: uses `target`
+/// when non-NULL, or the unconstrained default when NULL.
+#[unsafe(no_mangle)]
+pub extern "C" fn resynthesize_two_qubit_blocks_with_target(
+    circuit: *const CCircuit,
+    config: CResynthesisConfig,
+    target: *const CDecomposeUnitaryTarget,
+) -> *mut CCircuit {
+    resynthesize_two_qubit_blocks_impl(
+        "resynthesize_two_qubit_blocks_with_target",
+        circuit,
+        config,
+        target,
+    )
 }
 
 // =====  Numeric unitary synthesis primitives  =====
@@ -1054,14 +1219,184 @@ pub extern "C" fn decompose_unitary_target_basis(
     write_name_list(&names, out, len)
 }
 
+#[allow(clippy::too_many_arguments)]
+fn decompose_unitary_target_cost_of_fixed_operations_impl(
+    api: &str,
+    ptr: *const CDecomposeUnitaryTarget,
+    gate_names: *const *const c_char,
+    qubit_ids: *const u32,
+    qubit_ids_len: Option<usize>,
+    qubit_counts: *const u32,
+    num_ops: usize,
+    out: *mut CTargetBasisCost,
+) -> i32 {
+    crate::error::catch_ffi_i32(CqlibError::CompilerError as i32, || {
+        if ptr.is_null() || out.is_null() {
+            return crate::error::set_last_error(
+                CqlibError::NullPtr as i32,
+                format!("{api}: target or out is null"),
+            );
+        }
+        if let Err(code) = crate::error::validate_out_buffer(out, 1) {
+            return code;
+        }
+        let target = unsafe { &(*ptr).inner };
+        let basis: Vec<Instruction> = target
+            .native_1q()
+            .iter()
+            .chain(target.native_2q().iter())
+            .map(|gate| Instruction::Standard(*gate))
+            .collect();
+        let model = match TargetBasisCostModel::new(basis) {
+            Ok(model) => model,
+            Err(err) => {
+                return crate::error::set_last_error(
+                    CqlibError::InvalidParam as i32,
+                    format!("{api}: {err}"),
+                );
+            }
+        };
+
+        let cost = if num_ops == 0 {
+            if let Some(provided) = qubit_ids_len
+                && provided != 0
+            {
+                return crate::error::set_last_error(
+                    CqlibError::InvalidParam as i32,
+                    format!("{api}: qubit_ids_len ({provided}) must be 0 when num_ops == 0"),
+                );
+            }
+            TargetBasisCost::default()
+        } else {
+            let names = match unsafe { crate::error::checked_slice(gate_names, num_ops) } {
+                Ok(slice) => slice,
+                Err(code) => return code,
+            };
+            let counts = match unsafe { crate::error::checked_slice(qubit_counts, num_ops) } {
+                Ok(slice) => slice,
+                Err(code) => return code,
+            };
+            let mut parsed_gates: Vec<(StandardGate, usize)> = Vec::new();
+            if parsed_gates.try_reserve_exact(num_ops).is_err() {
+                return crate::error::set_last_error(
+                    CqlibError::InvalidParam as i32,
+                    format!("{api}: failed to allocate {num_ops} operations"),
+                );
+            }
+            let mut total_qubits = 0usize;
+            for (name, &count) in names.iter().zip(counts) {
+                if name.is_null() {
+                    return crate::error::set_last_error(
+                        CqlibError::NullPtr as i32,
+                        format!("{api}: gate_names entry is null"),
+                    );
+                }
+                let name = match unsafe { CStr::from_ptr(*name) }.to_str() {
+                    Ok(name) => name,
+                    Err(_) => {
+                        return crate::error::set_last_error(
+                            CqlibError::ParseError as i32,
+                            format!("{api}: invalid UTF-8 in gate name"),
+                        );
+                    }
+                };
+                let Some(gate) = standard_gate_from_name(name) else {
+                    return crate::error::set_last_error(
+                        CqlibError::ParseError as i32,
+                        format!("{api}: unknown standard gate '{name}'"),
+                    );
+                };
+                let count_usize = count as usize;
+                // Validate gate arity before reading `qubit_ids` so a bogus
+                // count cannot read past the caller's buffer.
+                if count_usize != gate.num_qubits() {
+                    return crate::error::set_last_error(
+                        CqlibError::InvalidParam as i32,
+                        format!(
+                            "{api}: gate '{name}' expects {} qubits, got {count_usize}",
+                            gate.num_qubits()
+                        ),
+                    );
+                }
+                let Some(next_total) = total_qubits.checked_add(count_usize) else {
+                    return crate::error::set_last_error(
+                        CqlibError::InvalidParam as i32,
+                        format!("{api}: total qubit count overflow"),
+                    );
+                };
+                total_qubits = next_total;
+                parsed_gates.push((gate, count_usize));
+            }
+            if let Some(provided) = qubit_ids_len
+                && provided != total_qubits
+            {
+                return crate::error::set_last_error(
+                    CqlibError::InvalidParam as i32,
+                    format!(
+                        "{api}: qubit_ids_len ({provided}) does not match required {total_qubits}"
+                    ),
+                );
+            }
+            let all_ids = match unsafe { crate::error::checked_slice(qubit_ids, total_qubits) } {
+                Ok(slice) => slice,
+                Err(code) => return code,
+            };
+            let mut operations: Vec<ValueOperation> = Vec::new();
+            if operations.try_reserve_exact(num_ops).is_err() {
+                return crate::error::set_last_error(
+                    CqlibError::InvalidParam as i32,
+                    format!("{api}: failed to allocate {num_ops} operations"),
+                );
+            }
+            let mut qubits: Vec<Qubit> = Vec::new();
+            let mut cursor = 0usize;
+            for (gate, count_usize) in parsed_gates {
+                let next_cursor = cursor + count_usize;
+                let mut op_qubits = Vec::with_capacity(count_usize);
+                for &id in &all_ids[cursor..next_cursor] {
+                    let qubit = Qubit::new(id);
+                    if !qubits.contains(&qubit) {
+                        qubits.push(qubit);
+                    }
+                    op_qubits.push(qubit);
+                }
+                let params = (0..gate.num_params()).map(|_| ParameterValue::Fixed(0.0));
+                operations.push(ValueOperation::from_standard(gate, op_qubits, params));
+                cursor = next_cursor;
+            }
+            match model.cost_of_fixed_operations(qubits, operations) {
+                Ok(cost) => cost,
+                Err(err) => {
+                    return crate::error::set_last_error(
+                        CqlibError::CompilerError as i32,
+                        format!("{api}: {err}"),
+                    );
+                }
+            }
+        };
+        unsafe {
+            std::ptr::write(
+                out,
+                CTargetBasisCost {
+                    two_qubit_ops: cost.two_qubit_ops,
+                    depth: cost.depth,
+                    total_ops: cost.total_ops,
+                    parameterized_ops: cost.parameterized_ops,
+                },
+            );
+        }
+        CqlibError::Ok as i32
+    })
+}
+
 /// Computes the exact target-basis cost of a fixed standard-gate operation
 /// sequence under the native basis of `target`.
 ///
 /// The sequence is given as `num_ops` gate names (`gate_names`), with each
 /// operation's qubit IDs flattened into `qubit_ids` and per-operation counts
-/// in `qubit_counts`. Parameters are treated as fixed zeros. Requires a
-/// constrained target (an unconstrained target has no basis to cost
-/// against).
+/// in `qubit_counts`. Prefer
+/// [`decompose_unitary_target_cost_of_fixed_operations_with_len`] when passing
+/// untrusted buffer sizes so `qubit_ids_len` is explicitly verified.
 ///
 /// Writes the cost snapshot to `*out`. Returns 0 on success, -1 on NULL,
 /// -4 on invalid UTF-8 or an unknown gate name, -8 when the target is
@@ -1075,71 +1410,99 @@ pub extern "C" fn decompose_unitary_target_cost_of_fixed_operations(
     num_ops: usize,
     out: *mut CTargetBasisCost,
 ) -> i32 {
-    if ptr.is_null() || out.is_null() {
-        return CqlibError::NullPtr as i32;
-    }
-    let target = unsafe { &(*ptr).inner };
-    let basis: Vec<Instruction> = target
-        .native_1q()
-        .iter()
-        .chain(target.native_2q().iter())
-        .map(|gate| Instruction::Standard(*gate))
-        .collect();
-    let model = match TargetBasisCostModel::new(basis) {
-        Ok(model) => model,
-        Err(_) => return CqlibError::InvalidParam as i32,
-    };
+    decompose_unitary_target_cost_of_fixed_operations_impl(
+        "decompose_unitary_target_cost_of_fixed_operations",
+        ptr,
+        gate_names,
+        qubit_ids,
+        None,
+        qubit_counts,
+        num_ops,
+        out,
+    )
+}
 
-    let cost = if num_ops == 0 {
-        TargetBasisCost::default()
-    } else {
-        if gate_names.is_null() || qubit_counts.is_null() {
-            return CqlibError::NullPtr as i32;
-        }
-        let names = unsafe { std::slice::from_raw_parts(gate_names, num_ops) };
-        let counts = unsafe { std::slice::from_raw_parts(qubit_counts, num_ops) };
-        let mut operations: Vec<ValueOperation> = Vec::with_capacity(num_ops);
-        let mut qubits: Vec<Qubit> = Vec::new();
-        let mut cursor = 0usize;
-        for (name, &count) in names.iter().zip(counts) {
-            if name.is_null() {
-                return CqlibError::NullPtr as i32;
-            }
-            let name = match unsafe { CStr::from_ptr(*name) }.to_str() {
-                Ok(name) => name,
-                Err(_) => return CqlibError::ParseError as i32,
-            };
-            let Some(gate) = standard_gate_from_name(name) else {
-                return CqlibError::ParseError as i32;
-            };
-            let mut op_qubits = Vec::with_capacity(count as usize);
-            for k in 0..count as usize {
-                if qubit_ids.is_null() {
-                    return CqlibError::NullPtr as i32;
-                }
-                let id = unsafe { *qubit_ids.add(cursor + k) };
-                let qubit = Qubit::new(id);
-                if !qubits.contains(&qubit) {
-                    qubits.push(qubit);
-                }
-                op_qubits.push(qubit);
-            }
-            cursor += count as usize;
-            let params = (0..gate.num_params()).map(|_| ParameterValue::Fixed(0.0));
-            operations.push(ValueOperation::from_standard(gate, op_qubits, params));
-        }
-        match model.cost_of_fixed_operations(qubits, operations) {
-            Ok(cost) => cost,
-            Err(_) => return CqlibError::CompilerError as i32,
-        }
-    };
-    unsafe {
-        *out = CTargetBasisCost {
-            two_qubit_ops: cost.two_qubit_ops,
-            depth: cost.depth,
-            total_ops: cost.total_ops,
-            parameterized_ops: cost.parameterized_ops,
-        };
+/// Length-checked counterpart of
+/// [`decompose_unitary_target_cost_of_fixed_operations`] that verifies
+/// `qubit_ids_len == sum(qubit_counts)` before reading `qubit_ids`.
+#[unsafe(no_mangle)]
+pub extern "C" fn decompose_unitary_target_cost_of_fixed_operations_with_len(
+    ptr: *const CDecomposeUnitaryTarget,
+    gate_names: *const *const c_char,
+    qubit_ids: *const u32,
+    qubit_ids_len: usize,
+    qubit_counts: *const u32,
+    num_ops: usize,
+    out: *mut CTargetBasisCost,
+) -> i32 {
+    decompose_unitary_target_cost_of_fixed_operations_impl(
+        "decompose_unitary_target_cost_of_fixed_operations_with_len",
+        ptr,
+        gate_names,
+        qubit_ids,
+        Some(qubit_ids_len),
+        qubit_counts,
+        num_ops,
+        out,
+    )
+}
+
+fn block_zxz_options_from_mask(options: u8) -> Option<BlockZxzDecomposeOptions> {
+    if options & !(BLOCK_ZXZ_OPT_ALL | BLOCK_ZXZ_OPT_A2_FORCE) != 0 {
+        return None;
     }
-    CqlibError::Ok as i32
+    Some(BlockZxzDecomposeOptions {
+        opt_a1: options & BLOCK_ZXZ_OPT_A1 != 0,
+        opt_a2: options & BLOCK_ZXZ_OPT_A2 != 0,
+        opt_a2_force: options & BLOCK_ZXZ_OPT_A2_FORCE != 0,
+    })
+}
+
+/// Synthesizes a row-major unitary into an owned circuit including global phase.
+/// `dim` must be a power of two in `[2, 2^20]`. `atol` must be finite and nonnegative.
+/// Pass a bitwise OR of BLOCK_ZXZ_OPT_* flags, or zero to disable both.
+/// Returns NULL on invalid input or synthesis failure. Release a successful
+/// result with circuit_free.
+///
+/// # Safety
+/// A non-null matrix pointer with a valid shape must be aligned and point to
+/// at least dim * dim initialized contiguous Complex64 values, each containing
+/// two doubles (real, imaginary). The caller owns the input for this call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn block_zxz_decompose(
+    matrix: *const Complex64,
+    dim: usize,
+    atol: f64,
+    options: u8,
+) -> *mut CCircuit {
+    let Some(options) = block_zxz_options_from_mask(options) else {
+        return std::ptr::null_mut();
+    };
+    if matrix.is_null()
+        || !matrix.is_aligned()
+        || !(2..=BLOCK_ZXZ_MAX_DIM).contains(&dim)
+        || !dim.is_power_of_two()
+        || !atol.is_finite()
+        || atol < 0.
+    {
+        return std::ptr::null_mut();
+    }
+    let Some(len) = dim.checked_mul(dim) else {
+        return std::ptr::null_mut();
+    };
+    if len > isize::MAX as usize / size_of::<Complex64>() {
+        return std::ptr::null_mut();
+    }
+    std::panic::catch_unwind(|| {
+        // Shape, multiplication and byte extent have been checked before the first read.
+        let slice = unsafe { std::slice::from_raw_parts(matrix, len) };
+        let matrix = ndarray::ArrayView2::from_shape((dim, dim), slice)
+            .ok()?
+            .to_owned();
+        let inner = decompose_block_zxz_with_options(&matrix, atol, &options).ok()?;
+        Some(Box::into_raw(Box::new(CCircuit { inner })))
+    })
+    .ok()
+    .flatten()
+    .unwrap_or(std::ptr::null_mut())
 }

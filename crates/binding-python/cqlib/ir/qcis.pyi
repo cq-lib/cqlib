@@ -77,8 +77,9 @@ def dumps(circuit: Circuit) -> str:
     Supported Gates:
         - Single-qubit: H, RX, RXY, RY, RZ, S, SD, T, TD, U, X, XY,
           X2P, X2M, XY2P, XY2M, Y, Y2P, Y2M, Z, PHASE
-        - Multi-qubit: RXX, RYY, RZX, RZZ, SWAP, CX, CCX, CY, CZ,
-          CRX, CRY, CRZ, FSIM
+        - Multi-qubit: PAULIRXX, PAULIRXY, PAULIRXZ, PAULIRYX, PAULIRYY,
+          PAULIRYZ, PAULIRZX, PAULIRZY, PAULIRZZ (legacy load aliases:
+          RXX, RYY, RZX, RZZ), SWAP, CX, CCX, CY, CZ, CRX, CRY, CRZ, FSIM
         - Directives: B (Barrier), M (Measurement)
         - Delay: I Qn t, where t is a non-negative integer tick count
 

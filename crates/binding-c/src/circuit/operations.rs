@@ -158,12 +158,11 @@ pub extern "C" fn operation_qubits(ptr: *const COperation, buffer: *mut u32, len
     if qubits.is_empty() {
         return 0;
     }
-    if buffer.is_null() {
-        return -1;
+    if let Err(code) = crate::error::validate_out_buffer(buffer, qubits.len()) {
+        return code;
     }
-    let slice = unsafe { std::slice::from_raw_parts_mut(buffer, qubits.len()) };
-    for (slot, qubit) in slice.iter_mut().zip(qubits.iter()) {
-        *slot = qubit.id();
+    for (i, qubit) in qubits.iter().enumerate() {
+        unsafe { std::ptr::write(buffer.add(i), qubit.id()) };
     }
     0
 }
@@ -198,25 +197,30 @@ pub extern "C" fn operation_params(
     if params.is_empty() {
         return 0;
     }
-    if tags.is_null() || values.is_null() {
-        return -1;
+    if let Err(code) = crate::error::validate_out_buffer(tags, params.len()) {
+        return code;
     }
-    let tag_slice = unsafe { std::slice::from_raw_parts_mut(tags, params.len()) };
-    let value_slice = unsafe { std::slice::from_raw_parts_mut(values, params.len()) };
-    for ((tag_slot, value_slot), param) in tag_slice
-        .iter_mut()
-        .zip(value_slice.iter_mut())
-        .zip(params.iter())
-    {
-        match param {
-            CircuitParam::Fixed(value) => {
-                *tag_slot = OPERATION_PARAM_FIXED;
-                *value_slot = *value;
-            }
-            CircuitParam::Index(index) => {
-                *tag_slot = OPERATION_PARAM_INDEX;
-                *value_slot = *index as f64;
-            }
+    if let Err(code) = crate::error::validate_out_buffer(values, params.len()) {
+        return code;
+    }
+    let tags_bytes = params.len().saturating_mul(std::mem::size_of::<u32>());
+    let values_bytes = params.len().saturating_mul(std::mem::size_of::<f64>());
+    if crate::error::byte_ranges_overlap(
+        tags.cast::<u8>(),
+        tags_bytes,
+        values.cast::<u8>(),
+        values_bytes,
+    ) {
+        return -8;
+    }
+    for (i, param) in params.iter().enumerate() {
+        let (tag, value) = match param {
+            CircuitParam::Fixed(value) => (OPERATION_PARAM_FIXED, *value),
+            CircuitParam::Index(index) => (OPERATION_PARAM_INDEX, *index as f64),
+        };
+        unsafe {
+            std::ptr::write(tags.add(i), tag);
+            std::ptr::write(values.add(i), value);
         }
     }
     0

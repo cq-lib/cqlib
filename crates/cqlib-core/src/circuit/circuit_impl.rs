@@ -920,7 +920,7 @@ impl Circuit {
 
     /// Returns whether `qubit` belongs to this circuit without materializing
     /// the ordered qubit list.
-    pub(crate) fn contains_qubit(&self, qubit: &Qubit) -> bool {
+    pub fn contains_qubit(&self, qubit: &Qubit) -> bool {
         self.qubits.contains(qubit)
     }
 
@@ -1746,80 +1746,192 @@ impl Circuit {
         )
     }
 
-    /// Appends an Ising XX coupling gate ($R_{XX}(\theta)$).
-    ///
-    /// $R_{XX}(\theta) = e^{-i\theta X \otimes X / 2}$
+    /// Appends a two-qubit Pauli XX rotation gate: $e^{-i\theta (X \otimes X) / 2}$.
+    pub fn pauli_rxx(
+        &mut self,
+        a: Qubit,
+        b: Qubit,
+        theta: impl Into<ParameterValue>,
+    ) -> Result<(), CircuitError> {
+        let params: SmallVec<[ParameterValue; 1]> = smallvec![theta.into()];
+        self.append(
+            Instruction::Standard(StandardGate::PauliRXX),
+            [a, b],
+            params,
+            None,
+        )
+    }
+
+    /// Appends a two-qubit Pauli XY rotation gate: $e^{-i\theta (X \otimes Y) / 2}$.
+    pub fn pauli_rxy(
+        &mut self,
+        a: Qubit,
+        b: Qubit,
+        theta: impl Into<ParameterValue>,
+    ) -> Result<(), CircuitError> {
+        let params: SmallVec<[ParameterValue; 1]> = smallvec![theta.into()];
+        self.append(
+            Instruction::Standard(StandardGate::PauliRXY),
+            [a, b],
+            params,
+            None,
+        )
+    }
+
+    /// Appends a two-qubit Pauli XZ rotation gate: $e^{-i\theta (X \otimes Z) / 2}$.
+    pub fn pauli_rxz(
+        &mut self,
+        a: Qubit,
+        b: Qubit,
+        theta: impl Into<ParameterValue>,
+    ) -> Result<(), CircuitError> {
+        let params: SmallVec<[ParameterValue; 1]> = smallvec![theta.into()];
+        self.append(
+            Instruction::Standard(StandardGate::PauliRXZ),
+            [a, b],
+            params,
+            None,
+        )
+    }
+
+    /// Appends a two-qubit Pauli YX rotation gate: $e^{-i\theta (Y \otimes X) / 2}$.
+    pub fn pauli_ryx(
+        &mut self,
+        a: Qubit,
+        b: Qubit,
+        theta: impl Into<ParameterValue>,
+    ) -> Result<(), CircuitError> {
+        let params: SmallVec<[ParameterValue; 1]> = smallvec![theta.into()];
+        self.append(
+            Instruction::Standard(StandardGate::PauliRYX),
+            [a, b],
+            params,
+            None,
+        )
+    }
+
+    /// Appends a two-qubit Pauli YY rotation gate: $e^{-i\theta (Y \otimes Y) / 2}$.
+    pub fn pauli_ryy(
+        &mut self,
+        a: Qubit,
+        b: Qubit,
+        theta: impl Into<ParameterValue>,
+    ) -> Result<(), CircuitError> {
+        let params: SmallVec<[ParameterValue; 1]> = smallvec![theta.into()];
+        self.append(
+            Instruction::Standard(StandardGate::PauliRYY),
+            [a, b],
+            params,
+            None,
+        )
+    }
+
+    /// Appends a two-qubit Pauli YZ rotation gate: $e^{-i\theta (Y \otimes Z) / 2}$.
+    pub fn pauli_ryz(
+        &mut self,
+        a: Qubit,
+        b: Qubit,
+        theta: impl Into<ParameterValue>,
+    ) -> Result<(), CircuitError> {
+        let params: SmallVec<[ParameterValue; 1]> = smallvec![theta.into()];
+        self.append(
+            Instruction::Standard(StandardGate::PauliRYZ),
+            [a, b],
+            params,
+            None,
+        )
+    }
+
+    /// Appends a two-qubit Pauli ZX rotation gate: $e^{-i\theta (Z \otimes X) / 2}$.
+    pub fn pauli_rzx(
+        &mut self,
+        a: Qubit,
+        b: Qubit,
+        theta: impl Into<ParameterValue>,
+    ) -> Result<(), CircuitError> {
+        let params: SmallVec<[ParameterValue; 1]> = smallvec![theta.into()];
+        self.append(
+            Instruction::Standard(StandardGate::PauliRZX),
+            [a, b],
+            params,
+            None,
+        )
+    }
+
+    /// Appends a two-qubit Pauli ZY rotation gate: $e^{-i\theta (Z \otimes Y) / 2}$.
+    pub fn pauli_rzy(
+        &mut self,
+        a: Qubit,
+        b: Qubit,
+        theta: impl Into<ParameterValue>,
+    ) -> Result<(), CircuitError> {
+        let params: SmallVec<[ParameterValue; 1]> = smallvec![theta.into()];
+        self.append(
+            Instruction::Standard(StandardGate::PauliRZY),
+            [a, b],
+            params,
+            None,
+        )
+    }
+
+    /// Appends a two-qubit Pauli ZZ rotation gate: $e^{-i\theta (Z \otimes Z) / 2}$.
+    pub fn pauli_rzz(
+        &mut self,
+        a: Qubit,
+        b: Qubit,
+        theta: impl Into<ParameterValue>,
+    ) -> Result<(), CircuitError> {
+        let params: SmallVec<[ParameterValue; 1]> = smallvec![theta.into()];
+        self.append(
+            Instruction::Standard(StandardGate::PauliRZZ),
+            [a, b],
+            params,
+            None,
+        )
+    }
+
+    /// Legacy alias for [`Circuit::pauli_rxx`].
+    #[deprecated(since = "0.1.0-beta.7", note = "Use `Circuit::pauli_rxx` instead")]
     pub fn rxx(
         &mut self,
         a: Qubit,
         b: Qubit,
         theta: impl Into<ParameterValue>,
     ) -> Result<(), CircuitError> {
-        let params: SmallVec<[ParameterValue; 1]> = smallvec![theta.into()];
-
-        self.append(
-            Instruction::Standard(StandardGate::RXX),
-            [a, b],
-            params,
-            None,
-        )
+        self.pauli_rxx(a, b, theta)
     }
 
-    /// Appends an Ising YY coupling gate ($R_{YY}(\theta)$).
-    ///
-    /// $R_{YY}(\theta) = e^{-i\theta Y \otimes Y / 2}$
+    /// Legacy alias for [`Circuit::pauli_ryy`].
+    #[deprecated(since = "0.1.0-beta.7", note = "Use `Circuit::pauli_ryy` instead")]
     pub fn ryy(
         &mut self,
         a: Qubit,
         b: Qubit,
         theta: impl Into<ParameterValue>,
     ) -> Result<(), CircuitError> {
-        let params: SmallVec<[ParameterValue; 1]> = smallvec![theta.into()];
-
-        self.append(
-            Instruction::Standard(StandardGate::RYY),
-            [a, b],
-            params,
-            None,
-        )
+        self.pauli_ryy(a, b, theta)
     }
 
-    /// Appends an Ising ZZ coupling gate ($R_{ZZ}(\theta)$).
-    ///
-    /// $R_{ZZ}(\theta) = e^{-i\theta Z \otimes Z / 2}$
+    /// Legacy alias for [`Circuit::pauli_rzz`].
+    #[deprecated(since = "0.1.0-beta.7", note = "Use `Circuit::pauli_rzz` instead")]
     pub fn rzz(
         &mut self,
         a: Qubit,
         b: Qubit,
         theta: impl Into<ParameterValue>,
     ) -> Result<(), CircuitError> {
-        let params: SmallVec<[ParameterValue; 1]> = smallvec![theta.into()];
-
-        self.append(
-            Instruction::Standard(StandardGate::RZZ),
-            [a, b],
-            params,
-            None,
-        )
+        self.pauli_rzz(a, b, theta)
     }
 
-    /// Appends an Ising ZX coupling gate ($R_{ZX}(\theta)$).
-    ///
-    /// $R_{ZX}(\theta) = e^{-i\theta Z \otimes X / 2}$
+    /// Legacy alias for [`Circuit::pauli_rzx`].
+    #[deprecated(since = "0.1.0-beta.7", note = "Use `Circuit::pauli_rzx` instead")]
     pub fn rzx(
         &mut self,
         a: Qubit,
         b: Qubit,
         theta: impl Into<ParameterValue>,
     ) -> Result<(), CircuitError> {
-        let params: SmallVec<[ParameterValue; 1]> = smallvec![theta.into()];
-
-        self.append(
-            Instruction::Standard(StandardGate::RZX),
-            [a, b],
-            params,
-            None,
-        )
+        self.pauli_rzx(a, b, theta)
     }
 
     /// Appends a Controlled-RX gate (CRX).

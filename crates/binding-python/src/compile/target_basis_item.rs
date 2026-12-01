@@ -37,10 +37,10 @@ pub enum PyTargetBasisItem {
 
 impl PyTargetBasisItem {
     /// Converts the item into a core instruction.
-    pub(crate) fn into_instruction(self) -> PyResult<Instruction> {
+    pub(crate) fn into_instruction(self, py: Python<'_>) -> PyResult<Instruction> {
         match self {
             Self::Instruction(instruction) => Ok(instruction.inner),
-            Self::Name(name) => standard_gate_from_name(&name)
+            Self::Name(name) => standard_gate_from_name(py, &name)?
                 .map(Instruction::Standard)
                 .ok_or_else(|| {
                     CompilerConfigError::new_err(format!(

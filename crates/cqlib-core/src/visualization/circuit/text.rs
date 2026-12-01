@@ -455,8 +455,7 @@ fn draw_operation(
                 return;
             }
 
-            let mark_targets =
-                op.label == "UNITARY" || matches!(op.label.as_str(), "RXX" | "RYY" | "RZX" | "RZZ");
+            let mark_targets = op.label == "UNITARY" || op.is_pauli_rotation_span();
             if op.span_box || mark_targets {
                 draw_span_box(lines, &op.lanes, &label, mark_targets);
                 return;

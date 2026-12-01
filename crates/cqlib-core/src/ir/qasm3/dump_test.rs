@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 
 use super::*;
-use crate::circuit::gate::{ClassicalDataOp, Instruction};
+use crate::circuit::gate::{ClassicalDataOp, Instruction, UnitaryGate};
 use crate::circuit::{
     Circuit, ClassicalExpr, ClassicalType, Parameter, ParameterValue, Qubit, StandardGate,
 };
@@ -19,6 +19,7 @@ use crate::ir::qasm3::load::Qasm3ParseError;
 use crate::ir::{qasm3_load, qasm3_loads, qcis_loads};
 use std::error::Error;
 use std::fs;
+use std::iter::empty;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -163,10 +164,10 @@ fn dumps_ising_gate_definitions_and_keeps_call_names() {
     let q0 = Qubit::new(0);
     let q1 = Qubit::new(1);
     let mut circuit = Circuit::new(2);
-    circuit.rxx(q0, q1, 0.1).unwrap();
-    circuit.ryy(q0, q1, 0.2).unwrap();
-    circuit.rzz(q0, q1, 0.3).unwrap();
-    circuit.rzx(q0, q1, 0.4).unwrap();
+    circuit.pauli_rxx(q0, q1, 0.1).unwrap();
+    circuit.pauli_ryy(q0, q1, 0.2).unwrap();
+    circuit.pauli_rzz(q0, q1, 0.3).unwrap();
+    circuit.pauli_rzx(q0, q1, 0.4).unwrap();
 
     let qasm = dumps(&circuit).unwrap();
 
@@ -194,10 +195,10 @@ rzx(0.4) q[0],q[1];
     assert_round_trip_standard_gates(
         &qasm,
         &[
-            StandardGate::RXX,
-            StandardGate::RYY,
-            StandardGate::RZZ,
-            StandardGate::RZX,
+            StandardGate::PauliRXX,
+            StandardGate::PauliRYY,
+            StandardGate::PauliRZZ,
+            StandardGate::PauliRZX,
         ],
     );
 }
@@ -911,4 +912,131 @@ fn unitary_definition_global_phase_round_trip() {
     for (actual, expected) in loaded.to_matrix(None).unwrap().iter().zip(expected.iter()) {
         assert!((actual - expected).norm() < 1e-12, "{output}");
     }
+}
+
+#[test]
+fn dumps_and_roundtrips_all_nine_pauli_rotations() {
+    let cases = [
+        (StandardGate::PauliRXX, "rxx"),
+        (StandardGate::PauliRXY, "paulirxy"),
+        (StandardGate::PauliRXZ, "paulirxz"),
+        (StandardGate::PauliRYX, "pauliryx"),
+        (StandardGate::PauliRYY, "ryy"),
+        (StandardGate::PauliRYZ, "pauliryz"),
+        (StandardGate::PauliRZX, "rzx"),
+        (StandardGate::PauliRZY, "paulirzy"),
+        (StandardGate::PauliRZZ, "rzz"),
+    ];
+
+    for (gate, export_name) in cases {
+        let mut circuit = Circuit::new(2);
+        let q0 = Qubit::new(0);
+        let q1 = Qubit::new(1);
+        circuit
+            .append(
+                Instruction::Standard(gate),
+                [q0, q1],
+                [ParameterValue::Fixed(0.37)],
+                None,
+            )
+            .unwrap();
+        circuit
+            .append(
+                Instruction::Standard(gate),
+                [q1, q0],
+                [ParameterValue::Fixed(-0.53)],
+                None,
+            )
+            .unwrap();
+
+        let qasm = dumps(&circuit).unwrap();
+        let decl = format!("gate {export_name}(");
+        assert_eq!(qasm.matches(&decl).count(), 1, "expected 1 decl:\n{qasm}");
+
+        let reloaded = qasm3_loads(&qasm).unwrap_or_else(|e| panic!("{export_name}: {e}\n{qasm}"));
+        assert_eq!(reloaded.operations().len(), 2);
+        assert_eq!(
+            reloaded.operations()[0].instruction,
+            Instruction::Standard(gate)
+        );
+        assert_eq!(
+            reloaded.operations()[1].instruction,
+            Instruction::Standard(gate)
+        );
+
+        let expected_mat = circuit.to_matrix(None).unwrap();
+        let actual_mat = reloaded.to_matrix(None).unwrap();
+        for (lhs, rhs) in expected_mat.iter().zip(actual_mat.iter()) {
+            assert!(
+                (lhs - rhs).norm() < 1e-10,
+                "{export_name}: matrix mismatch {lhs} vs {rhs}\n{qasm}"
+            );
+        }
+    }
+}
+
+#[test]
+fn dumps_extension_dependency_order_and_rejects_custom_conflicts() {
+    // Standalone XY2P / XY2M must emit X2P / X2M dependencies before themselves.
+    let mut xy_circuit = Circuit::new(1);
+    xy_circuit.xy2p(Qubit::new(0), 0.31).unwrap();
+    xy_circuit.xy2m(Qubit::new(0), -0.47).unwrap();
+    let xy_qasm = dumps(&xy_circuit).unwrap();
+    assert!(xy_qasm.find("gate x2p ").unwrap() < xy_qasm.find("gate xy2p(").unwrap());
+    assert!(xy_qasm.find("gate x2m ").unwrap() < xy_qasm.find("gate xy2m(").unwrap());
+    let xy_reloaded = qasm3_loads(&xy_qasm).unwrap();
+    for (lhs, rhs) in xy_circuit
+        .to_matrix(None)
+        .unwrap()
+        .iter()
+        .zip(xy_reloaded.to_matrix(None).unwrap().iter())
+    {
+        assert!((lhs - rhs).norm() < 1e-10, "{xy_qasm}");
+    }
+
+    // Direct conflict: StandardGate::PauliRXY + custom CircuitGate/UnitaryGate("paulirxy").
+    let mut inner = Circuit::new(1);
+    inner.x(Qubit::new(0)).unwrap();
+    let custom_rxy = inner.clone().to_gate("paulirxy").unwrap();
+    let unitary_rxy = UnitaryGate::new("paulirxy", 1, 0)
+        .with_circuit(Arc::new(FrozenCircuit::new(inner.clone())))
+        .unwrap();
+    for conflict_inst in [custom_rxy, Instruction::UnitaryGate(Box::new(unitary_rxy))] {
+        let mut direct_conflict = Circuit::new(2);
+        direct_conflict
+            .pauli_rxy(Qubit::new(0), Qubit::new(1), 0.25)
+            .unwrap();
+        direct_conflict
+            .append(conflict_inst, [Qubit::new(0)], empty(), None)
+            .unwrap();
+        assert!(matches!(
+            dumps(&direct_conflict),
+            Err(Qasm3DumpError::FormatError(msg)) if msg.contains("paulirxy")
+        ));
+    }
+
+    // Indirect dependency conflict: StandardGate::FSIM requires rxx + custom CircuitGate("rxx").
+    let custom_rxx = inner.to_gate("rxx").unwrap();
+    let mut indirect_conflict = Circuit::new(2);
+    indirect_conflict
+        .fsim(Qubit::new(0), Qubit::new(1), 0.2, 0.3)
+        .unwrap();
+    indirect_conflict
+        .append(custom_rxx, [Qubit::new(0)], empty(), None)
+        .unwrap();
+    assert!(matches!(
+        dumps(&indirect_conflict),
+        Err(Qasm3DumpError::FormatError(msg)) if msg.contains("rxx")
+    ));
+
+    // Input angle named like an emitted extension gate must be renamed by NameAllocator.
+    let mut param_collision = Circuit::new(2);
+    param_collision
+        .pauli_rxy(Qubit::new(0), Qubit::new(1), Parameter::symbol("paulirxy"))
+        .unwrap();
+    let param_qasm = dumps(&param_collision).unwrap();
+    assert!(
+        param_qasm.contains("input angle[64] paulirxy0;"),
+        "{param_qasm}"
+    );
 }

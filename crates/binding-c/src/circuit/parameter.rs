@@ -46,14 +46,24 @@ pub extern "C" fn param_free(ptr: *mut CParameter) {
 }
 
 /// Evaluate a parameter expression with bindings formatted as "name:value,name2:value2".
+/// Returns `NaN` on NULL input, invalid bindings, or unbound symbols.
 #[unsafe(no_mangle)]
 pub extern "C" fn param_evaluate(ptr: *const CParameter, bindings: *const c_char) -> f64 {
-    if ptr.is_null() {
-        return 0.0;
-    }
-    let bindings = parse_bindings(bindings);
-    let refs = bindings.as_ref().map(binding_refs);
-    unsafe { (*ptr).inner.evaluate(&refs).unwrap_or(0.0) }
+    crate::error::catch_ffi_f64(|| {
+        if ptr.is_null() {
+            return f64::NAN;
+        }
+        let bindings = if bindings.is_null() {
+            None
+        } else {
+            match parse_bindings(bindings) {
+                Some(map) => Some(map),
+                None => return f64::NAN,
+            }
+        };
+        let refs = bindings.as_ref().map(binding_refs);
+        unsafe { (*ptr).inner.evaluate(&refs).unwrap_or(f64::NAN) }
+    })
 }
 
 /// Return a new circuit with matching symbolic parameters assigned.
@@ -323,15 +333,18 @@ pub extern "C" fn param_symbols(a: *const CParameter, out: *mut *mut c_char, len
     if symbols.is_empty() {
         return 0;
     }
-    if out.is_null() {
-        return -1;
+    if let Err(code) = crate::error::validate_out_buffer(out, symbols.len()) {
+        return code;
     }
-    let slice = unsafe { std::slice::from_raw_parts_mut(out, symbols.len()) };
-    for (slot, symbol) in slice.iter_mut().zip(symbols.iter()) {
+    let mut built = Vec::with_capacity(symbols.len());
+    for symbol in &symbols {
         match CString::new(symbol.as_str()) {
-            Ok(text) => *slot = text.into_raw(),
+            Ok(text) => built.push(text),
             Err(_) => return -3,
         }
+    }
+    for (i, text) in built.into_iter().enumerate() {
+        unsafe { std::ptr::write(out.add(i), text.into_raw()) };
     }
     0
 }
@@ -456,23 +469,32 @@ pub extern "C" fn param_substitute_many(
     values: *const *const CParameter,
     len: usize,
 ) -> *mut CParameter {
-    if a.is_null() {
-        return std::ptr::null_mut();
-    }
-    let mut bindings: HashMap<String, Parameter> = HashMap::with_capacity(len);
-    for i in 0..len {
-        let name = unsafe { *names.add(i) };
-        let value = unsafe { *values.add(i) };
-        if name.is_null() || value.is_null() {
+    crate::error::catch_ffi_ptr(|| {
+        if a.is_null() {
             return std::ptr::null_mut();
         }
-        let name = match unsafe { CStr::from_ptr(name) }.to_str() {
-            Ok(name) => name.to_string(),
-            Err(_) => return std::ptr::null_mut(),
+        let Ok(name_slice) = (unsafe { crate::error::checked_slice(names, len) }) else {
+            return std::ptr::null_mut();
         };
-        bindings.insert(name, unsafe { (*value).inner.clone() });
-    }
-    box_param(unsafe { (*a).inner.substitute_many(&bindings) })
+        let Ok(value_slice) = (unsafe { crate::error::checked_slice(values, len) }) else {
+            return std::ptr::null_mut();
+        };
+        let mut bindings: HashMap<String, Parameter> = HashMap::new();
+        if bindings.try_reserve(len).is_err() {
+            return std::ptr::null_mut();
+        }
+        for (&name, &value) in name_slice.iter().zip(value_slice.iter()) {
+            if name.is_null() || value.is_null() {
+                return std::ptr::null_mut();
+            }
+            let name = match unsafe { CStr::from_ptr(name) }.to_str() {
+                Ok(name) => name.to_string(),
+                Err(_) => return std::ptr::null_mut(),
+            };
+            bindings.insert(name, unsafe { (*value).inner.clone() });
+        }
+        box_param(unsafe { (*a).inner.substitute_many(&bindings) })
+    })
 }
 
 /// Return the symbolic partial derivative with respect to `var`, or NULL

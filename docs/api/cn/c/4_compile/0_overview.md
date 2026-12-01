@@ -6,7 +6,7 @@
 
 ## 概念关系
 
-- `compile` 按值接收 `CompileConfigC`：`mode` 选择普通或增强模式，`target` 选择编译目标；非 `Logical` 目标按逻辑编译处理。
+- `compile` 按值接收 `CompileConfigC`：`mode` 选择普通或增强模式，`target` 仅支持 `COMPILE_TARGET_LOGICAL`（其他目标值返回 `NULL`；请改用 `compile_with_basis`、`compile_with_device` / `compile_with_device_and_policy` 或 `compile_with_topology_basis`）。
 - `compile_with_device` 是设备目标入口：线路在设备拓扑上路由，并降级到设备的有序原生门集，使结果线路始终被该设备接受；可选的初始布局与随机种子控制映射过程。
 - `CCompileResult` 承载优化后的线路（深拷贝取出）、整体变更标记、编译模式与逐步骤报告；设备目标编译额外记录初始与最终布局（`CLayout`，见 [Layout](../2_device/3_layout.md)）。
 
@@ -45,12 +45,12 @@ typedef struct CompileConfigC {
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
 | `mode` | `uint8_t` | 编译模式，取 `COMPILE_MODE_*` 之一。 |
-| `target` | `uint8_t` | 编译目标，取 `COMPILE_TARGET_*` 之一；`Logical` 目标只读取 `mode`。 |
-| `allow_dirty_ancilla` | `uint8_t` | 保留字段（资源策略标志），当前不参与编译。 |
-| `allow_clean_ancilla` | `uint8_t` | 保留字段（资源策略标志），当前不参与编译。 |
+| `target` | `uint8_t` | 编译目标，取 `COMPILE_TARGET_*` 之一；`compile`、`compile_with_policy`、`compiler_workflow_new` 和 `compiler_workflow_new_with_policy` 仅接受 `COMPILE_TARGET_LOGICAL`，其余目标值返回 `NULL`。 |
+| `allow_dirty_ancilla` | `uint8_t` | ABI 保留字段（当前忽略；请向 `*_with_policy` / `*_with_basis` / `*_with_device*` / `*_with_topology_basis` 传入 `CResourcePolicy*`）。 |
+| `allow_clean_ancilla` | `uint8_t` | ABI 保留字段（当前忽略；请通过 `CResourcePolicy*` 配置）。 |
 | `_reserved[4]` | `uint8_t[4]` | 填充字段，保持结构体布局稳定，勿写入非零值。 |
 
-`Logical` 目标只使用 `mode`；其余目标值按逻辑编译处理。全部字段保留在结构体中以便后续无 ABI 破坏地扩展。
+非 `COMPILE_TARGET_LOGICAL` 目标请使用对应的显式入口（`compile_with_basis`、`compile_with_device*`、`compile_with_topology_basis` 及 `compiler_workflow_new_with_*`）。全部字段保留在结构体中以便维持 ABI 布局稳定。
 
 ---
 

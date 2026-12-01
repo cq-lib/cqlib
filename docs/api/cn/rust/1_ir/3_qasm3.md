@@ -154,7 +154,7 @@ let q0 = Qubit::new(0);
 let q1 = Qubit::new(1);
 let mut circuit = Circuit::new(2);
 circuit.x2p(q0).unwrap();
-circuit.rzz(q0, q1, 0.25).unwrap();
+circuit.pauli_rzz(q0, q1, 0.25).unwrap();
 
 let qasm = qasm3_dumps(&circuit).unwrap();
 assert!(qasm.contains("gate x2p q { rx(pi/2) q; }"));

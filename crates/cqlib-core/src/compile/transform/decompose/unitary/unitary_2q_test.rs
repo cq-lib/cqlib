@@ -65,10 +65,14 @@ fn weyl_boundary_all_backends_preserve_phase_and_qubit_order() {
                                 TwoQubitUnitaryDecomposeBasis::Cx => gate == StandardGate::CX,
                                 TwoQubitUnitaryDecomposeBasis::Cy => gate == StandardGate::CY,
                                 TwoQubitUnitaryDecomposeBasis::Cz => gate == StandardGate::CZ,
-                                TwoQubitUnitaryDecomposeBasis::Rzz => gate == StandardGate::RZZ,
+                                TwoQubitUnitaryDecomposeBasis::Rzz => {
+                                    gate == StandardGate::PauliRZZ
+                                }
                                 TwoQubitUnitaryDecomposeBasis::PauliRotations => matches!(
                                     gate,
-                                    StandardGate::RXX | StandardGate::RYY | StandardGate::RZZ
+                                    StandardGate::PauliRXX
+                                        | StandardGate::PauliRYY
+                                        | StandardGate::PauliRZZ
                                 ),
                             }
                         })
@@ -93,7 +97,7 @@ fn count_cx(candidate: &super::unitary_2q::TwoQubitSynthesisCandidate) -> usize 
 
 #[test]
 fn selected_boundary_inexact_candidate_falls_back_to_higher_cx_template() {
-    let matrix = StandardGate::RXX.matrix(&[0.23]).unwrap().into_owned();
+    let matrix = StandardGate::PauliRXX.matrix(&[0.23]).unwrap().into_owned();
     let qubits = [Qubit::new(0), Qubit::new(1)];
     let target = TwoQubitSynthesisTarget::from_standard_gates(
         vec![StandardGate::U],
@@ -143,7 +147,7 @@ fn local_cleanup_scoring_agrees_for_primary_cx_and_pauli_fallbacks() {
         plan_cx_family_fallbacks_from_kak, plan_pauli_fallback_from_kak,
         target_aware_cost_of_value_operations,
     };
-    let matrix = StandardGate::RXX.matrix(&[0.23]).unwrap().into_owned();
+    let matrix = StandardGate::PauliRXX.matrix(&[0.23]).unwrap().into_owned();
     let qubits = [Qubit::new(1), Qubit::new(0)];
     let target = TwoQubitSynthesisTarget::from_standard_gates(
         vec![StandardGate::RZ, StandardGate::X2P],

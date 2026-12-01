@@ -362,7 +362,7 @@ pub extern "C" fn density_matrix_apply_ccx(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn density_matrix_apply_rxx(
+pub extern "C" fn density_matrix_apply_pauli_rxx(
     ptr: *mut CDensityMatrix,
     q0: u32,
     q1: u32,
@@ -371,9 +371,125 @@ pub extern "C" fn density_matrix_apply_rxx(
     if !theta.is_finite() {
         return CqlibError::InvalidParam as i32;
     }
-    apply_two(ptr, q0, q1, |dm, a, b| dm.apply_rxx(a, b, theta))
+    apply_two(ptr, q0, q1, |dm, a, b| dm.apply_pauli_rxx(a, b, theta))
 }
 
+#[unsafe(no_mangle)]
+pub extern "C" fn density_matrix_apply_pauli_rxy(
+    ptr: *mut CDensityMatrix,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    if !theta.is_finite() {
+        return CqlibError::InvalidParam as i32;
+    }
+    apply_two(ptr, q0, q1, |dm, a, b| dm.apply_pauli_rxy(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn density_matrix_apply_pauli_rxz(
+    ptr: *mut CDensityMatrix,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    if !theta.is_finite() {
+        return CqlibError::InvalidParam as i32;
+    }
+    apply_two(ptr, q0, q1, |dm, a, b| dm.apply_pauli_rxz(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn density_matrix_apply_pauli_ryx(
+    ptr: *mut CDensityMatrix,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    if !theta.is_finite() {
+        return CqlibError::InvalidParam as i32;
+    }
+    apply_two(ptr, q0, q1, |dm, a, b| dm.apply_pauli_ryx(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn density_matrix_apply_pauli_ryy(
+    ptr: *mut CDensityMatrix,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    if !theta.is_finite() {
+        return CqlibError::InvalidParam as i32;
+    }
+    apply_two(ptr, q0, q1, |dm, a, b| dm.apply_pauli_ryy(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn density_matrix_apply_pauli_ryz(
+    ptr: *mut CDensityMatrix,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    if !theta.is_finite() {
+        return CqlibError::InvalidParam as i32;
+    }
+    apply_two(ptr, q0, q1, |dm, a, b| dm.apply_pauli_ryz(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn density_matrix_apply_pauli_rzx(
+    ptr: *mut CDensityMatrix,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    if !theta.is_finite() {
+        return CqlibError::InvalidParam as i32;
+    }
+    apply_two(ptr, q0, q1, |dm, a, b| dm.apply_pauli_rzx(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn density_matrix_apply_pauli_rzy(
+    ptr: *mut CDensityMatrix,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    if !theta.is_finite() {
+        return CqlibError::InvalidParam as i32;
+    }
+    apply_two(ptr, q0, q1, |dm, a, b| dm.apply_pauli_rzy(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn density_matrix_apply_pauli_rzz(
+    ptr: *mut CDensityMatrix,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    if !theta.is_finite() {
+        return CqlibError::InvalidParam as i32;
+    }
+    apply_two(ptr, q0, q1, |dm, a, b| dm.apply_pauli_rzz(a, b, theta))
+}
+
+#[deprecated(note = "Use density_matrix_apply_pauli_rxx instead")]
+#[unsafe(no_mangle)]
+pub extern "C" fn density_matrix_apply_rxx(
+    ptr: *mut CDensityMatrix,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    density_matrix_apply_pauli_rxx(ptr, q0, q1, theta)
+}
+
+#[deprecated(note = "Use density_matrix_apply_pauli_ryy instead")]
 #[unsafe(no_mangle)]
 pub extern "C" fn density_matrix_apply_ryy(
     ptr: *mut CDensityMatrix,
@@ -381,12 +497,10 @@ pub extern "C" fn density_matrix_apply_ryy(
     q1: u32,
     theta: f64,
 ) -> i32 {
-    if !theta.is_finite() {
-        return CqlibError::InvalidParam as i32;
-    }
-    apply_two(ptr, q0, q1, |dm, a, b| dm.apply_ryy(a, b, theta))
+    density_matrix_apply_pauli_ryy(ptr, q0, q1, theta)
 }
 
+#[deprecated(note = "Use density_matrix_apply_pauli_rzz instead")]
 #[unsafe(no_mangle)]
 pub extern "C" fn density_matrix_apply_rzz(
     ptr: *mut CDensityMatrix,
@@ -394,12 +508,10 @@ pub extern "C" fn density_matrix_apply_rzz(
     q1: u32,
     theta: f64,
 ) -> i32 {
-    if !theta.is_finite() {
-        return CqlibError::InvalidParam as i32;
-    }
-    apply_two(ptr, q0, q1, |dm, a, b| dm.apply_rzz(a, b, theta))
+    density_matrix_apply_pauli_rzz(ptr, q0, q1, theta)
 }
 
+#[deprecated(note = "Use density_matrix_apply_pauli_rzx instead")]
 #[unsafe(no_mangle)]
 pub extern "C" fn density_matrix_apply_rzx(
     ptr: *mut CDensityMatrix,
@@ -407,10 +519,7 @@ pub extern "C" fn density_matrix_apply_rzx(
     q1: u32,
     theta: f64,
 ) -> i32 {
-    if !theta.is_finite() {
-        return CqlibError::InvalidParam as i32;
-    }
-    apply_two(ptr, q0, q1, |dm, a, b| dm.apply_rzx(a, b, theta))
+    density_matrix_apply_pauli_rzx(ptr, q0, q1, theta)
 }
 
 #[unsafe(no_mangle)]
@@ -588,33 +697,54 @@ pub extern "C" fn density_matrix_apply_kraus(
     qubits: *const u32,
     num_target_qubits: usize,
 ) -> i32 {
-    if ptr.is_null() || ops.is_null() || qubits.is_null() {
-        return CqlibError::NullPtr as i32;
-    }
-    if num_ops == 0 || op_dim == 0 || num_target_qubits == 0 {
-        return CqlibError::InvalidParam as i32;
-    }
-    let wrapper = unsafe { &mut *ptr };
-    let qs = unsafe { std::slice::from_raw_parts(qubits, num_target_qubits) };
-    let targets: Result<Vec<usize>, i32> = qs
-        .iter()
-        .map(|&q| check_qubit(wrapper.inner.num_qubits, q))
-        .collect();
-    let targets = match targets {
-        Ok(t) => t,
-        Err(code) => return code,
-    };
-    let expected_len = op_dim * op_dim;
-    let ops_slice = unsafe { std::slice::from_raw_parts(ops, num_ops * expected_len) };
-    let mut operators: Vec<Vec<Complex64>> = Vec::with_capacity(num_ops);
-    for chunk in ops_slice.chunks_exact(expected_len) {
-        operators.push(chunk.to_vec());
-    }
-    wrapper
-        .inner
-        .apply_kraus(&operators, &targets)
-        .map_err(map_err)
-        .map_or_else(|e| e, |_| 0)
+    crate::error::catch_ffi_i32(CqlibError::SimulationError as i32, || {
+        if ptr.is_null() || ops.is_null() || qubits.is_null() {
+            return CqlibError::NullPtr as i32;
+        }
+        if num_ops == 0 || op_dim == 0 || num_target_qubits == 0 {
+            return CqlibError::InvalidParam as i32;
+        }
+        let expected_dim = num_target_qubits
+            .try_into()
+            .ok()
+            .and_then(|shift: u32| 1usize.checked_shl(shift));
+        if expected_dim != Some(op_dim) {
+            return CqlibError::InvalidParam as i32;
+        }
+        let wrapper = unsafe { &mut *ptr };
+        let qs = match unsafe { crate::error::checked_slice(qubits, num_target_qubits) } {
+            Ok(slice) => slice,
+            Err(code) => return code,
+        };
+        let targets: Result<Vec<usize>, i32> = qs
+            .iter()
+            .map(|&q| check_qubit(wrapper.inner.num_qubits, q))
+            .collect();
+        let targets = match targets {
+            Ok(t) => t,
+            Err(code) => return code,
+        };
+        let Some(expected_len) = op_dim.checked_mul(op_dim) else {
+            return CqlibError::InvalidParam as i32;
+        };
+        let ops_slice =
+            match unsafe { crate::error::checked_mul3_slice(ops, num_ops, op_dim, op_dim) } {
+                Ok(slice) => slice,
+                Err(code) => return code,
+            };
+        let mut operators: Vec<Vec<Complex64>> = Vec::new();
+        if operators.try_reserve_exact(num_ops).is_err() {
+            return CqlibError::InvalidParam as i32;
+        }
+        for chunk in ops_slice.chunks_exact(expected_len) {
+            operators.push(chunk.to_vec());
+        }
+        wrapper
+            .inner
+            .apply_kraus(&operators, &targets)
+            .map_err(map_err)
+            .map_or_else(|e| e, |_| 0)
+    })
 }
 
 /// Compute the partial trace, keeping `keep_qubits`. Returns a new

@@ -146,10 +146,9 @@ pub extern "C" fn device_from_edges(
         Ok(s) => s,
         Err(_) => return std::ptr::null_mut(),
     };
-    let raw = if num_edges == 0 {
-        &[]
-    } else {
-        unsafe { std::slice::from_raw_parts(edges, num_edges * 2) }
+    let raw = match unsafe { crate::error::checked_mul_slice(edges, num_edges, 2) } {
+        Ok(slice) => slice,
+        Err(_) => return std::ptr::null_mut(),
     };
     let pairs: Vec<(u32, u32)> = raw.chunks_exact(2).map(|c| (c[0], c[1])).collect();
     boxed_device(Device::from_edges(name, num_qubits, &pairs))
@@ -395,12 +394,14 @@ pub extern "C" fn topology_add_couplings(
     if ptr.is_null() || (num_edges > 0 && edges.is_null()) {
         return CqlibError::NullPtr as i32;
     }
-    let raw = if num_edges == 0 {
-        &[]
-    } else {
-        unsafe { std::slice::from_raw_parts(edges, num_edges * 2) }
+    let raw = match unsafe { crate::error::checked_mul_slice(edges, num_edges, 2) } {
+        Ok(slice) => slice,
+        Err(code) => return code,
     };
-    let mut couplings = Vec::with_capacity(num_edges);
+    let mut couplings = Vec::new();
+    if couplings.try_reserve_exact(num_edges).is_err() {
+        return CqlibError::InvalidParam as i32;
+    }
     for (i, chunk) in raw.chunks_exact(2).enumerate() {
         let name = if names.is_null() {
             String::new()
@@ -443,10 +444,9 @@ pub extern "C" fn topology_remove_couplings(
     if ptr.is_null() || (num_edges > 0 && edges.is_null()) {
         return CqlibError::NullPtr as i32;
     }
-    let raw = if num_edges == 0 {
-        &[]
-    } else {
-        unsafe { std::slice::from_raw_parts(edges, num_edges * 2) }
+    let raw = match unsafe { crate::error::checked_mul_slice(edges, num_edges, 2) } {
+        Ok(slice) => slice,
+        Err(code) => return code,
     };
     let pairs: Vec<(PhysicalQubit, PhysicalQubit)> = raw
         .chunks_exact(2)

@@ -15,6 +15,7 @@ use crate::circuit::Qubit;
 use crate::circuit::circuit_param::ParameterValue;
 use crate::circuit::parameter::Parameter;
 use crate::circuit::{Circuit, ClassicalExpr, ClassicalType};
+use crate::ir::qcis::load::loads;
 use std::error::Error;
 use std::fs;
 use std::path::PathBuf;
@@ -384,4 +385,68 @@ RZ Q0 0.5 + theta
 RXY Q1 theta phi
 "#;
     assert_eq!(qcis, expected);
+}
+
+#[test]
+fn test_dump_all_nine_pauli_rotations_and_matrix_roundtrip() {
+    let mut c = Circuit::new(2);
+    let q0 = Qubit::new(0);
+    let q1 = Qubit::new(1);
+
+    c.pauli_rxx(q0, q1, 0.31).unwrap();
+    c.pauli_rxy(q1, q0, -0.42).unwrap();
+    c.pauli_rxz(q0, q1, FRAC_PI_2).unwrap();
+    c.pauli_ryx(q1, q0, 0.53).unwrap();
+    c.pauli_ryy(q0, q1, -0.64).unwrap();
+    c.pauli_ryz(q1, q0, 0.75).unwrap();
+    c.pauli_rzx(q0, q1, -0.86).unwrap();
+    c.pauli_rzy(q1, q0, 0.97).unwrap();
+    c.pauli_rzz(q0, q1, -FRAC_PI_4).unwrap();
+    c.rxy(q0, 0.25, 0.5).unwrap();
+    c.delay(q1, ParameterValue::Fixed(10.0)).unwrap();
+
+    let qcis = dumps(&c).unwrap();
+    let expected = "\
+PAULIRXX Q0 Q1 0.31
+PAULIRXY Q1 Q0 -0.42
+PAULIRXZ Q0 Q1 pi/2
+PAULIRYX Q1 Q0 0.53
+PAULIRYY Q0 Q1 -0.64
+PAULIRYZ Q1 Q0 0.75
+PAULIRZX Q0 Q1 -0.86
+PAULIRZY Q1 Q0 0.97
+PAULIRZZ Q0 Q1 -pi/4
+RXY Q0 0.25 0.5
+I Q1 10
+";
+    assert_eq!(qcis, expected);
+
+    // Strip delay and verify exact 4x4 matrix roundtrip for all 9 Pauli rotations + RXY.
+    let unitary_only = qcis
+        .lines()
+        .filter(|line| !line.starts_with("I "))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let mut ref_circuit = Circuit::new(2);
+    ref_circuit.pauli_rxx(q0, q1, 0.31).unwrap();
+    ref_circuit.pauli_rxy(q1, q0, -0.42).unwrap();
+    ref_circuit.pauli_rxz(q0, q1, FRAC_PI_2).unwrap();
+    ref_circuit.pauli_ryx(q1, q0, 0.53).unwrap();
+    ref_circuit.pauli_ryy(q0, q1, -0.64).unwrap();
+    ref_circuit.pauli_ryz(q1, q0, 0.75).unwrap();
+    ref_circuit.pauli_rzx(q0, q1, -0.86).unwrap();
+    ref_circuit.pauli_rzy(q1, q0, 0.97).unwrap();
+    ref_circuit.pauli_rzz(q0, q1, -FRAC_PI_4).unwrap();
+    ref_circuit.rxy(q0, 0.25, 0.5).unwrap();
+
+    let reloaded = loads(&unitary_only).unwrap();
+    let expected_mat = ref_circuit.to_matrix(None).unwrap();
+    let actual_mat = reloaded.to_matrix(None).unwrap();
+    assert_eq!(expected_mat.dim(), actual_mat.dim());
+    for (lhs, rhs) in expected_mat.iter().zip(actual_mat.iter()) {
+        assert!(
+            (lhs - rhs).norm() < 1e-9,
+            "matrix mismatch after QCIS roundtrip: {lhs} vs {rhs}"
+        );
+    }
 }

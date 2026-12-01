@@ -63,7 +63,7 @@ c = Circuit(3)
 c.h(0)
 c.cx(0, 1)
 c.cx(1, 2)
-c.rzz(0, 2, 0.5)
+c.pauli_rzz(0, 2, 0.5)
 
 names = []
 for op in c.operations:
@@ -255,4 +255,3 @@ c.validate()
 - [控制流](5_control_flow.md)：使用测量结果、经典变量和结构化控制流构造动态线路。
 - [中间表示](../1_ir/0_overview.md)：掌握 Circuit 与 IR 之间的双向转换流程。
 - [QCIS 支持](../1_ir/1_qcis.md)：将 Cqlib 线路导出为 QCIS 指令或从 QCIS 文件加载线路。
-

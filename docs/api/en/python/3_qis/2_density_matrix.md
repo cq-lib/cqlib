@@ -159,10 +159,15 @@ All gate application and state rewriting methods modify the current state in pla
 - `apply_cry(control, target, theta)`: controlled RY gate.
 - `apply_crz(control, target, theta)`: controlled RZ gate.
 - `apply_swap(q0, q1)`: SWAP gate.
-- `apply_rxx(q0, q1, theta)`: RXX (Ising XX) gate.
-- `apply_ryy(q0, q1, theta)`: RYY (Ising YY) gate.
-- `apply_rzz(q0, q1, theta)`: RZZ (Ising ZZ) gate.
-- `apply_rzx(q0, q1, theta)`: RZX gate.
+- `apply_pauli_rxx(q0, q1, theta)`: `PauliRXX` (`exp(-i θ X⊗X / 2)`) gate.
+- `apply_pauli_rxy(q0, q1, theta)`: `PauliRXY` (`exp(-i θ X⊗Y / 2)`) gate.
+- `apply_pauli_rxz(q0, q1, theta)`: `PauliRXZ` (`exp(-i θ X⊗Z / 2)`) gate.
+- `apply_pauli_ryx(q0, q1, theta)`: `PauliRYX` (`exp(-i θ Y⊗X / 2)`) gate.
+- `apply_pauli_ryy(q0, q1, theta)`: `PauliRYY` (`exp(-i θ Y⊗Y / 2)`) gate.
+- `apply_pauli_ryz(q0, q1, theta)`: `PauliRYZ` (`exp(-i θ Y⊗Z / 2)`) gate.
+- `apply_pauli_rzx(q0, q1, theta)`: `PauliRZX` (`exp(-i θ Z⊗X / 2)`) gate.
+- `apply_pauli_rzy(q0, q1, theta)`: `PauliRZY` (`exp(-i θ Z⊗Y / 2)`) gate.
+- `apply_pauli_rzz(q0, q1, theta)`: `PauliRZZ` (`exp(-i θ Z⊗Z / 2)`) gate. (Legacy `apply_rxx`/`apply_ryy`/`apply_rzx`/`apply_rzz` remain as deprecated aliases.)
 - `apply_fsim(q0, q1, theta, phi)`: fermionic simulation gate, where `theta` is the iSWAP angle and `phi` is the controlled phase angle.
 - `apply_ccx(c0, c1, target)`: CCX (Toffoli) gate.
 

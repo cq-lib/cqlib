@@ -321,45 +321,7 @@ fn is_builtin_symbol(symbol: &str) -> bool {
 
 /// Maps a gate name string to its [`StandardGate`] variant.
 fn parse_gate_name(name: &str) -> Result<StandardGate, LowerError> {
-    match name {
-        "I" => Ok(StandardGate::I),
-        "H" => Ok(StandardGate::H),
-        "RX" => Ok(StandardGate::RX),
-        "RXX" => Ok(StandardGate::RXX),
-        "RXY" => Ok(StandardGate::RXY),
-        "RY" => Ok(StandardGate::RY),
-        "RYY" => Ok(StandardGate::RYY),
-        "RZ" => Ok(StandardGate::RZ),
-        "RZX" => Ok(StandardGate::RZX),
-        "RZZ" => Ok(StandardGate::RZZ),
-        "S" => Ok(StandardGate::S),
-        "SDG" => Ok(StandardGate::SDG),
-        "SWAP" => Ok(StandardGate::SWAP),
-        "T" => Ok(StandardGate::T),
-        "TDG" => Ok(StandardGate::TDG),
-        "U" => Ok(StandardGate::U),
-        "X" => Ok(StandardGate::X),
-        "XY" => Ok(StandardGate::XY),
-        "X2P" => Ok(StandardGate::X2P),
-        "X2M" => Ok(StandardGate::X2M),
-        "XY2P" => Ok(StandardGate::XY2P),
-        "XY2M" => Ok(StandardGate::XY2M),
-        "Y" => Ok(StandardGate::Y),
-        "Y2P" => Ok(StandardGate::Y2P),
-        "Y2M" => Ok(StandardGate::Y2M),
-        "Z" => Ok(StandardGate::Z),
-        "Phase" => Ok(StandardGate::Phase),
-        "GPhase" => Ok(StandardGate::GPhase),
-        "CX" => Ok(StandardGate::CX),
-        "CCX" => Ok(StandardGate::CCX),
-        "CY" => Ok(StandardGate::CY),
-        "CZ" => Ok(StandardGate::CZ),
-        "CRX" => Ok(StandardGate::CRX),
-        "CRY" => Ok(StandardGate::CRY),
-        "CRZ" => Ok(StandardGate::CRZ),
-        "FSIM" => Ok(StandardGate::FSIM),
-        _ => Err(LowerError::UnknownGate(name.to_string())),
-    }
+    StandardGate::from_name(name).ok_or_else(|| LowerError::UnknownGate(name.to_string()))
 }
 
 #[cfg(test)]

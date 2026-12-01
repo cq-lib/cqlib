@@ -116,7 +116,7 @@ impl PyTwoQubitBlockResynthesisConfig {
             .map(|basis| {
                 basis
                     .into_iter()
-                    .map(PyTargetBasisItem::into_instruction)
+                    .map(|item| item.into_instruction(py))
                     .collect::<PyResult<Vec<_>>>()
             })
             .transpose()?;

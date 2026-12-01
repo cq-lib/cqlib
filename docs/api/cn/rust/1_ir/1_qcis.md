@@ -75,7 +75,7 @@ QCIS 解析与导出仅支持原生门集：
 
 - 单比特门：`H`, `S`, `SD`, `T`, `TD`, `X`, `X2P`, `X2M`, `Y`, `Y2P`, `Y2M`, `Z`
 - 含参单比特门：`RX`, `RXY`, `RY`, `RZ`, `U`, `XY`, `XY2P`, `XY2M`, `PHASE`
-- 多比特门：`RXX`, `RYY`, `RZX`, `RZZ`, `SWAP`, `CX`, `CCX`, `CY`, `CZ`, `CRX`, `CRY`, `CRZ`, `FSIM`
+- 多比特门：`PAULIRXX`、`PAULIRXY`、`PAULIRXZ`、`PAULIRYX`、`PAULIRYY`、`PAULIRYZ`、`PAULIRZX`、`PAULIRZY`、`PAULIRZZ`（加载兼容旧别名 `RXX`、`RYY`、`RZX`、`RZZ`，导出统一为 `PAULIR*`）、`SWAP`、`CX`、`CCX`、`CY`、`CZ`、`CRX`、`CRY`、`CRZ`、`FSIM`
 
 除门之外，QCIS 文本还表示测量（`M`）、屏障（`B`）与延迟（`I Qn t`，`t` 为延迟刻度数，单位 0.5 ns，必须是非负整数）。
 

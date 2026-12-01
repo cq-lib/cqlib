@@ -35,7 +35,7 @@ from cqlib import Circuit
 c = Circuit(3)
 c.h(0)
 c.cx(0, 1)
-c.rzz(1, 2, 0.25)
+c.pauli_rzz(1, 2, 0.25)
 c.barrier([0, 1, 2])
 c.reset(2)
 ```

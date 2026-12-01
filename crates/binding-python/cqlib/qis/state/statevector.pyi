@@ -402,45 +402,56 @@ class Statevector:
         """
         ...
 
+    def apply_pauli_rxx(self, q0: int, q1: int, theta: float) -> None:
+        """Applies the PauliRXX(theta) gate: exp(-i * theta / 2 * (X ⊗ X))."""
+        ...
+
+    def apply_pauli_rxy(self, q0: int, q1: int, theta: float) -> None:
+        """Applies the PauliRXY(theta) gate: exp(-i * theta / 2 * (X ⊗ Y))."""
+        ...
+
+    def apply_pauli_rxz(self, q0: int, q1: int, theta: float) -> None:
+        """Applies the PauliRXZ(theta) gate: exp(-i * theta / 2 * (X ⊗ Z))."""
+        ...
+
+    def apply_pauli_ryx(self, q0: int, q1: int, theta: float) -> None:
+        """Applies the PauliRYX(theta) gate: exp(-i * theta / 2 * (Y ⊗ X))."""
+        ...
+
+    def apply_pauli_ryy(self, q0: int, q1: int, theta: float) -> None:
+        """Applies the PauliRYY(theta) gate: exp(-i * theta / 2 * (Y ⊗ Y))."""
+        ...
+
+    def apply_pauli_ryz(self, q0: int, q1: int, theta: float) -> None:
+        """Applies the PauliRYZ(theta) gate: exp(-i * theta / 2 * (Y ⊗ Z))."""
+        ...
+
+    def apply_pauli_rzx(self, q0: int, q1: int, theta: float) -> None:
+        """Applies the PauliRZX(theta) gate: exp(-i * theta / 2 * (Z ⊗ X))."""
+        ...
+
+    def apply_pauli_rzy(self, q0: int, q1: int, theta: float) -> None:
+        """Applies the PauliRZY(theta) gate: exp(-i * theta / 2 * (Z ⊗ Y))."""
+        ...
+
+    def apply_pauli_rzz(self, q0: int, q1: int, theta: float) -> None:
+        """Applies the PauliRZZ(theta) gate: exp(-i * theta / 2 * (Z ⊗ Z))."""
+        ...
+
     def apply_rxx(self, q0: int, q1: int, theta: float) -> None:
-        """Applies the RXX (Ising XX) gate.
-
-        Args:
-            q0: First qubit index
-            q1: Second qubit index
-            theta: Rotation angle
-
-        Raises:
-            IndexError: If either qubit index is out of bounds.
-            ValueError: If q0 and q1 are the same qubit.
-        """
+        """Deprecated: use :meth:`apply_pauli_rxx` instead."""
         ...
 
     def apply_ryy(self, q0: int, q1: int, theta: float) -> None:
-        """Applies the RYY (Ising YY) gate.
-
-        Raises:
-            IndexError: If either qubit index is out of bounds.
-            ValueError: If q0 and q1 are the same qubit.
-        """
+        """Deprecated: use :meth:`apply_pauli_ryy` instead."""
         ...
 
     def apply_rzz(self, q0: int, q1: int, theta: float) -> None:
-        """Applies the RZZ (Ising ZZ) gate.
-
-        Raises:
-            IndexError: If either qubit index is out of bounds.
-            ValueError: If q0 and q1 are the same qubit.
-        """
+        """Deprecated: use :meth:`apply_pauli_rzz` instead."""
         ...
 
     def apply_rzx(self, q0: int, q1: int, theta: float) -> None:
-        """Applies the RZX gate.
-
-        Raises:
-            IndexError: If either qubit index is out of bounds.
-            ValueError: If q0 and q1 are the same qubit.
-        """
+        """Deprecated: use :meth:`apply_pauli_rzx` instead."""
         ...
 
     def apply_xy(self, qubit: int, theta: float) -> None:

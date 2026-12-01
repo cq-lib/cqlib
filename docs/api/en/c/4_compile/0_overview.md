@@ -6,7 +6,7 @@ The compile module provides optimization workflows through free functions plus a
 
 ## Concepts
 
-- `compile` takes `CompileConfigC` by value: `mode` selects the Normal or Enhanced workflow, and `target` selects the compilation target; non-`Logical` target values are handled as logical compilation.
+- `compile` takes `CompileConfigC` by value: `mode` selects the Normal or Enhanced workflow, and `target` only accepts `COMPILE_TARGET_LOGICAL` (other target values return `NULL`; use `compile_with_basis`, `compile_with_device` / `compile_with_device_and_policy`, or `compile_with_topology_basis`).
 - `compile_with_device` is the device-target entry point: the circuit is routed on the device topology and lowered to the device's ordered native capabilities, so the resulting circuit is always accepted by the device; an optional initial layout and seed control the mapping process.
 - `CCompileResult` carries the optimized circuit (retrieved as a deep clone), the overall change flag, the compile mode, and per-step reports; device-target compilations additionally record the initial and final layouts (`CLayout`, see [Layout](../2_device/3_layout.md)).
 
@@ -45,12 +45,12 @@ typedef struct CompileConfigC {
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `mode` | `uint8_t` | Compile mode, one of `COMPILE_MODE_*`. |
-| `target` | `uint8_t` | Compile target, one of `COMPILE_TARGET_*`; only `mode` is consulted for `Logical` targets. |
-| `allow_dirty_ancilla` | `uint8_t` | Reserved field (resource policy flags); not used by the workflow today. |
-| `allow_clean_ancilla` | `uint8_t` | Reserved field (resource policy flags); not used by the workflow today. |
+| `target` | `uint8_t` | Compile target, one of `COMPILE_TARGET_*`; `compile`, `compile_with_policy`, `compiler_workflow_new`, and `compiler_workflow_new_with_policy` only accept `COMPILE_TARGET_LOGICAL` and return `NULL` for other targets. |
+| `allow_dirty_ancilla` | `uint8_t` | ABI-reserved legacy field (ignored; pass a `CResourcePolicy*` to `*_with_policy` / `*_with_basis` / `*_with_device*` / `*_with_topology_basis`). |
+| `allow_clean_ancilla` | `uint8_t` | ABI-reserved legacy field (ignored; configure via `CResourcePolicy*`). |
 | `_reserved[4]` | `uint8_t[4]` | Padding that keeps the struct layout stable; do not write non-zero values. |
 
-For `Logical` targets only `mode` is consulted; other target values are handled as logical compilation. All fields are kept in the struct so it can be extended without breaking the ABI.
+Use the explicit target entry points (`compile_with_basis`, `compile_with_device*`, `compile_with_topology_basis`, and `compiler_workflow_new_with_*`) for non-logical targets. All fields are kept in the struct to preserve ABI layout stability.
 
 ---
 

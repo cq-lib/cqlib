@@ -55,6 +55,7 @@ The Cqlib C binding (`binding-c`) exposes quantum circuit construction, symbolic
 - [Hamiltonian](3_qis/7_hamiltonian.md)
 - [Evolution](3_qis/8_evolution.md)
 - [Metrics / Entropy](3_qis/9_metrics_entropy.md)
+- [Fermionic Algebra & Jordan–Wigner](3_qis/10_fermion.md)
 
 ### Compilation (compile)
 
@@ -149,23 +150,31 @@ At runtime the executable must find `binding_c.dll`: add the absolute path of `t
 
 ---
 
-## Error codes
+## Error codes, diagnostics, and version info
 
-Functions returning `int32_t` use `0` for success and negative values for errors:
+Functions returning `int32_t` use `CqlibStatus` constants (`0` for success, negative values for errors):
 
-| Value | Name | Typical scenario |
+| Enum constant | Value | Typical scenario |
 | --- | --- | --- |
-| `0` | Ok | Success. |
-| `-1` | NullPtr | NULL handle, NULL array or invalid C string passed in. |
-| `-2` | QubitOutOfBounds | Qubit index outside the circuit or device range. |
-| `-3` | CircuitError | Circuit structure error: validation failure, gate arity or parameter count mismatch, the same qubit reused within one operation, non-invertible operations, etc. |
-| `-4` | ParseError | Parse error: unknown gate name, invalid expression syntax, invalid UTF-8, malformed IR text. |
-| `-5` | IoError | File read/write failure. |
-| `-6` | CompilerError | Compilation workflow error. |
-| `-7` | SimulationError | Simulation error: a non-Clifford gate entering stabilizer simulation, not run yet, etc. |
-| `-8` | InvalidParam | Invalid parameter: out-of-range probability, buffer too small, invalid tag value, etc. |
+| `CQLIB_STATUS_OK` | `0` | Success. |
+| `CQLIB_STATUS_NULL_PTR` | `-1` | NULL handle, NULL array or invalid C string passed in. |
+| `CQLIB_STATUS_QUBIT_OUT_OF_BOUNDS` | `-2` | Qubit index outside the circuit or device range. |
+| `CQLIB_STATUS_CIRCUIT_ERROR` | `-3` | Circuit structure error: validation failure, gate arity or parameter count mismatch, repeated qubits, non-invertible operations, cross-circuit or stale checkpoint, etc. |
+| `CQLIB_STATUS_PARSE_ERROR` | `-4` | Parse error: unknown gate name, invalid expression syntax, invalid UTF-8, malformed IR text. |
+| `CQLIB_STATUS_IO_ERROR` | `-5` | File read/write failure. |
+| `CQLIB_STATUS_COMPILER_ERROR` | `-6` | Compilation workflow error. |
+| `CQLIB_STATUS_SIMULATION_ERROR` | `-7` | Simulation error: a non-Clifford gate entering stabilizer simulation, not run yet, etc. |
+| `CQLIB_STATUS_INVALID_PARAM` | `-8` | Invalid parameter: out-of-range probability, buffer too small, invalid tag value, out-of-bounds step index, etc. |
 
-Pointer-returning functions use `NULL` for errors; `param_evaluate` returns `0.0` when evaluation fails (including unbound symbols); `circuit_depth` returns a negative value on error. Boolean-style queries return `1`/`0`, with `-1` usually meaning NULL input.
+Pointer-returning functions use `NULL` for errors; `param_evaluate` returns `NaN` when evaluation fails (NULL input, invalid bindings, or unbound symbols); `circuit_depth` returns a negative value on error. Boolean-style queries return `1`/`0`, with `-1` usually meaning NULL input.
+
+### Thread-local error diagnostics and version queries
+
+- `int32_t cqlib_last_error_code(void)`: returns the last recorded status code on the current thread (`CQLIB_STATUS_OK` when unset). Follows POSIX `errno` semantics: subsequent successful calls do not clear a prior error.
+- `const char *cqlib_last_error_message(void)`: returns the last recorded error message on the current thread, or `NULL` when unset. The returned pointer is borrowed from thread-local storage — **do not free**; it remains valid until the next error recorded on this thread, `cqlib_clear_error()`, or thread exit.
+- `void cqlib_clear_error(void)`: clears the current thread's error code and message.
+- `const char *cqlib_status_string(int32_t status)`: returns a static human-readable string for a status code (**do not free**).
+- `CQLIB_VERSION_MAJOR`, `CQLIB_VERSION_MINOR`, `CQLIB_VERSION_PATCH`, `CQLIB_ABI_VERSION`: compile-time version and ABI macros; query at runtime via `const char *cqlib_version_string(void)` (static string, **do not free**) and `uint32_t cqlib_abi_version(void)`.
 
 ---
 

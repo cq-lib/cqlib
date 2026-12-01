@@ -196,10 +196,15 @@ Shared signature `int32_t statevector_apply_<gate>(struct CStatevector *ptr, uin
 | `statevector_apply_cy(ptr, control, target)` | CY | Controlled Y. |
 | `statevector_apply_cz(ptr, q0, q1)` | CZ | Controlled Z; the two parameters are symmetric. |
 | `statevector_apply_swap(ptr, q0, q1)` | SWAP | Swaps two qubits. |
-| `statevector_apply_rxx(ptr, q0, q1, theta)` | RXX(θ) | `exp(-i·θ/2·X⊗X)`. |
-| `statevector_apply_ryy(ptr, q0, q1, theta)` | RYY(θ) | `exp(-i·θ/2·Y⊗Y)`. |
-| `statevector_apply_rzz(ptr, q0, q1, theta)` | RZZ(θ) | `exp(-i·θ/2·Z⊗Z)`. |
-| `statevector_apply_rzx(ptr, q0, q1, theta)` | RZX(θ) | `exp(-i·θ/2·Z⊗X)`. |
+| `statevector_apply_pauli_rxx(ptr, q0, q1, theta)` | PauliRXX(θ) | `exp(-i·θ/2·X⊗X)`. |
+| `statevector_apply_pauli_rxy(ptr, q0, q1, theta)` | PauliRXY(θ) | `exp(-i·θ/2·X⊗Y)`. |
+| `statevector_apply_pauli_rxz(ptr, q0, q1, theta)` | PauliRXZ(θ) | `exp(-i·θ/2·X⊗Z)`. |
+| `statevector_apply_pauli_ryx(ptr, q0, q1, theta)` | PauliRYX(θ) | `exp(-i·θ/2·Y⊗X)`. |
+| `statevector_apply_pauli_ryy(ptr, q0, q1, theta)` | PauliRYY(θ) | `exp(-i·θ/2·Y⊗Y)`. |
+| `statevector_apply_pauli_ryz(ptr, q0, q1, theta)` | PauliRYZ(θ) | `exp(-i·θ/2·Y⊗Z)`. |
+| `statevector_apply_pauli_rzx(ptr, q0, q1, theta)` | PauliRZX(θ) | `exp(-i·θ/2·Z⊗X)`. |
+| `statevector_apply_pauli_rzy(ptr, q0, q1, theta)` | PauliRZY(θ) | `exp(-i·θ/2·Z⊗Y)`. |
+| `statevector_apply_pauli_rzz(ptr, q0, q1, theta)` | PauliRZZ(θ) | `exp(-i·θ/2·Z⊗Z)`. |
 | `statevector_apply_crx(ptr, control, target, theta)` | CrX(θ) | Controlled `Rx(θ)`. |
 | `statevector_apply_cry(ptr, control, target, theta)` | CrY(θ) | Controlled `Ry(θ)`. |
 | `statevector_apply_crz(ptr, control, target, theta)` | CrZ(θ) | Controlled `Rz(θ)`. |
@@ -224,7 +229,7 @@ int32_t statevector_apply_standard_gate(struct CStatevector *ptr,
                                         uintptr_t num_params);
 ```
 
-Applies a standard gate by name (e.g. `"H"`, `"CX"`, `"RZZ"`, `"FSIM"`), dispatching to the dedicated implementation.
+Applies a standard gate by name (e.g. `"H"`, `"CX"`, `"PauliRZZ"`, `"FSIM"`; deprecated aliases `statevector_apply_r{xx,yy,zx,zz}` remain exported with `CQLIB_DEPRECATED`), dispatching to the dedicated implementation.
 
 - `ptr` (`CStatevector*`): statevector handle.
 - `gate_name` (`const char*`): NUL-terminated standard-gate name.

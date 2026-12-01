@@ -540,3 +540,43 @@ fn test_num_columns_tracks_widest_schedule() {
     let visual = build_visual_circuit(&circuit, &VisualBuildOptions::default()).unwrap();
     assert_eq!(visual.num_columns, 2);
 }
+
+#[test]
+fn test_all_nine_pauli_rotations_and_rxy_layout() {
+    let mut circuit = Circuit::new(3);
+    circuit.rxy(q(0), PI / 6.0, PI / 3.0).unwrap();
+    circuit.pauli_rxx(q(0), q(1), PI / 4.0).unwrap();
+    circuit.pauli_rxy(q(0), q(1), PI / 4.0).unwrap();
+    circuit.pauli_rxz(q(0), q(2), PI / 4.0).unwrap();
+    circuit.pauli_ryx(q(1), q(0), PI / 4.0).unwrap();
+    circuit.pauli_ryy(q(0), q(1), PI / 4.0).unwrap();
+    circuit.pauli_ryz(q(0), q(1), PI / 4.0).unwrap();
+    circuit.pauli_rzx(q(2), q(0), PI / 4.0).unwrap();
+    circuit.pauli_rzy(q(0), q(1), PI / 4.0).unwrap();
+    circuit.pauli_rzz(q(0), q(1), PI / 4.0).unwrap();
+
+    let visual = build_visual_circuit(&circuit, &VisualBuildOptions::default()).unwrap();
+    assert_eq!(visual.operations.len(), 10);
+
+    let rxy = &visual.operations[0];
+    assert_eq!(rxy.label, "RXY");
+    assert_eq!(rxy.lanes, vec![0]);
+    assert_eq!(rxy.params.len(), 2);
+    assert!(!rxy.span_box);
+    assert!(!rxy.is_pauli_rotation_span());
+
+    let expected_labels = [
+        "PauliRXX", "PauliRXY", "PauliRXZ", "PauliRYX", "PauliRYY", "PauliRYZ", "PauliRZX",
+        "PauliRZY", "PauliRZZ",
+    ];
+    for (op, expected) in visual.operations[1..].iter().zip(expected_labels) {
+        assert_eq!(op.label, expected);
+        assert_eq!(op.lanes.len(), 2);
+        assert_eq!(op.params.len(), 1);
+        assert!(matches!(op.style, VisualOpStyle::Gate));
+        assert!(!op.span_box);
+        assert!(op.is_pauli_rotation_span());
+    }
+    assert_eq!(visual.operations[7].lanes, vec![2, 0]);
+    assert_eq!(visual.operations[7].covered_lanes, vec![0, 1, 2]);
+}

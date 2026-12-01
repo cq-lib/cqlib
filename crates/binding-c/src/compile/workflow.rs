@@ -13,47 +13,209 @@
 //! C ABI for the reusable compiler workflow and device compilation metadata.
 
 use crate::circuit::CCircuit;
-use crate::compile::{
-    CCompileResult, COMPILE_MODE_ENHANCED, COMPILE_MODE_NORMAL, COMPILE_TARGET_LOGICAL,
-    CompileConfigC,
-};
-use crate::device::CLayout;
-use crate::error::CqlibError;
-use cqlib_core::compile::resource::ResourcePolicy;
-use cqlib_core::compile::{CompileConfig, CompileMode, CompileTarget, CompilerWorkflow};
+use crate::compile::pipeline::{parse_compile_mode, parse_compile_seed, parse_non_empty_basis};
+use crate::compile::resource::{CResourcePolicy, resource_policy_or_default};
+use crate::compile::{CCompileResult, COMPILE_TARGET_LOGICAL, CompileConfigC};
+use crate::device::{CDevice, CLayout};
+use crate::error::{CqlibError, CqlibStatus, catch_ffi_ptr_with, set_last_error_ptr};
+use cqlib_core::compile::{CompileConfig, CompileTarget, CompilerWorkflow, DeviceCompileTarget};
+use std::os::raw::c_char;
 
 /// Opaque handle around a [`CompilerWorkflow`].
 pub struct CCompilerWorkflow {
     pub inner: CompilerWorkflow,
 }
 
+fn compiler_workflow_new_with_policy_impl(
+    api: &str,
+    config: CompileConfigC,
+    policy: *const CResourcePolicy,
+) -> *mut CCompilerWorkflow {
+    catch_ffi_ptr_with(CqlibStatus::CompilerError as i32, || {
+        let Ok(mode) = parse_compile_mode(config.mode, api) else {
+            return std::ptr::null_mut();
+        };
+        let target = match config.target {
+            COMPILE_TARGET_LOGICAL => CompileTarget::Logical,
+            other => {
+                return set_last_error_ptr(
+                    CqlibStatus::InvalidParam as i32,
+                    format!(
+                        "{api}: unsupported compile target {other}; only COMPILE_TARGET_LOGICAL is accepted"
+                    ),
+                );
+            }
+        };
+        let cfg = CompileConfig {
+            mode,
+            target,
+            resource_policy: resource_policy_or_default(policy),
+        };
+        match CompilerWorkflow::try_new(cfg) {
+            Ok(workflow) => Box::into_raw(Box::new(CCompilerWorkflow { inner: workflow })),
+            Err(err) => {
+                set_last_error_ptr(CqlibStatus::CompilerError as i32, format!("{api}: {err}"))
+            }
+        }
+    })
+}
+
 /// Create a reusable compiler workflow from a C configuration.
 ///
 /// `config.mode` selects `Normal` or `Enhanced`. `config.target` only
-/// supports `COMPILE_TARGET_LOGICAL`; other targets fall back to NULL
-/// because the C ABI does not parse `Instruction` lists or `Device`
-/// objects. Target preparation is validated eagerly (the mirror of
+/// supports `COMPILE_TARGET_LOGICAL`; use `compiler_workflow_new_with_basis`,
+/// `compiler_workflow_new_with_device`, or `compiler_workflow_new_with_topology_basis`
+/// for other targets. Target preparation is validated eagerly (the mirror of
 /// `CompilerWorkflow::try_new`), so an invalid configuration returns NULL.
 #[unsafe(no_mangle)]
 pub extern "C" fn compiler_workflow_new(config: CompileConfigC) -> *mut CCompilerWorkflow {
-    let mode = match config.mode {
-        COMPILE_MODE_NORMAL => CompileMode::Normal,
-        COMPILE_MODE_ENHANCED => CompileMode::Enhanced,
-        _ => return std::ptr::null_mut(),
-    };
-    let target = match config.target {
-        COMPILE_TARGET_LOGICAL => CompileTarget::Logical,
-        _ => return std::ptr::null_mut(),
-    };
-    let cfg = CompileConfig {
-        mode,
-        target,
-        resource_policy: ResourcePolicy::default(),
-    };
-    match CompilerWorkflow::try_new(cfg) {
-        Ok(workflow) => Box::into_raw(Box::new(CCompilerWorkflow { inner: workflow })),
-        Err(_) => std::ptr::null_mut(),
-    }
+    compiler_workflow_new_with_policy_impl("compiler_workflow_new", config, std::ptr::null())
+}
+
+/// Create a reusable logical-target compiler workflow with an optional
+/// `CResourcePolicy*` (`NULL` selects `ResourcePolicy::default()`).
+#[unsafe(no_mangle)]
+pub extern "C" fn compiler_workflow_new_with_policy(
+    config: CompileConfigC,
+    policy: *const CResourcePolicy,
+) -> *mut CCompilerWorkflow {
+    compiler_workflow_new_with_policy_impl("compiler_workflow_new_with_policy", config, policy)
+}
+
+/// Create a reusable `CompileTarget::Basis` compiler workflow.
+///
+/// `policy` may be NULL to select `ResourcePolicy::default()`. Returns NULL on error.
+#[unsafe(no_mangle)]
+pub extern "C" fn compiler_workflow_new_with_basis(
+    mode: u8,
+    gate_names: *const *const c_char,
+    len: usize,
+    policy: *const CResourcePolicy,
+) -> *mut CCompilerWorkflow {
+    catch_ffi_ptr_with(CqlibStatus::CompilerError as i32, || {
+        let api = "compiler_workflow_new_with_basis";
+        let Ok(mode) = parse_compile_mode(mode, api) else {
+            return std::ptr::null_mut();
+        };
+        let Ok(basis) = parse_non_empty_basis(gate_names, len, api) else {
+            return std::ptr::null_mut();
+        };
+        let cfg = CompileConfig {
+            mode,
+            target: CompileTarget::Basis(basis),
+            resource_policy: resource_policy_or_default(policy),
+        };
+        match CompilerWorkflow::try_new(cfg) {
+            Ok(workflow) => Box::into_raw(Box::new(CCompilerWorkflow { inner: workflow })),
+            Err(err) => {
+                set_last_error_ptr(CqlibStatus::CompilerError as i32, format!("{api}: {err}"))
+            }
+        }
+    })
+}
+
+/// Create a reusable `CompileTarget::Device` compiler workflow.
+///
+/// `initial_layout` and `policy` may be NULL. Returns NULL on error.
+#[unsafe(no_mangle)]
+pub extern "C" fn compiler_workflow_new_with_device(
+    mode: u8,
+    device: *const CDevice,
+    initial_layout: *const CLayout,
+    seed: i64,
+    policy: *const CResourcePolicy,
+) -> *mut CCompilerWorkflow {
+    catch_ffi_ptr_with(CqlibStatus::CompilerError as i32, || {
+        let api = "compiler_workflow_new_with_device";
+        if device.is_null() {
+            return set_last_error_ptr(
+                CqlibStatus::NullPtr as i32,
+                format!("{api}: device is null"),
+            );
+        }
+        let Ok(mode) = parse_compile_mode(mode, api) else {
+            return std::ptr::null_mut();
+        };
+        let Ok(seed) = parse_compile_seed(seed, api) else {
+            return std::ptr::null_mut();
+        };
+        let initial_layout = if initial_layout.is_null() {
+            None
+        } else {
+            Some(unsafe { (*initial_layout).inner.clone() })
+        };
+        let cfg = CompileConfig {
+            mode,
+            target: CompileTarget::Device(DeviceCompileTarget {
+                device: unsafe { (*device).inner.clone() },
+                initial_layout,
+                seed,
+            }),
+            resource_policy: resource_policy_or_default(policy),
+        };
+        match CompilerWorkflow::try_new(cfg) {
+            Ok(workflow) => Box::into_raw(Box::new(CCompilerWorkflow { inner: workflow })),
+            Err(err) => {
+                set_last_error_ptr(CqlibStatus::CompilerError as i32, format!("{api}: {err}"))
+            }
+        }
+    })
+}
+
+/// Create a reusable `CompileTarget::TopologyBasis` compiler workflow.
+///
+/// `initial_layout` and `policy` may be NULL. Returns NULL on error.
+#[unsafe(no_mangle)]
+pub extern "C" fn compiler_workflow_new_with_topology_basis(
+    mode: u8,
+    device: *const CDevice,
+    initial_layout: *const CLayout,
+    seed: i64,
+    gate_names: *const *const c_char,
+    len: usize,
+    policy: *const CResourcePolicy,
+) -> *mut CCompilerWorkflow {
+    catch_ffi_ptr_with(CqlibStatus::CompilerError as i32, || {
+        let api = "compiler_workflow_new_with_topology_basis";
+        if device.is_null() {
+            return set_last_error_ptr(
+                CqlibStatus::NullPtr as i32,
+                format!("{api}: device is null"),
+            );
+        }
+        let Ok(mode) = parse_compile_mode(mode, api) else {
+            return std::ptr::null_mut();
+        };
+        let Ok(seed) = parse_compile_seed(seed, api) else {
+            return std::ptr::null_mut();
+        };
+        let Ok(basis) = parse_non_empty_basis(gate_names, len, api) else {
+            return std::ptr::null_mut();
+        };
+        let initial_layout = if initial_layout.is_null() {
+            None
+        } else {
+            Some(unsafe { (*initial_layout).inner.clone() })
+        };
+        let cfg = CompileConfig {
+            mode,
+            target: CompileTarget::TopologyBasis {
+                device_target: DeviceCompileTarget {
+                    device: unsafe { (*device).inner.clone() },
+                    initial_layout,
+                    seed,
+                },
+                basis,
+            },
+            resource_policy: resource_policy_or_default(policy),
+        };
+        match CompilerWorkflow::try_new(cfg) {
+            Ok(workflow) => Box::into_raw(Box::new(CCompilerWorkflow { inner: workflow })),
+            Err(err) => {
+                set_last_error_ptr(CqlibStatus::CompilerError as i32, format!("{api}: {err}"))
+            }
+        }
+    })
 }
 
 /// Free a compiler workflow. NULL is allowed.
@@ -77,15 +239,23 @@ pub extern "C" fn compiler_workflow_run(
     workflow: *const CCompilerWorkflow,
     circuit: *const CCircuit,
 ) -> *mut CCompileResult {
-    if workflow.is_null() || circuit.is_null() {
-        return std::ptr::null_mut();
-    }
-    let workflow = unsafe { &(*workflow).inner };
-    let circuit = unsafe { &(*circuit).inner };
-    match workflow.run(circuit) {
-        Ok(result) => Box::into_raw(Box::new(CCompileResult { inner: result })),
-        Err(_) => std::ptr::null_mut(),
-    }
+    catch_ffi_ptr_with(CqlibStatus::CompilerError as i32, || {
+        if workflow.is_null() || circuit.is_null() {
+            return set_last_error_ptr(
+                CqlibStatus::NullPtr as i32,
+                "compiler_workflow_run: workflow or circuit is null",
+            );
+        }
+        let workflow = unsafe { &(*workflow).inner };
+        let circuit = unsafe { &(*circuit).inner };
+        match workflow.run(circuit) {
+            Ok(result) => Box::into_raw(Box::new(CCompileResult { inner: result })),
+            Err(err) => set_last_error_ptr(
+                CqlibStatus::CompilerError as i32,
+                format!("compiler_workflow_run: {err}"),
+            ),
+        }
+    })
 }
 
 /// Return 1 when the result carries device compilation metadata (a

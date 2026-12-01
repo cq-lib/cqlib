@@ -23,6 +23,8 @@ use crate::compile::CompilerError;
 use crate::compile::knowledge::KnowledgeInstructionKey;
 use crate::compile::test_utils::{assert_compiled_circuit_equivalent, standard_ops};
 use crate::compile::transform::TransformerTestExt;
+use std::collections::HashMap;
+use std::f64::consts::PI;
 use std::sync::Arc;
 
 fn target_basis(gates: &[StandardGate]) -> Vec<Instruction> {
@@ -476,7 +478,7 @@ fn cost_model_sees_degenerate_u_as_one_gate() {
 #[test]
 fn xy_basis_lowering_and_cost_use_three_gate_numeric_u() {
     let q0 = Qubit::new(0);
-    for entangler in [StandardGate::CX, StandardGate::CZ, StandardGate::RXX] {
+    for entangler in [StandardGate::CX, StandardGate::CZ, StandardGate::PauliRXX] {
         let basis = [StandardGate::RX, StandardGate::RY, entangler];
         let mut circuit = u_circuit(0.37, 0.23, 0.29);
         circuit.set_global_phase(Parameter::from(-0.41));
@@ -841,9 +843,9 @@ fn swap_fails_for_rz_cz_basis_without_half_rotation() {
 #[test]
 fn controlled_pauli_rzz_lowering_preserves_scalar_phase() {
     for basis in [
-        vec![StandardGate::RZ, StandardGate::RX, StandardGate::RZZ],
-        vec![StandardGate::RX, StandardGate::RY, StandardGate::RZZ],
-        vec![StandardGate::H, StandardGate::RZ, StandardGate::RZZ],
+        vec![StandardGate::RZ, StandardGate::RX, StandardGate::PauliRZZ],
+        vec![StandardGate::RX, StandardGate::RY, StandardGate::PauliRZZ],
+        vec![StandardGate::H, StandardGate::RZ, StandardGate::PauliRZZ],
     ] {
         for gate in [StandardGate::CX, StandardGate::CY, StandardGate::CZ] {
             for reversed in [false, true] {
@@ -882,9 +884,9 @@ fn local_cleanup_preserves_matrix_phase_and_target_basis() {
         vec![StandardGate::RZ, StandardGate::X2P, StandardGate::CZ],
         vec![StandardGate::RX, StandardGate::RY, StandardGate::CZ],
         vec![StandardGate::RX, StandardGate::RZ, StandardGate::CX],
-        vec![StandardGate::RX, StandardGate::RY, StandardGate::RXX],
-        vec![StandardGate::RX, StandardGate::RY, StandardGate::RZZ],
-        vec![StandardGate::H, StandardGate::RZ, StandardGate::RZZ],
+        vec![StandardGate::RX, StandardGate::RY, StandardGate::PauliRXX],
+        vec![StandardGate::RX, StandardGate::RY, StandardGate::PauliRZZ],
+        vec![StandardGate::H, StandardGate::RZ, StandardGate::PauliRZZ],
     ] {
         let model = TargetBasisCostModel::new(target_basis(&basis)).unwrap();
         for reversed in [false, true] {
@@ -899,7 +901,7 @@ fn local_cleanup_preserves_matrix_phase_and_target_basis() {
                     ValueOperation::from_standard(StandardGate::H, [q[1]], []),
                     ValueOperation::from_standard(StandardGate::H, [q[0]], []),
                     ValueOperation::from_standard(StandardGate::RX, [q[0]], [PI.into()]),
-                    ValueOperation::from_standard(StandardGate::RZZ, q, [angle.into()]),
+                    ValueOperation::from_standard(StandardGate::PauliRZZ, q, [angle.into()]),
                     ValueOperation::from_standard(StandardGate::RX, [q[0]], [(-PI).into()]),
                 ];
                 let mut source =
@@ -934,22 +936,24 @@ fn local_cleanup_preserves_matrix_phase_and_target_basis() {
 #[test]
 fn target_lowering_uses_compact_qcis_decompositions() {
     use StandardGate::*;
-    use std::collections::HashMap;
-    use std::f64::consts::PI;
 
     let fixed = vec![RZ, X2P, X2M, Y2P, Y2M, CZ];
     let phased = vec![RZ, XY2P, XY2M, CZ];
     for (gate, parameters, basis, max_ops, entanglers) in [
         (CX, vec![], fixed.clone(), 3, 1),
         (CY, vec![], fixed.clone(), 3, 1),
-        (RZZ, vec!["theta"], fixed, 7, 2),
+        (PauliRZZ, vec!["theta"], fixed, 7, 2),
         (RXY, vec!["theta", "phi"], phased.clone(), 3, 0),
         (U, vec!["theta", "phi", "lambda"], phased, 3, 0),
         (XY2M, vec!["phi"], vec![XY2P], 1, 0),
         (U, vec!["theta", "phi", "lambda"], vec![XY2P, RZ], 3, 0),
         (Phase, vec!["theta"], vec![U, CZ], 1, 0),
     ] {
-        let num_qubits = if matches!(gate, CX | CY | RZZ) { 2 } else { 1 };
+        let num_qubits = if matches!(gate, CX | CY | PauliRZZ) {
+            2
+        } else {
+            1
+        };
         let mut input = Circuit::new(num_qubits);
         input
             .append(
@@ -1034,6 +1038,72 @@ fn symbolic_u_lowers_to_each_single_polarity_half_rotation_basis() {
                     .unwrap(),
                 1e-9,
             );
+        }
+    }
+}
+
+#[test]
+fn target_lowering_supports_all_nine_pauli_rotations_across_common_bases() {
+    let all_nine = [
+        StandardGate::PauliRXX,
+        StandardGate::PauliRXY,
+        StandardGate::PauliRXZ,
+        StandardGate::PauliRYX,
+        StandardGate::PauliRYY,
+        StandardGate::PauliRYZ,
+        StandardGate::PauliRZX,
+        StandardGate::PauliRZY,
+        StandardGate::PauliRZZ,
+    ];
+    let bases = [
+        vec![
+            StandardGate::H,
+            StandardGate::RX,
+            StandardGate::RZ,
+            StandardGate::CX,
+        ],
+        vec![
+            StandardGate::RZ,
+            StandardGate::X2P,
+            StandardGate::X2M,
+            StandardGate::Y2P,
+            StandardGate::Y2M,
+            StandardGate::CZ,
+        ],
+        vec![StandardGate::RX, StandardGate::RY, StandardGate::PauliRZZ],
+    ];
+
+    for basis in &bases {
+        for &gate in &all_nine {
+            let mut input = Circuit::new(2);
+            input
+                .append(
+                    Instruction::Standard(gate),
+                    [Qubit::new(0), Qubit::new(1)],
+                    [ParameterValue::Param(Parameter::symbol("theta"))],
+                    None,
+                )
+                .unwrap();
+
+            let result = run_target_lowering(&input, basis);
+            assert_only_target_standard_gates(&result, basis);
+
+            for angle in [0.0, 0.53, -1.17, PI] {
+                let bindings = Some(HashMap::from([("theta", angle)]));
+                assert_matrix_approx_eq(
+                    &input
+                        .assign_parameters(&bindings)
+                        .unwrap()
+                        .to_matrix(None)
+                        .unwrap(),
+                    &result
+                        .assign_parameters(&bindings)
+                        .unwrap()
+                        .to_matrix(None)
+                        .unwrap(),
+                    1e-9,
+                );
+            }
         }
     }
 }

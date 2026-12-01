@@ -1,6 +1,6 @@
 # StandardGate
 
-`cqlib.circuit.gates.StandardGate`  
+`cqlib.circuit.gates.StandardGate`
 
 ```python
 from cqlib import Parameter
@@ -84,10 +84,15 @@ Multi-qubit gates describe interactions between qubits and are an important foun
 | `StandardGate.CZ` | 0 | controlled-Z gate. |
 | `StandardGate.SWAP` | 0 | Exchange the states of two qubits. |
 | `StandardGate.CCX` | 0 | Toffoli gate, that is, the doubly controlled X gate. |
-| `StandardGate.RXX(theta)` | 1 | XX rotation gate. |
-| `StandardGate.RYY(theta)` | 1 | YY rotation gate. |
-| `StandardGate.RZZ(theta)` | 1 | ZZ rotation gate. |
-| `StandardGate.RZX(theta)` | 1 | ZX rotation gate. |
+| `StandardGate.PauliRXX(theta)` | 1 | Two-qubit Pauli-XX rotation `exp(-i theta (X ⊗ X) / 2)`. |
+| `StandardGate.PauliRXY(theta)` | 1 | Two-qubit Pauli-XY rotation `exp(-i theta (X ⊗ Y) / 2)` (distinct from single-qubit `RXY(theta, phi)`). |
+| `StandardGate.PauliRXZ(theta)` | 1 | Two-qubit Pauli-XZ rotation `exp(-i theta (X ⊗ Z) / 2)`. |
+| `StandardGate.PauliRYX(theta)` | 1 | Two-qubit Pauli-YX rotation `exp(-i theta (Y ⊗ X) / 2)`. |
+| `StandardGate.PauliRYY(theta)` | 1 | Two-qubit Pauli-YY rotation `exp(-i theta (Y ⊗ Y) / 2)`. |
+| `StandardGate.PauliRYZ(theta)` | 1 | Two-qubit Pauli-YZ rotation `exp(-i theta (Y ⊗ Z) / 2)`. |
+| `StandardGate.PauliRZX(theta)` | 1 | Two-qubit Pauli-ZX rotation `exp(-i theta (Z ⊗ X) / 2)`. |
+| `StandardGate.PauliRZY(theta)` | 1 | Two-qubit Pauli-ZY rotation `exp(-i theta (Z ⊗ Y) / 2)`. |
+| `StandardGate.PauliRZZ(theta)` | 1 | Two-qubit Pauli-ZZ rotation `exp(-i theta (Z ⊗ Z) / 2)`. |
 | `StandardGate.CRX(theta)` | 1 | controlled-RX gate. |
 | `StandardGate.CRY(theta)` | 1 | controlled-RY gate. |
 | `StandardGate.CRZ(theta)` | 1 | controlled-RZ gate. |
@@ -141,11 +146,27 @@ StandardGate.from_name(name: str) -> StandardGate
 ```python
 from cqlib.circuit.gates import StandardGate
 
-assert len(StandardGate.all()) == 36
+assert len(StandardGate.all()) == 41
 
 assert StandardGate.from_name("H") == StandardGate.H
 assert StandardGate.from_name("cx") == StandardGate.CX
+assert StandardGate.from_name("PauliRXY") == StandardGate.PauliRXY
+assert StandardGate.from_name("PAULI_RZZ") == StandardGate.PauliRZZ
+assert StandardGate.from_name("RXY") == StandardGate.RXY  # 1-qubit, 2-param
 ```
+
+### `RXY` vs `PauliRXY` and Legacy Deprecation Migration
+
+- **`StandardGate.RXY(theta, phi)`** is a **1-qubit, 2-parameter** XY-plane rotation and is **not deprecated**.
+- **`StandardGate.PauliRXY(theta)`** is a **2-qubit, 1-parameter** Pauli rotation $\exp[-i\theta(X \otimes Y)/2]$.
+- The 4 legacy aliases `RXX`, `RYY`, `RZX`, and `RZZ` remain supported for backward compatibility and emit `DeprecationWarning`:
+
+| Deprecated API | Canonical Replacement |
+| --- | --- |
+| `StandardGate.RXX` / `gates.RXX` / `Circuit.rxx` / `*.apply_rxx` | `StandardGate.PauliRXX` / `gates.PauliRXX` / `Circuit.pauli_rxx` / `*.apply_pauli_rxx` |
+| `StandardGate.RYY` / `gates.RYY` / `Circuit.ryy` / `*.apply_ryy` | `StandardGate.PauliRYY` / `gates.PauliRYY` / `Circuit.pauli_ryy` / `*.apply_pauli_ryy` |
+| `StandardGate.RZX` / `gates.RZX` / `Circuit.rzx` / `*.apply_rzx` | `StandardGate.PauliRZX` / `gates.PauliRZX` / `Circuit.pauli_rzx` / `*.apply_pauli_rzx` |
+| `StandardGate.RZZ` / `gates.RZZ` / `Circuit.rzz` / `*.apply_rzz` | `StandardGate.PauliRZZ` / `gates.PauliRZZ` / `Circuit.pauli_rzz` / `*.apply_pauli_rzz` |
 
 ---
 
@@ -222,7 +243,7 @@ Calling `inverse()` on a parameterized gate that has not bound all parameters ra
 ## Generating multi-controlled gates
 
 ```python
-control(num_controls: int) -> MCGate
+control(num_controls: int = 1) -> MCGate
 ```
 
 `control(num_controls)` adds the given number of control qubits on top of an existing standard gate and returns an `MCGate`. This interface suits constructing multi-controlled `X` gates, multi-controlled phase gates, multi-controlled rotation gates and the controlled operations commonly found in `oracle`.
@@ -247,7 +268,7 @@ circuit.append_mc_gate(mcx, [0, 1, 2, 3])  # controls: 0, 1, 2; target: 3
 
 ---
 
-## `StandardGate` and `Circuit` 
+## `StandardGate` and `Circuit`
 
 `Circuit` provides a large number of convenience gate methods, which in essence append the corresponding `StandardGate` to the circuit:
 
@@ -257,5 +278,5 @@ circuit.append_mc_gate(mcx, [0, 1, 2, 3])  # controls: 0, 1, 2; target: 3
 | `x(q)` | `StandardGate.X` |
 | `rx(q, theta)` | `StandardGate.RX(theta)` |
 | `cx(control, target)` | `StandardGate.CX` |
-| `rzz(a, b, theta)` | `StandardGate.RZZ(theta)` |
+| `pauli_rzz(a, b, theta)` | `StandardGate.PauliRZZ(theta)` |
 | `fsim(a, b, theta, phi)` | `StandardGate.FSIM(theta, phi)` |

@@ -135,10 +135,15 @@ fn make_all_gate() -> Circuit {
     c.rz(q4, PI / 3.0).unwrap();
     c.rz(q5, PI / 4.0).unwrap();
     c.rxy(q0, PI / 6.0, PI / 3.0).unwrap();
-    c.rxx(q1, q2, PI / 7.0).unwrap();
-    c.ryy(q0, q3, PI / 6.0).unwrap();
-    c.rzx(q3, q1, PI / 7.0).unwrap();
-    c.rzz(q1, q2, PI / 6.0).unwrap();
+    c.pauli_rxx(q1, q2, PI / 7.0).unwrap();
+    c.pauli_rxy(q2, q3, PI / 8.0).unwrap();
+    c.pauli_rxz(q0, q2, PI / 9.0).unwrap();
+    c.pauli_ryx(q3, q1, PI / 8.0).unwrap();
+    c.pauli_ryy(q0, q3, PI / 6.0).unwrap();
+    c.pauli_ryz(q1, q4, PI / 7.0).unwrap();
+    c.pauli_rzx(q3, q1, PI / 7.0).unwrap();
+    c.pauli_rzy(q2, q4, PI / 9.0).unwrap();
+    c.pauli_rzz(q1, q2, PI / 6.0).unwrap();
 
     c.crx(q0, q4, PI / 3.0).unwrap();
     c.crx(q1, q5, PI / 4.0).unwrap();
@@ -703,10 +708,15 @@ fn test_svg_fold_long_parameter_does_not_overlap_next_gate() {
 #[test]
 fn test_two_qubit_rotation() {
     let mut circuit = Circuit::new(4);
-    circuit.rxx(q(0), q(1), PI / 3.0).unwrap();
-    circuit.ryy(q(1), q(2), PI / 4.0).unwrap();
-    circuit.rzz(q(2), q(3), PI / 5.0).unwrap();
-    circuit.rzx(q(0), q(3), PI / 6.0).unwrap();
+    circuit.pauli_rxx(q(0), q(1), PI / 3.0).unwrap();
+    circuit.pauli_rxy(q(1), q(2), PI / 4.0).unwrap();
+    circuit.pauli_rxz(q(0), q(2), PI / 5.0).unwrap();
+    circuit.pauli_ryx(q(2), q(0), PI / 6.0).unwrap();
+    circuit.pauli_ryy(q(1), q(2), PI / 4.0).unwrap();
+    circuit.pauli_ryz(q(2), q(3), PI / 5.0).unwrap();
+    circuit.pauli_rzx(q(3), q(0), PI / 6.0).unwrap();
+    circuit.pauli_rzy(q(1), q(3), PI / 7.0).unwrap();
+    circuit.pauli_rzz(q(2), q(3), PI / 5.0).unwrap();
     assert_visual_match(
         &circuit,
         FigureDrawerOptions::default(),
@@ -846,4 +856,137 @@ fn test_fold_layout() {
         },
         "fold_layout.png",
     );
+}
+
+#[test]
+fn test_pauli_rotations_show_params_false_and_markers_do_not_overlap() {
+    let mut circuit = Circuit::new(3);
+    circuit.pauli_rxx(q(0), q(1), PI / 3.0).unwrap();
+    circuit
+        .multi_control(
+            StandardGate::PauliRZY,
+            [q(0)],
+            vec![q(1), q(2)],
+            vec![ParameterValue::from(PI / 4.0)],
+        )
+        .unwrap();
+    circuit.h(q(0)).unwrap();
+
+    let svg = circuit_to_figure(
+        &circuit,
+        &FigureDrawerOptions {
+            show_params: false,
+            ..FigureDrawerOptions::default()
+        },
+    )
+    .unwrap();
+
+    let pauli_rect = rect_before_text(&svg, ">PauliRXX</text>");
+    let pauli_fs = first_font_size_for_text(&svg, ">PauliRXX</text>");
+    let marker_tag = tag_before(&svg, "<text ", ">0</text>");
+    let marker_x = attr_f64(&marker_tag, "x");
+    let label_tag = tag_before(&svg, "<text ", ">PauliRXX</text>");
+    let label_x = attr_f64(&label_tag, "x");
+    assert!(
+        pauli_rect.width > 160.0,
+        "PauliRXX box width {} should expand well beyond default gate width",
+        pauli_rect.width
+    );
+    assert!(
+        marker_x > pauli_rect.x,
+        "lane marker x {marker_x} must stay inside box starting at {}",
+        pauli_rect.x
+    );
+    assert!(
+        marker_x + 0.65 * pauli_fs < label_x - 2.0 * pauli_fs,
+        "lane marker at {marker_x} must not overlap centered label at {label_x} (font {pauli_fs})"
+    );
+
+    let mc_rect = rect_before_text(&svg, ">PauliRZY</text>");
+    assert!(
+        mc_rect.width > 140.0,
+        "controlled PauliRZY box width {} should expand when show_params=false",
+        mc_rect.width
+    );
+    assert!(pauli_rect.x + pauli_rect.width < mc_rect.x);
+
+    let h_rect = rect_before_text(&svg, ">H</text>");
+    assert!(mc_rect.x + mc_rect.width < h_rect.x);
+}
+
+#[test]
+fn test_rxy_and_pauli_rxy_coexist_with_distinct_rendering_and_styles() {
+    let mut circuit = Circuit::new(2);
+    circuit.rxy(q(0), PI / 6.0, PI / 3.0).unwrap();
+    circuit.pauli_rxy(q(0), q(1), PI / 4.0).unwrap();
+
+    let mut gate_styles = HashMap::new();
+    gate_styles.insert(
+        "RXY".to_string(),
+        GateStyle {
+            background_color: Some("#AA00BB".to_string()),
+            ..GateStyle::default()
+        },
+    );
+    let svg = circuit_to_figure(
+        &circuit,
+        &FigureDrawerOptions {
+            gate_styles,
+            ..FigureDrawerOptions::default()
+        },
+    )
+    .unwrap();
+
+    let rxy_tag = tag_before(&svg, "<rect ", ">RXY</text>");
+    let pauli_tag = tag_before(&svg, "<rect ", ">PauliRXY</text>");
+    assert!(rxy_tag.contains("fill=\"#AA00BB\""));
+    assert!(pauli_tag.contains("fill=\"#53B4AA\""));
+
+    let rxy_rect = rect_before_text(&svg, ">RXY</text>");
+    let pauli_rect = rect_before_text(&svg, ">PauliRXY</text>");
+    assert!(rxy_rect.x + rxy_rect.width < pauli_rect.x);
+    assert!(svg.contains(">0</text>"));
+    assert!(svg.contains(">1</text>"));
+}
+
+#[test]
+fn test_legacy_pauli_style_override_and_canonical_precedence_in_figure() {
+    let mut circuit = Circuit::new(2);
+    circuit.pauli_rxx(q(0), q(1), PI / 3.0).unwrap();
+
+    let mut legacy_styles = HashMap::new();
+    legacy_styles.insert(
+        "RXX".to_string(),
+        GateStyle {
+            background_color: Some("#112233".to_string()),
+            ..GateStyle::default()
+        },
+    );
+    let legacy_svg = circuit_to_figure(
+        &circuit,
+        &FigureDrawerOptions {
+            gate_styles: legacy_styles.clone(),
+            ..FigureDrawerOptions::default()
+        },
+    )
+    .unwrap();
+    assert!(tag_before(&legacy_svg, "<rect ", ">PauliRXX</text>").contains("fill=\"#112233\""));
+
+    let mut both_styles = legacy_styles;
+    both_styles.insert(
+        "PauliRXX".to_string(),
+        GateStyle {
+            background_color: Some("#445566".to_string()),
+            ..GateStyle::default()
+        },
+    );
+    let both_svg = circuit_to_figure(
+        &circuit,
+        &FigureDrawerOptions {
+            gate_styles: both_styles,
+            ..FigureDrawerOptions::default()
+        },
+    )
+    .unwrap();
+    assert!(tag_before(&both_svg, "<rect ", ">PauliRXX</text>").contains("fill=\"#445566\""));
 }

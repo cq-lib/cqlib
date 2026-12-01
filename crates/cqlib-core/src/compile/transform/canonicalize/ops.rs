@@ -40,10 +40,15 @@ pub(super) fn is_strict_noop(
             | StandardGate::RY
             | StandardGate::RZ
             | StandardGate::Phase
-            | StandardGate::RXX
-            | StandardGate::RYY
-            | StandardGate::RZZ
-            | StandardGate::RZX
+            | StandardGate::PauliRXX
+            | StandardGate::PauliRXY
+            | StandardGate::PauliRXZ
+            | StandardGate::PauliRYX
+            | StandardGate::PauliRYY
+            | StandardGate::PauliRYZ
+            | StandardGate::PauliRZX
+            | StandardGate::PauliRZY
+            | StandardGate::PauliRZZ
             | StandardGate::CRX
             | StandardGate::CRY
             | StandardGate::CRZ,

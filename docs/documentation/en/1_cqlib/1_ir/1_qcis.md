@@ -126,7 +126,7 @@ The current QCIS module covers the standard gates and instructions in Cqlib that
 |---|---|
 | Single-qubit gates | `H`, `S`, `SD`, `T`, `TD`, `X`, `X2P`, `X2M`, `Y`, `Y2P`, `Y2M`, `Z` |
 | Parameterized single-qubit gates | `RX`, `RY`, `RZ`, `RXY`, `U`, `XY`, `XY2P`, `XY2M`, `PHASE` |
-| Multi-qubit gates | `CX`, `CY`, `CZ`, `SWAP`, `CCX`, `CRX`, `CRY`, `CRZ`, `RXX`, `RYY`, `RZZ`, `RZX`, `FSIM` |
+| Multi-qubit gates | `CX`, `CY`, `CZ`, `SWAP`, `CCX`, `CRX`, `CRY`, `CRZ`, `PAULIRXX`, `PAULIRXY`, `PAULIRXZ`, `PAULIRYX`, `PAULIRYY`, `PAULIRYZ`, `PAULIRZX`, `PAULIRZY`, `PAULIRZZ` (legacy `RXX`/`RYY`/`RZX`/`RZZ` accepted on load), `FSIM` |
 | Instructions | `M` measurement, `B`/`Barrier` barrier |
 | Delay | `I Qn t`, meaning a delay of `t` ticks on `Qn` |
 

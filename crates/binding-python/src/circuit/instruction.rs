@@ -17,7 +17,7 @@
 //! value-level classical control flow without circuit parameter-table indices.
 
 use crate::circuit::error::CircuitError as PyCircuitError;
-use crate::circuit::gate::standard::standard_gate_from_name;
+use crate::circuit::gate::standard::{standard_gate_from_name, standard_gate_repr_expr};
 use crate::circuit::{
     PyCircuitGate, PyClassicalControlOp, PyClassicalDataOp, PyDirective, PyMcGate, PyStandardGate,
     PyUnitaryGate,
@@ -61,8 +61,8 @@ impl PyInstruction {
     ///
     /// * `ValueError` - If `name` does not match any standard gate.
     #[staticmethod]
-    fn from_name(name: &str) -> PyResult<Self> {
-        standard_gate_from_name(name)
+    fn from_name(py: Python<'_>, name: &str) -> PyResult<Self> {
+        standard_gate_from_name(py, name)?
             .map(|gate| Self {
                 inner: Instruction::Standard(gate),
             })
@@ -246,9 +246,9 @@ impl PyInstruction {
                 )
             }
             Instruction::McGate(gate) => format!(
-                "Instruction.from_mc_gate(MCGate({}, StandardGate.{}))",
+                "Instruction.from_mc_gate(MCGate({}, {}))",
                 gate.num_ctrl_qubits(),
-                gate.base_gate().name()
+                standard_gate_repr_expr(*gate.base_gate())
             ),
             Instruction::Delay => "Instruction.delay()".to_string(),
             _ => format!("Instruction({})", self.name()),

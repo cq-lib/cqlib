@@ -10,7 +10,7 @@
 
 ### operation_new(gate_name, qubits, qubits_len, params, params_len)
 
-按标准门名（如 `"H"`、`"CX"`、`"RZZ"`）创建操作，`params` 为固定 double 参数值。
+按标准门名（如 `"H"`、`"CX"`、`"PauliRZZ"`；同时兼容旧别名 `"RXX"`、`"RYY"`、`"RZX"`、`"RZZ"`）创建操作，`params` 为固定 double 参数值。
 
 - `gate_name` (`const char*`)：标准门名。
 - `qubits` (`const uint32_t*`)：作用比特 id 数组。
@@ -28,7 +28,7 @@
 
 ### operation_name(ptr)
 
-返回指令名（如 `"H"`、`"RZZ"`）。
+返回指令名（如 `"H"`、`"PauliRZZ"`）。
 
 - `ptr` (`const COperation*`)：操作句柄。
 
@@ -105,9 +105,9 @@
 ```c
 uint32_t qubits[2] = {0, 1};
 double params[1] = {0.7};
-COperation *op = operation_new("RZZ", qubits, 2, params, 1);
+COperation *op = operation_new("PauliRZZ", qubits, 2, params, 1);
 if (op != NULL) {
-    char *name = operation_name(op);        /* "RZZ" */
+    char *name = operation_name(op);        /* "PauliRZZ" */
     cqlib_string_free(name);
 
     uintptr_t n = operation_qubits_len(op);

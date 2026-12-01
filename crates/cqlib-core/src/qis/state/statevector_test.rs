@@ -11,9 +11,12 @@
 // that they have been altered from the originals.
 
 use super::*;
-use crate::circuit::{Qubit, StandardGate};
+use crate::circuit::gate::Instruction;
+use crate::circuit::{ParameterValue, Qubit, StandardGate, circuit_to_matrix};
+use crate::device::noise::{NoiseModel, TwoQubitNoise};
 use crate::qis::hamiltonian::Hamiltonian;
 use crate::qis::pauli::{Pauli, PauliString};
+use crate::qis::state::{DensityMatrix, DensityMatrixNoise};
 use num_complex::Complex64;
 use std::f64::consts::{FRAC_1_SQRT_2, PI};
 
@@ -1109,26 +1112,26 @@ fn test_apply_rxx() {
     // RXX(π)|00⟩ should give something non-trivial
     // RXX(0) = I
     let mut sv1 = Statevector::new(2);
-    sv1.apply_rxx(0, 1, 0.0).unwrap();
+    sv1.apply_pauli_rxx(0, 1, 0.0).unwrap();
     assert_complex_eq(sv1.data[0], c(1.0, 0.0), "RXX(0) should be I");
 
     // RXX(π)|00⟩ = -i|11⟩ approximately (when θ=π, cos=0, sin=1)
     let mut sv2 = Statevector::new(2);
-    sv2.apply_rxx(0, 1, PI).unwrap();
+    sv2.apply_pauli_rxx(0, 1, PI).unwrap();
     assert_complex_eq(sv2.data[0], c(0.0, 0.0), "RXX(π)|00⟩[0] should be 0");
     assert_complex_eq(sv2.data[3], c(0.0, -1.0), "RXX(π)|00⟩ should be -i|11⟩");
 
     // RXX^2 = I for θ=π (up to global phase)
     let mut sv3 = Statevector::new(2);
     sv3.apply_x(0).unwrap(); // |01⟩
-    sv3.apply_rxx(0, 1, PI).unwrap();
-    sv3.apply_rxx(0, 1, PI).unwrap();
+    sv3.apply_pauli_rxx(0, 1, PI).unwrap();
+    sv3.apply_pauli_rxx(0, 1, PI).unwrap();
     assert_complex_eq(sv3.data[1], c(-1.0, 0.0), "RXX(π)^2 should be -I");
 
     // Verify normalization
     let mut sv4 = Statevector::new(3);
     sv4.apply_h(0).unwrap();
-    sv4.apply_rxx(0, 2, 0.7).unwrap();
+    sv4.apply_pauli_rxx(0, 2, 0.7).unwrap();
     assert_normalized(&sv4);
 }
 
@@ -1136,19 +1139,19 @@ fn test_apply_rxx() {
 fn test_apply_ryy() {
     // RYY(0) = I
     let mut sv1 = Statevector::new(2);
-    sv1.apply_ryy(0, 1, 0.0).unwrap();
+    sv1.apply_pauli_ryy(0, 1, 0.0).unwrap();
     assert_complex_eq(sv1.data[0], c(1.0, 0.0), "RYY(0) should be I");
 
     // RYY(π)|00⟩ = i|11⟩
     let mut sv2 = Statevector::new(2);
-    sv2.apply_ryy(0, 1, PI).unwrap();
+    sv2.apply_pauli_ryy(0, 1, PI).unwrap();
     assert_complex_eq(sv2.data[0], c(0.0, 0.0), "RYY(π)|00⟩[0] should be 0");
     assert_complex_eq(sv2.data[3], c(0.0, 1.0), "RYY(π)|00⟩ should be i|11⟩");
 
     // Verify normalization
     let mut sv3 = Statevector::new(3);
     sv3.apply_h(0).unwrap();
-    sv3.apply_ryy(1, 2, 0.7).unwrap();
+    sv3.apply_pauli_ryy(1, 2, 0.7).unwrap();
     assert_normalized(&sv3);
 }
 
@@ -1156,26 +1159,26 @@ fn test_apply_ryy() {
 fn test_apply_rzz() {
     // RZZ(0) = I
     let mut sv1 = Statevector::new(2);
-    sv1.apply_rzz(0, 1, 0.0).unwrap();
+    sv1.apply_pauli_rzz(0, 1, 0.0).unwrap();
     assert_complex_eq(sv1.data[0], c(1.0, 0.0), "RZZ(0) should be I");
 
     // RZZ adds phases based on parity
     // RZZ(π)|00⟩ = e^(-iπ/2)|00⟩ = -i|00⟩
     let mut sv2 = Statevector::new(2);
-    sv2.apply_rzz(0, 1, PI).unwrap();
+    sv2.apply_pauli_rzz(0, 1, PI).unwrap();
     assert_complex_eq(sv2.data[0], c(0.0, -1.0), "RZZ(π)|00⟩ should be -i|00⟩");
 
     // RZZ(π)|01⟩ = e^(iπ/2)|01⟩ = i|01⟩
     let mut sv3 = Statevector::new(2);
     sv3.apply_x(0).unwrap();
-    sv3.apply_rzz(0, 1, PI).unwrap();
+    sv3.apply_pauli_rzz(0, 1, PI).unwrap();
     assert_complex_eq(sv3.data[1], c(0.0, 1.0), "RZZ(π)|01⟩ should be i|01⟩");
 
     // RZZ is diagonal, so RZZ^2 ≠ I but adds phases
     // Verify normalization
     let mut sv4 = Statevector::new(3);
     sv4.apply_h(0).unwrap();
-    sv4.apply_rzz(0, 2, 0.7).unwrap();
+    sv4.apply_pauli_rzz(0, 2, 0.7).unwrap();
     assert_normalized(&sv4);
 }
 
@@ -1183,13 +1186,13 @@ fn test_apply_rzz() {
 fn test_apply_rzx() {
     // RZX(0) = I
     let mut sv1 = Statevector::new(2);
-    sv1.apply_rzx(0, 1, 0.0).unwrap();
+    sv1.apply_pauli_rzx(0, 1, 0.0).unwrap();
     assert_complex_eq(sv1.data[0], c(1.0, 0.0), "RZX(0) should be I");
 
     // RZX(π)|00⟩ with q0<q1 (Z on q0, X on q1)
     // |00⟩ -> 0 (cos(π/2)=0) + something
     let mut sv2 = Statevector::new(2);
-    sv2.apply_rzx(0, 1, PI).unwrap();
+    sv2.apply_pauli_rzx(0, 1, PI).unwrap();
     // When theta=π: cos=0, sin=1
     // |00⟩ -> -i|10⟩
     assert_complex_eq(sv2.data[0], c(0.0, 0.0), "RZX(π)|00⟩[0]");
@@ -1198,12 +1201,12 @@ fn test_apply_rzx() {
     // Verify normalization
     let mut sv3 = Statevector::new(3);
     sv3.apply_h(0).unwrap();
-    sv3.apply_rzx(0, 2, 0.7).unwrap();
+    sv3.apply_pauli_rzx(0, 2, 0.7).unwrap();
     assert_normalized(&sv3);
 
     // Test q0 > q1 case (Z on q1, X on q0)
     let mut sv4 = Statevector::new(2);
-    sv4.apply_rzx(1, 0, PI).unwrap();
+    sv4.apply_pauli_rzx(1, 0, PI).unwrap();
     // X on q0, Z on q1
     // |00⟩ -> -i|01⟩
     assert_complex_eq(sv4.data[0], c(0.0, 0.0), "RZX(π, rev)|00⟩[0]");
@@ -1212,6 +1215,142 @@ fn test_apply_rzx() {
         c(0.0, -1.0),
         "RZX(π, rev)|00⟩ should be -i|01⟩",
     );
+}
+
+#[test]
+fn test_all_nine_pauli_rotations_statevector_and_circuit_matrix_match() {
+    let all_nine = [
+        StandardGate::PauliRXX,
+        StandardGate::PauliRXY,
+        StandardGate::PauliRXZ,
+        StandardGate::PauliRYX,
+        StandardGate::PauliRYY,
+        StandardGate::PauliRYZ,
+        StandardGate::PauliRZX,
+        StandardGate::PauliRZY,
+        StandardGate::PauliRZZ,
+    ];
+    let theta = 0.613;
+
+    for gate in all_nine {
+        for (a, b) in [(0usize, 2usize), (2usize, 0usize)] {
+            let mut circuit = Circuit::new(3);
+            circuit.ry(Qubit::new(0), 0.41).unwrap();
+            circuit.rx(Qubit::new(1), -0.57).unwrap();
+            circuit.ry(Qubit::new(2), 0.83).unwrap();
+            circuit.rz(Qubit::new(0), 0.29).unwrap();
+            circuit
+                .append(
+                    Instruction::Standard(gate),
+                    [Qubit::new(a as u32), Qubit::new(b as u32)],
+                    [ParameterValue::Fixed(theta)],
+                    None,
+                )
+                .unwrap();
+
+            let sv = Statevector::from_circuit(&circuit).unwrap();
+            let dm = DensityMatrix::from_circuit(&circuit).unwrap();
+            let unitary = circuit_to_matrix(&circuit, None).unwrap();
+            for i in 0..8 {
+                assert_complex_eq(
+                    sv.data[i],
+                    unitary[[i, 0]],
+                    &format!("{gate:?}({a},{b}) amplitude[{i}]"),
+                );
+            }
+            for r in 0..8 {
+                for col in 0..8 {
+                    assert_complex_eq(
+                        dm.data()[r * 8 + col],
+                        sv.data[r] * sv.data[col].conj(),
+                        &format!("{gate:?}({a},{b}) density_matrix[{r},{col}]"),
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn test_all_nine_pauli_rotations_reject_non_finite_angles() {
+    let mut sv = Statevector::new(2);
+    sv.apply_h(0).unwrap();
+    let baseline = sv.data.as_slice().to_vec();
+
+    type ApplyFn = fn(&mut Statevector, usize, usize, f64) -> Result<(), QisError>;
+    let fns: [(&str, ApplyFn); 9] = [
+        ("pauli_rxx", Statevector::apply_pauli_rxx),
+        ("pauli_rxy", Statevector::apply_pauli_rxy),
+        ("pauli_rxz", Statevector::apply_pauli_rxz),
+        ("pauli_ryx", Statevector::apply_pauli_ryx),
+        ("pauli_ryy", Statevector::apply_pauli_ryy),
+        ("pauli_ryz", Statevector::apply_pauli_ryz),
+        ("pauli_rzx", Statevector::apply_pauli_rzx),
+        ("pauli_rzy", Statevector::apply_pauli_rzy),
+        ("pauli_rzz", Statevector::apply_pauli_rzz),
+    ];
+
+    for (name, apply) in fns {
+        for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let err = apply(&mut sv, 0, 1, bad).unwrap_err();
+            assert!(
+                matches!(err, QisError::InvalidParameterValue(_)),
+                "{name}({bad}) expected InvalidParameterValue, got {err:?}"
+            );
+            assert_eq!(
+                sv.data.as_slice(),
+                baseline.as_slice(),
+                "{name}({bad}) mutated statevector"
+            );
+        }
+    }
+}
+
+#[test]
+fn test_density_matrix_noise_pauli_rotations_apply_noise_once() {
+    let mut noise = NoiseModel::new();
+    noise
+        .add_two_qubit_error(
+            StandardGate::PauliRXX,
+            Qubit::new(0),
+            Qubit::new(1),
+            TwoQubitNoise::Depolarizing(0.2),
+        )
+        .unwrap();
+
+    let mut canonical = DensityMatrixNoise::new(2, Some(noise.clone()));
+    canonical.apply_pauli_rxx(0, 1, 0.5).unwrap();
+
+    let mut legacy = DensityMatrixNoise::new(2, Some(noise));
+    #[allow(deprecated)]
+    legacy.apply_rxx(0, 1, 0.5).unwrap();
+
+    let mut ideal = DensityMatrix::new(2);
+    ideal.apply_pauli_rxx(0, 1, 0.5).unwrap();
+    // Standard 2-qubit depolarizing: (1 - p) rho + (p / 15) sum_{P != II} P rho P
+    // = (1 - 16p/15) rho + (16p/15) (I/4).
+    let q = 0.2 * 16.0 / 15.0;
+    let dim = 4.0;
+    for r in 0..4 {
+        for col in 0..4 {
+            let expected = (1.0 - q) * ideal.data()[r * 4 + col]
+                + if r == col {
+                    Complex64::new(q / dim, 0.0)
+                } else {
+                    Complex64::new(0.0, 0.0)
+                };
+            assert_complex_eq(
+                canonical.state.data()[r * 4 + col],
+                expected,
+                &format!("canonical single-noise mismatch at ({r},{col})"),
+            );
+            assert_complex_eq(
+                legacy.state.data()[r * 4 + col],
+                expected,
+                &format!("legacy single-noise mismatch at ({r},{col})"),
+            );
+        }
+    }
 }
 
 #[test]
@@ -2393,5 +2532,61 @@ fn zero_control_gphase_circuit_evolution() {
                 assert!((actual - expected).norm() < 1e-12);
             }
         }
+    }
+}
+
+#[test]
+fn controlled_circuit_gate_superposition_preserves_target_order_and_relative_phase() {
+    use crate::circuit::Parameter;
+    use crate::circuit::gate::{CircuitGate, FrozenCircuit};
+
+    let theta = Parameter::symbol("theta");
+    let mut sub = Circuit::from_qubits(vec![Qubit::new(7), Qubit::new(2)]).unwrap();
+    sub.h(Qubit::new(7)).unwrap();
+    sub.cx(Qubit::new(7), Qubit::new(2)).unwrap();
+    sub.rz(Qubit::new(2), theta.clone()).unwrap();
+    sub.set_global_phase(theta);
+
+    let cg = CircuitGate::with_signature(
+        "PhasedBell",
+        FrozenCircuit::new(sub),
+        ["unused".to_string(), "theta".to_string()],
+    )
+    .unwrap();
+    let cc_gate = cg.control(2).unwrap();
+
+    // 4-qubit circuit: controls = [q2, q0], targets = [q3, q1].
+    // Prepare controls in superposition (|01> + |11>)/sqrt(2) on (q2, q0), i.e. q0=1, q2 in |+>,
+    // and target q3=1 so target input |t0, t1> = |1, 0>.
+    let angle = 0.62_f64;
+    let mut circuit = Circuit::new(4);
+    circuit.x(Qubit::new(0)).unwrap();
+    circuit.h(Qubit::new(2)).unwrap();
+    circuit.x(Qubit::new(3)).unwrap();
+    circuit
+        .unitary_with_params(
+            cc_gate,
+            vec![Qubit::new(2), Qubit::new(0), Qubit::new(3), Qubit::new(1)],
+            [99.0_f64.into(), angle.into()],
+        )
+        .unwrap();
+
+    let sv = Statevector::from_circuit(&circuit).unwrap();
+    // Inactive branch (q2=0, q0=1, q3=1, q1=0 -> index 0b1001 = 9): amplitude 1/sqrt(2)
+    // Active branch (q2=1, q0=1): |t0=1, t1=0> -> H(t0): (|00> - |10>)/sqrt(2)
+    // -> CX(t0->t1): (|00> - |11>)/sqrt(2)
+    // -> RZ(angle) on t1 + global_phase(angle):
+    //    |t0=0, t1=0> (index 0b0101 = 5): e^{i*angle} * e^{-i*angle/2} / 2 = e^{i*angle/2} / 2
+    //    |t0=1, t1=1> (index 0b1111 = 15): -e^{i*angle} * e^{i*angle/2} / 2 = -e^{i*3*angle/2} / 2
+    let mut expected = vec![Complex64::default(); 16];
+    expected[9] = Complex64::new(1.0 / 2.0_f64.sqrt(), 0.0);
+    expected[5] = Complex64::from_polar(0.5, angle * 0.5);
+    expected[15] = -Complex64::from_polar(0.5, angle * 1.5);
+
+    for (idx, (actual, exp)) in sv.data().iter().zip(&expected).enumerate() {
+        assert!(
+            (actual - exp).norm() < 1e-12,
+            "amplitude mismatch at basis {idx}: got {actual:?}, expected {exp:?}"
+        );
     }
 }

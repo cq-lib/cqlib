@@ -121,3 +121,9 @@ int main(void) {
 ```
 
 ZNE 方法的 `new → run → get_mitigated` 流程示例见 [模块概览](0_overview.md)；对折叠与外推的细粒度控制见 [零噪声外推](1_zne.md)，虚拟蒸馏分子/分母的分离执行见 [虚拟蒸馏](2_virtual_distillation.md)。
+
+---
+
+## error_mitigation_run_with_context(ptr, method, hamiltonian, shots_a, shots_b, estimator, user_data)
+
+`error_mitigation_run` 的上下文回调版本：接收 `CEstimatorWithContextFn` 与不透明 `void *user_data`。若回调返回非零错误码，本次采样立即短路并回滚流水线内部状态（随后可在同一 `CErrorMitigation*` 句柄上重试），原样透传回调错误码；若回调返回 `0` 但写入非有限期望值或无限方差，同样回滚并返回 `-7`（传 `NULL` 回调返回 `-1`）。

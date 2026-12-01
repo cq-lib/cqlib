@@ -12,24 +12,15 @@
 
 //! Multi-controlled Pauli rotation synthesis primitives.
 //!
-//! This module provides a uniform entry point for the two-qubit Pauli
-//! interaction rotations `RXX`, `RYY`, `RZZ`, and `RZX`. Each rotation is
-//! reduced to a multi-controlled `RZZ` decomposition via basis changes,
+//! This module provides a uniform entry point for all nine two-qubit Pauli
+//! interaction rotations (`PauliRXX`, `PauliRXY`, `PauliRXZ`, `PauliRYX`,
+//! `PauliRYY`, `PauliRYZ`, `PauliRZX`, `PauliRZY`, `PauliRZZ`). Each rotation
+//! is reduced to a multi-controlled `PauliRZZ` decomposition via per-qubit
+//! basis changes (`H` for `X`, `RX(π/2)` / `RX(−π/2)` for `Y`, identity for `Z`),
 //! so that only one core synthesis algorithm (`MC-RZZ`) is maintained.
-//!
-//! # Basis-change summary
-//!
-//! | Gate | Pre-conjugation                          | Post-conjugation                         |
-//! |------|------------------------------------------|------------------------------------------|
-//! | RXX  | H(first), H(second)                      | H(first), H(second)                      |
-//! | RYY  | RX(π/2)(first), RX(π/2)(second)          | RX(−π/2)(first), RX(−π/2)(second)        |
-//! | RZZ  | (none)                                   | (none)                                   |
-//! | RZX  | H(second)                                | H(second)                                |
-//!
-//! For `RZX`, `first` carries the Z-axis interaction and `second` the X-axis
-//! interaction (matches the standard definition `exp(-i θ/2 · Z⊗X)`).
 
 use super::rzz::{decompose_mc_rzz_n_clean, decompose_mc_rzz_no_aux};
+use crate::circuit::gate::standard_gate::PauliAxis;
 use crate::circuit::{ParameterValue, Qubit, StandardGate, operation::ValueOperation};
 use crate::compile::error::CompilerError;
 use std::f64::consts::PI;
@@ -39,7 +30,7 @@ const DECOMPOSE_PAULI_ROTATION_NAME: &str = "decompose.pauli_rotation";
 /// Decomposes a multi-controlled two-qubit Pauli rotation without ancillary
 /// qubits.
 ///
-/// `rotation` must be one of `RXX`, `RYY`, `RZZ`, or `RZX`. `controls` are
+/// `rotation` must be one of the 9 two-qubit PauliR* rotation gates. `controls` are
 /// applied only to the central `RZ` rotation inside the underlying MC-RZZ
 /// decomposition. Inputs with no controls emit a bare standard gate.
 ///
@@ -67,7 +58,7 @@ pub fn decompose_pauli_rotation_no_aux(
 /// Decomposes a multi-controlled two-qubit Pauli rotation using clean
 /// ancillas.
 ///
-/// `rotation` must be one of `RXX`, `RYY`, `RZZ`, or `RZX`. The ancillary-
+/// `rotation` must be one of the 9 two-qubit PauliR* rotation gates. The ancillary-
 /// qubit contract is inherited from the underlying MC-RZZ decomposition.
 ///
 /// # Errors
@@ -104,6 +95,15 @@ fn decompose_pauli_rotation_with(
     ) -> Result<Vec<ValueOperation>, CompilerError>,
 ) -> Result<Vec<ValueOperation>, CompilerError> {
     let basis = basis_change_for(rotation)?;
+
+    if first == second {
+        return Err(CompilerError::TransformFailed {
+            name: DECOMPOSE_PAULI_ROTATION_NAME,
+            reason: format!(
+                "Pauli rotation interaction qubits must be distinct; duplicate {first}"
+            ),
+        });
+    }
 
     if controls.is_empty() {
         return Ok(vec![ValueOperation::from_standard(
@@ -145,67 +145,43 @@ enum WhichQubit {
 }
 
 fn basis_change_for(rotation: StandardGate) -> Result<BasisChange, CompilerError> {
-    match rotation {
-        StandardGate::RZZ => Ok(BasisChange {
-            pre: vec![],
-            post: vec![],
-        }),
-        StandardGate::RXX => {
-            let both = vec![
-                Conjugation {
-                    gate: ConjugationGate::H,
-                    which: WhichQubit::First,
-                },
-                Conjugation {
-                    gate: ConjugationGate::H,
-                    which: WhichQubit::Second,
-                },
-            ];
-            Ok(BasisChange {
-                pre: both.clone(),
-                post: both,
-            })
-        }
-        StandardGate::RYY => {
-            let pre = vec![
-                Conjugation {
-                    gate: ConjugationGate::RxPi2,
-                    which: WhichQubit::First,
-                },
-                Conjugation {
-                    gate: ConjugationGate::RxPi2,
-                    which: WhichQubit::Second,
-                },
-            ];
-            let post = vec![
-                Conjugation {
-                    gate: ConjugationGate::RxNegPi2,
-                    which: WhichQubit::First,
-                },
-                Conjugation {
-                    gate: ConjugationGate::RxNegPi2,
-                    which: WhichQubit::Second,
-                },
-            ];
-            Ok(BasisChange { pre, post })
-        }
-        StandardGate::RZX => {
-            let conjugation = vec![Conjugation {
-                gate: ConjugationGate::H,
-                which: WhichQubit::Second,
-            }];
-            Ok(BasisChange {
-                pre: conjugation.clone(),
-                post: conjugation,
-            })
-        }
-        _ => Err(CompilerError::TransformFailed {
+    let Some((p, q)) = rotation.pauli_rotation_axes() else {
+        return Err(CompilerError::TransformFailed {
             name: DECOMPOSE_PAULI_ROTATION_NAME,
             reason: format!(
-                "multi-controlled Pauli rotation decomposition supports only RXX, RYY, RZZ, or RZX, got {rotation}"
+                "multi-controlled Pauli rotation decomposition supports only two-qubit PauliR* gates, got {rotation}"
             ),
-        }),
+        });
+    };
+
+    let mut pre = Vec::with_capacity(2);
+    let mut post = Vec::with_capacity(2);
+    for (axis, which) in [(p, WhichQubit::First), (q, WhichQubit::Second)] {
+        match axis {
+            PauliAxis::Z => {}
+            PauliAxis::X => {
+                pre.push(Conjugation {
+                    gate: ConjugationGate::H,
+                    which,
+                });
+                post.push(Conjugation {
+                    gate: ConjugationGate::H,
+                    which,
+                });
+            }
+            PauliAxis::Y => {
+                pre.push(Conjugation {
+                    gate: ConjugationGate::RxPi2,
+                    which,
+                });
+                post.push(Conjugation {
+                    gate: ConjugationGate::RxNegPi2,
+                    which,
+                });
+            }
+        }
     }
+    Ok(BasisChange { pre, post })
 }
 
 fn emit_conjugations(

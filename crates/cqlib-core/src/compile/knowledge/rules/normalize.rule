@@ -76,6 +76,36 @@ rule normalize_rzx_zero {
     rewrite {}
 }
 
+rule normalize_pauli_rxy_zero {
+    match { PauliRXY(a) 0 1 }
+    require { a == 0 mod 4*π }
+    rewrite {}
+}
+
+rule normalize_pauli_rxz_zero {
+    match { PauliRXZ(a) 0 1 }
+    require { a == 0 mod 4*π }
+    rewrite {}
+}
+
+rule normalize_pauli_ryx_zero {
+    match { PauliRYX(a) 0 1 }
+    require { a == 0 mod 4*π }
+    rewrite {}
+}
+
+rule normalize_pauli_ryz_zero {
+    match { PauliRYZ(a) 0 1 }
+    require { a == 0 mod 4*π }
+    rewrite {}
+}
+
+rule normalize_pauli_rzy_zero {
+    match { PauliRZY(a) 0 1 }
+    require { a == 0 mod 4*π }
+    rewrite {}
+}
+
 rule normalize_rxy_zero {
     match { RXY(a, phi) 0 }
     require { a == 0 mod 4*π }
@@ -162,6 +192,36 @@ rule normalize_rzz_2pi {
 
 rule normalize_rzx_2pi {
     match { RZX(a) 0 1 }
+    require { a == 2*π mod 4*π }
+    rewrite { GPhase(π) }
+}
+
+rule normalize_pauli_rxy_2pi {
+    match { PauliRXY(a) 0 1 }
+    require { a == 2*π mod 4*π }
+    rewrite { GPhase(π) }
+}
+
+rule normalize_pauli_rxz_2pi {
+    match { PauliRXZ(a) 0 1 }
+    require { a == 2*π mod 4*π }
+    rewrite { GPhase(π) }
+}
+
+rule normalize_pauli_ryx_2pi {
+    match { PauliRYX(a) 0 1 }
+    require { a == 2*π mod 4*π }
+    rewrite { GPhase(π) }
+}
+
+rule normalize_pauli_ryz_2pi {
+    match { PauliRYZ(a) 0 1 }
+    require { a == 2*π mod 4*π }
+    rewrite { GPhase(π) }
+}
+
+rule normalize_pauli_rzy_2pi {
+    match { PauliRZY(a) 0 1 }
     require { a == 2*π mod 4*π }
     rewrite { GPhase(π) }
 }

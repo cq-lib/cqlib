@@ -65,7 +65,7 @@ pub(super) fn candidates(state: &DeviceGateState) -> SmallVec<[DirectionTemplate
         crate::compile::knowledge::KnowledgeInstructionKey::Standard(StandardGate::CX) => {
             DirectionTemplate::Cx
         }
-        crate::compile::knowledge::KnowledgeInstructionKey::Standard(StandardGate::RZX) => {
+        crate::compile::knowledge::KnowledgeInstructionKey::Standard(StandardGate::PauliRZX) => {
             DirectionTemplate::Rzx
         }
         crate::compile::knowledge::KnowledgeInstructionKey::Standard(gate)

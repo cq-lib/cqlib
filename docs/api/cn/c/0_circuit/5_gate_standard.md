@@ -71,14 +71,24 @@
 | `circuit_cy(ptr, control, target)` | CY | 受控 Y，控制位为 `1` 时对目标位作用 Y。 |
 | `circuit_cz(ptr, control, target)` | CZ | 受控 Z，控制位为 `1` 时对目标位作用 Z。 |
 | `circuit_swap(ptr, a, b)` | SWAP | 交换两个比特的状态。 |
-| `circuit_rxx(ptr, a, b, theta)` | RXX | 二体 Pauli 旋转 exp(−iθ X⊗X/2)。 |
-| `circuit_rxx_param(ptr, a, b, param)` | RXX | 同上，角度为符号表达式。 |
-| `circuit_ryy(ptr, a, b, theta)` | RYY | 二体 Pauli 旋转 exp(−iθ Y⊗Y/2)。 |
-| `circuit_ryy_param(ptr, a, b, param)` | RYY | 同上，角度为符号表达式。 |
-| `circuit_rzz(ptr, a, b, theta)` | RZZ | 二体 Pauli 旋转 exp(−iθ Z⊗Z/2)。 |
-| `circuit_rzz_param(ptr, a, b, param)` | RZZ | 同上，角度为符号表达式。 |
-| `circuit_rzx(ptr, a, b, theta)` | RZX | 二体 Pauli 旋转 exp(−iθ Z⊗X/2)，`a` 上为 Z、`b` 上为 X。 |
-| `circuit_rzx_param(ptr, a, b, param)` | RZX | 同上，角度为符号表达式。 |
+| `circuit_pauli_rxx(ptr, a, b, theta)` | PauliRXX | 二体 Pauli 旋转 exp(−iθ X⊗X/2)。 |
+| `circuit_pauli_rxx_param(ptr, a, b, param)` | PauliRXX | 同上，角度为符号表达式。 |
+| `circuit_pauli_rxy(ptr, a, b, theta)` | PauliRXY | 二体 Pauli 旋转 exp(−iθ X⊗Y/2)，`a` 上为 X、`b` 上为 Y。 |
+| `circuit_pauli_rxy_param(ptr, a, b, param)` | PauliRXY | 同上，角度为符号表达式。 |
+| `circuit_pauli_rxz(ptr, a, b, theta)` | PauliRXZ | 二体 Pauli 旋转 exp(−iθ X⊗Z/2)，`a` 上为 X、`b` 上为 Z。 |
+| `circuit_pauli_rxz_param(ptr, a, b, param)` | PauliRXZ | 同上，角度为符号表达式。 |
+| `circuit_pauli_ryx(ptr, a, b, theta)` | PauliRYX | 二体 Pauli 旋转 exp(−iθ Y⊗X/2)，`a` 上为 Y、`b` 上为 X。 |
+| `circuit_pauli_ryx_param(ptr, a, b, param)` | PauliRYX | 同上，角度为符号表达式。 |
+| `circuit_pauli_ryy(ptr, a, b, theta)` | PauliRYY | 二体 Pauli 旋转 exp(−iθ Y⊗Y/2)。 |
+| `circuit_pauli_ryy_param(ptr, a, b, param)` | PauliRYY | 同上，角度为符号表达式。 |
+| `circuit_pauli_ryz(ptr, a, b, theta)` | PauliRYZ | 二体 Pauli 旋转 exp(−iθ Y⊗Z/2)，`a` 上为 Y、`b` 上为 Z。 |
+| `circuit_pauli_ryz_param(ptr, a, b, param)` | PauliRYZ | 同上，角度为符号表达式。 |
+| `circuit_pauli_rzx(ptr, a, b, theta)` | PauliRZX | 二体 Pauli 旋转 exp(−iθ Z⊗X/2)，`a` 上为 Z、`b` 上为 X。 |
+| `circuit_pauli_rzx_param(ptr, a, b, param)` | PauliRZX | 同上，角度为符号表达式。 |
+| `circuit_pauli_rzy(ptr, a, b, theta)` | PauliRZY | 二体 Pauli 旋转 exp(−iθ Z⊗Y/2)，`a` 上为 Z、`b` 上为 Y。 |
+| `circuit_pauli_rzy_param(ptr, a, b, param)` | PauliRZY | 同上，角度为符号表达式。 |
+| `circuit_pauli_rzz(ptr, a, b, theta)` | PauliRZZ | 二体 Pauli 旋转 exp(−iθ Z⊗Z/2)。 |
+| `circuit_pauli_rzz_param(ptr, a, b, param)` | PauliRZZ | 同上，角度为符号表达式。 |
 | `circuit_crx(ptr, control, target, theta)` | CRX | 受控 RX(θ)，控制位为 `1` 时旋转目标位。 |
 | `circuit_crx_param(ptr, control, target, param)` | CRX | 同上，角度为符号表达式。 |
 | `circuit_cry(ptr, control, target, theta)` | CRY | 受控 RY(θ)，控制位为 `1` 时旋转目标位。 |
@@ -109,14 +119,17 @@ RZ(θ) = exp(-i θ Z / 2)
 RXY(θ, φ) = 绕 XY 平面内方位角为 φ 的轴旋转 θ（半角约定）
 ```
 
-二体 Pauli 旋转门使用相同约定：
+二体 Pauli 旋转门使用相同约定（`P` 作用于比特 `a`，`Q` 作用于比特 `b`）：
 
 ```text
-RXX(θ) = exp(-i θ X⊗X / 2)
-RYY(θ) = exp(-i θ Y⊗Y / 2)
-RZZ(θ) = exp(-i θ Z⊗Z / 2)
-RZX(θ) = exp(-i θ Z⊗X / 2)
+PauliR{P}{Q}(θ) = exp(-i θ P⊗Q / 2),  P, Q ∈ {X, Y, Z}
+
+PauliRXX(θ) = exp(-i θ X⊗X / 2)    PauliRXY(θ) = exp(-i θ X⊗Y / 2)    PauliRXZ(θ) = exp(-i θ X⊗Z / 2)
+PauliRYX(θ) = exp(-i θ Y⊗X / 2)    PauliRYY(θ) = exp(-i θ Y⊗Y / 2)    PauliRYZ(θ) = exp(-i θ Y⊗Z / 2)
+PauliRZX(θ) = exp(-i θ Z⊗X / 2)    PauliRZY(θ) = exp(-i θ Z⊗Y / 2)    PauliRZZ(θ) = exp(-i θ Z⊗Z / 2)
 ```
+
+> **说明（`circuit_rxy` 与 `circuit_pauli_rxy` 的区别）**：`circuit_rxy` / `circuit_rxy_param` 追加的是 **单比特**、2 参数门 `RXY(θ, φ)`；`circuit_pauli_rxy` / `circuit_pauli_rxy_param` 追加的是 **双比特**、1 参数 Pauli 旋转门 `PauliRXY(θ)`。`circuit_rxy` 未弃用。
 
 其他门的矩阵形式：
 
@@ -157,6 +170,19 @@ if (circuit_rz_param(c, 0, theta) != 0) {
 param_free(theta);
 circuit_free(c);
 ```
+
+---
+
+## 已弃用的旧别名函数
+
+以下 8 个旧 C 符号保持 ABI 不变并直接转发到对应的规范 `circuit_pauli_r*` 函数，在 `cqlib_c.h` 中均带有 `CQLIB_DEPRECATED(...)` 标注：
+
+| 已弃用函数 | 规范替代 |
+| --- | --- |
+| `circuit_rxx` / `circuit_rxx_param` | `circuit_pauli_rxx` / `circuit_pauli_rxx_param` |
+| `circuit_ryy` / `circuit_ryy_param` | `circuit_pauli_ryy` / `circuit_pauli_ryy_param` |
+| `circuit_rzx` / `circuit_rzx_param` | `circuit_pauli_rzx` / `circuit_pauli_rzx_param` |
+| `circuit_rzz` / `circuit_rzz_param` | `circuit_pauli_rzz` / `circuit_pauli_rzz_param` |
 
 ---
 

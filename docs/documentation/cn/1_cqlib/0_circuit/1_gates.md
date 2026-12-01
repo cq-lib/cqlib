@@ -138,7 +138,7 @@ print(c.global_phase)
 
 双比特门与三比特门用于描述多个量子比特之间的相互作用，是构造纠缠态、受控逻辑和量子算法核心结构的核心组件。与单比特门只改变单个量子比特状态不同，多比特门可以在不同量子比特之间建立关联关系，例如通过 `CX`、`CZ` 等受控门构造 Bell 态、GHZ 态和各类纠缠线路，也可以通过 `SWAP` 调整量子比特之间的逻辑位置。
 
-在实际量子算法中，多比特门通常承担“连接”不同量子比特信息的作用。例如，QAOA 中常用 `RZZ` 等双比特参数门表达问题哈密顿量中的相互作用项，量子傅里叶变换和相位估计算法中会使用受控相位类操作，纠错和验证线路中也经常使用 `CX`、`CCX` 等门实现条件翻转和辅助比特控制。
+在实际量子算法中，多比特门通常承担“连接”不同量子比特信息的作用。例如，QAOA 中常用 `PauliRZZ` 等双比特参数门表达问题哈密顿量中的相互作用项，量子傅里叶变换和相位估计算法中会使用受控相位类操作，纠错和验证线路中也经常使用 `CX`、`CCX` 等门实现条件翻转和辅助比特控制。
 
 | `Circuit` 方法 | `StandardGate` | 参数 | 说明 |
 |---|---|---|---|
@@ -147,10 +147,15 @@ print(c.global_phase)
 | `cz(control, target)` | `CZ` | 0 | 受控 Z 门 |
 | `swap(a, b)` | `SWAP` | 0 | 交换两个量子比特状态 |
 | `ccx(c1, c2, target)` | `CCX` | 0 | Toffoli 门 |
-| `rxx(a, b, theta)` | `RXX` | 1 | `XX` Pauli 旋转 |
-| `ryy(a, b, theta)` | `RYY` | 1 | `YY` Pauli 旋转 |
-| `rzz(a, b, theta)` | `RZZ` | 1 | `ZZ` Pauli 旋转 |
-| `rzx(a, b, theta)` | `RZX` | 1 | `ZX` Pauli 旋转 |
+| `pauli_rxx(a, b, theta)` | `PauliRXX` | 1 | `XX` Pauli 旋转 |
+| `pauli_rxy(a, b, theta)` | `PauliRXY` | 1 | `XY` Pauli 旋转 |
+| `pauli_rxz(a, b, theta)` | `PauliRXZ` | 1 | `XZ` Pauli 旋转 |
+| `pauli_ryx(a, b, theta)` | `PauliRYX` | 1 | `YX` Pauli 旋转 |
+| `pauli_ryy(a, b, theta)` | `PauliRYY` | 1 | `YY` Pauli 旋转 |
+| `pauli_ryz(a, b, theta)` | `PauliRYZ` | 1 | `YZ` Pauli 旋转 |
+| `pauli_rzx(a, b, theta)` | `PauliRZX` | 1 | `ZX` Pauli 旋转 |
+| `pauli_rzy(a, b, theta)` | `PauliRZY` | 1 | `ZY` Pauli 旋转 |
+| `pauli_rzz(a, b, theta)` | `PauliRZZ` | 1 | `ZZ` Pauli 旋转 |
 | `crx(control, target, theta)` | `CRX` | 1 | 受控 `RX` 门|
 | `cry(control, target, theta)` | `CRY` | 1 | 受控 `RY` 门|
 | `crz(control, target, theta)` | `CRZ` | 1 | 受控 `RZ` 门|
@@ -166,7 +171,7 @@ c = Circuit(3)
 c.cx(0, 1)
 c.swap(1, 2)
 c.ccx(0, 1, 2)
-c.rzz(0, 2, theta)
+c.pauli_rzz(0, 2, theta)
 c.crx(1, 2, 0.25)
 c.fsim(0, 1, theta, phi)
 ```
@@ -365,6 +370,39 @@ sub.h(0)
 frozen = FrozenCircuit(sub.qubits, sub.operations)
 gate = CircuitGate("HadamardBlock", frozen)
 ```
+
+### 受控自定义门 `CircuitGate.control(n=1)` 与 `UnitaryGate.control(n=1)`
+
+当需要为整段子线路或自定义酉门添加一个或多个控制位时，可以调用 `CircuitGate.control(n)` 或 `UnitaryGate.control(n)`（默认 `n = 1`，要求 `n >= 1`），将其包装为一个受控 `UnitaryGate`（标签格式为 `ctl_{n}_{name}`，支持链式继续调用 `.control()`）：
+
+- **比特顺序**：通过 `append_unitary_gate` 追加到线路时，先传入 `n` 个控制位，再按原门的目标位顺序传入目标位（`CircuitGate` 按子线路比特存储顺序；纯电路型 `UnitaryGate` 按比特数字 ID 升序）。仅当所有控制位均处于 $|1\rangle$ 时执行原门操作，其余控制状态对应恒等操作；子线路的全局相位会自动成为全 $|1\rangle$ 控制分支上的相对相位。
+- **参数保留**：若原 `CircuitGate` 带有参数，受控 `UnitaryGate` 会保留原有的位置参数顺序（以 `matrix_params` 暴露，包括显式声明但未使用的参数）；形参名不可与内置数学常量（`e`、`pi`、`π`）重名。
+- **`UnitaryGate` 形态处理**：支持数值矩阵型、符号矩阵型与纯电路型 `UnitaryGate`（若同时附带矩阵与线路，优先使用矩阵并丢弃旧线路定义）；既无矩阵也无线路的 opaque `UnitaryGate` 会抛出 `CircuitError`。
+
+例如，给一个两比特 Bell 电路添加两个控制位，即可得到一个四比特的双控复合门：
+
+```python
+from cqlib import Circuit
+
+bell = Circuit(2)
+bell.h(0)
+bell.cx(0, 1)
+
+cc_bell = bell.to_gate("Bell").control(2)
+
+circuit = Circuit(4)
+circuit.x(0)
+circuit.x(1)
+# 先传控制位 [0, 1]，再传目标位 [2, 3]
+circuit.append_unitary_gate(cc_bell, [0, 1, 2, 3])
+```
+
+需要注意的是，`CircuitGate.control(n)` 返回的是基于矩阵表示的 `UnitaryGate`（不附带受控子线路定义），在当前版本中具有以下使用边界：
+
+- 对包含该受控门的线路直接调用 `circuit.inverse()` 会报错；`circuit.decompose()` 仅展开 `CircuitGate`，不会展开矩阵型 `UnitaryGate`。
+- `StabilizerState` 不直接支持矩阵型 `UnitaryGate`（即使数学上属于 Clifford 门，且默认 `compile()` 综合会生成非 Clifford 的 `U` 门），如需稳定子模拟请保持原生 Clifford 门结构，或改用 `Statevector` / `DensityMatrix`。
+- 稠密受控矩阵受资源上限约束（数值型最多 12 比特，符号参数化型最多 8 比特）；深层参数化子线路在符号展开时可能产生指数级表达式增长，建议先绑定数值参数再调用 `control()`。
+- 导出 OpenQASM 2.0 时会生成对应的 `opaque` 门声明；OpenQASM 3.0 与 QCIS 不直接支持矩阵型 `UnitaryGate`，需先将所有实参（含未使用形参对应的实参）绑定为具体数值，并通过编译器 `compile()` 将其综合分解为基础门后再导出。
 
 ---
 

@@ -373,33 +373,33 @@ class TestDensityMatrixNoiseTwoQubitGates:
         assert math.isclose(probs[0], 0.25, abs_tol=1e-10)
 
     def test_apply_rxx(self):
-        """Test RXX gate."""
+        """Test PauliRXX gate."""
         sim = DensityMatrixNoise(2)
-        sim.apply_rxx(0, 1, np.pi / 2)
+        sim.apply_pauli_rxx(0, 1, np.pi / 2)
         probs = sim.probabilities()
         assert abs(sum(probs) - 1.0) < 1e-10
 
     def test_apply_ryy(self):
-        """Test RYY gate."""
+        """Test PauliRYY gate."""
         sim = DensityMatrixNoise(2)
-        sim.apply_ryy(0, 1, np.pi / 2)
+        sim.apply_pauli_ryy(0, 1, np.pi / 2)
         probs = sim.probabilities()
         assert abs(sum(probs) - 1.0) < 1e-10
 
     def test_apply_rzz(self):
-        """Test RZZ gate."""
+        """Test PauliRZZ gate."""
         sim = DensityMatrixNoise(2)
         sim.apply_h(0)
         sim.apply_h(1)
-        sim.apply_rzz(0, 1, np.pi)
+        sim.apply_pauli_rzz(0, 1, np.pi)
         probs = sim.probabilities()
         assert math.isclose(probs[0], 0.25, abs_tol=1e-10)
 
     def test_apply_rzx(self):
-        """Test RZX gate."""
+        """Test PauliRZX gate."""
         sim = DensityMatrixNoise(2)
         sim.apply_h(0)
-        sim.apply_rzx(0, 1, np.pi / 4)
+        sim.apply_pauli_rzx(0, 1, np.pi / 4)
         probs = sim.probabilities()
         assert abs(sum(probs) - 1.0) < 1e-10
 
