@@ -12,7 +12,9 @@
 
 use super::*;
 use crate::circuit::circuit_param::ParameterValue;
-use crate::circuit::{Circuit, ClassicalExpr, ClassicalType, Parameter, Qubit};
+use crate::circuit::{
+    Circuit, ClassicalExpr, ClassicalType, Instruction, Parameter, Qubit, StandardGate,
+};
 use crate::visualization::circuit::layout::build_visual_circuit;
 use crate::visualization::circuit::text::draw_text_from_visual;
 use crate::visualization::circuit::{ParameterDisplayMode, VisualBuildOptions};
@@ -23,12 +25,12 @@ fn norm(s: &str) -> String {
     if s.starts_with('\n') {
         s.remove(0);
     }
-    s = s.trim_end_matches('\n').to_string();
     let trimmed = s
         .split('\n')
         .map(|line| line.trim_end_matches(' '))
         .collect::<Vec<_>>()
         .join("\n");
+    let trimmed = trimmed.trim_end_matches('\n');
     format!("{trimmed}\n\n")
 }
 
@@ -58,13 +60,13 @@ fn test_basic() {
 
     let text = circuit_to_text(&circuit, &TextDrawerOptions::default()).unwrap();
     let resp = r#"
-                
+
  Q0: ───H──■──M─
-           │    
+           │
  Q1: ──────┼──M─
-           │    
+           │
  Q2: ──────X──M─
-                
+
 
 "#;
     assert_diagram(&text, resp);
@@ -80,13 +82,13 @@ fn test_barrier() {
 
     let text = circuit_to_text(&circuit, &TextDrawerOptions::default()).unwrap();
     let resp = r#"
-                    
+
  Q0: ───H──│──D(20)─
-                    
+
  Q1: ───────────────
-           │        
+           │
  Q2: ──────│───|0>──
-                    
+
 
 "#;
     assert_diagram(&text, resp);
@@ -112,9 +114,9 @@ fn test_width_wrap() {
 « Q0: ───H──H──H──H─»
 «                   »
 
-«             
+«
 « Q0: ───H──H─
-«             
+«
 
 "#;
     assert_diagram(&text, resp);
@@ -137,9 +139,9 @@ fn test_show_params_false() {
     };
     let text = circuit_to_text(&circuit, &options).unwrap();
     let resp = r#"
-          
+
  Q0: ───RX─
-          
+
 
 "#;
     assert_diagram(&text, resp);
@@ -199,11 +201,11 @@ fn test_decompose_circuit_gates_option() {
     )
     .unwrap();
     let resp_no_decompose = r#"
-        ┌──────────┐ 
+        ┌──────────┐
  Q0: ───│          │─
-        │ SUB_BELL │ 
+        │ SUB_BELL │
  Q1: ───│          │─
-        └──────────┘ 
+        └──────────┘
 
 "#;
     assert_diagram(&text_no_decompose, resp_no_decompose);
@@ -217,11 +219,11 @@ fn test_decompose_circuit_gates_option() {
     )
     .unwrap();
     let resp_decompose = r#"
-                
+
  Q0: ───H──■─
-           │    
+           │
  Q1: ──────X─
-                
+
 
 "#;
     assert_diagram(&text_decompose, resp_decompose);
@@ -237,9 +239,9 @@ fn test_initial_state() {
     };
     let text = circuit_to_text(&circuit, &options).unwrap();
     let resp = r#"
-             
+
  Q0: |0>───H─
-             
+
 
 "#;
     assert_diagram(&text, resp);
@@ -255,11 +257,11 @@ fn test_reverse_bits() {
     };
     let text = circuit_to_text(&circuit, &options).unwrap();
     let resp = r#"
-          
+
  Q1: ─────
-          
+
  Q0: ───X─
-          
+
 
 "#;
     assert_diagram(&text, resp);
@@ -324,11 +326,11 @@ fn test_while() {
 
     let text = circuit_to_text(&circuit, &TextDrawerOptions::default()).unwrap();
     let resp = r#"
-        ┌───────────────┐           ┌───────┐ 
+        ┌───────────────┐           ┌───────┐
  Q0: ───┤               ├──H──■──M──┤       ├─
-        │ While-0 false │     │     │ End-0 │ 
+        │ While-0 false │     │     │ End-0 │
  Q1: ───┤               ├─────X─────┤       ├─
-        └───────────────┘           └───────┘ 
+        └───────────────┘           └───────┘
 
 "#;
     assert_diagram(&text, resp);
@@ -400,11 +402,11 @@ fn test_fsim() {
 
     let text = circuit_to_text(&circuit, &TextDrawerOptions::default()).unwrap();
     let resp = r#"
-               
+
  Q0: ────FSIM───
-           │    
+           │
  Q1: ────FSIM───
-               
+
 
 "#;
     assert_diagram(&text, resp);
@@ -420,9 +422,9 @@ fn test_single_qubit_gates_snapshot() {
 
     let text = circuit_to_text(&circuit, &TextDrawerOptions::default()).unwrap();
     let resp = r#"
-                           
+
  Q0: ───H──RX(0.12)──Z──M─
-                           
+
 
 "#;
     assert_diagram(&text, resp);
@@ -439,11 +441,11 @@ fn test_two_qubit_gates_snapshot() {
 
     let text = circuit_to_text(&circuit, &TextDrawerOptions::default()).unwrap();
     let resp = r#"
-                   
+
  Q0: ───■──■──X──M─
-        │  │  │    
+        │  │  │
  Q1: ───X──■──X──M─
-                   
+
 
 "#;
     assert_diagram(&text, resp);
@@ -463,13 +465,13 @@ fn test_mixed_single_two_qubit_gates_snapshot() {
 
     let text = circuit_to_text(&circuit, &TextDrawerOptions::default()).unwrap();
     let resp = r#"
-                             
+
  Q0: ───H──■─────M───────────
-           │                 
+           │
  Q1: ──────X──RY(0.25)──■──M─
-                        │    
+                        │
  Q2: ───X───────────────■──M─
-                             
+
 
 "#;
     assert_diagram(&text, resp);
@@ -482,9 +484,9 @@ fn test_parameter_small_non_zero_uses_scientific_notation_in_text() {
 
     let text = circuit_to_text(&circuit, &TextDrawerOptions::default()).unwrap();
     let resp = r#"
-               
+
  Q0: ───RX(4e-4)─
-               
+
 
 "#;
     assert_diagram(&text, resp);
@@ -501,9 +503,9 @@ fn test_parameter_pi_fraction_preferred_in_text_from_visual() {
 
     let text = draw_text_from_visual(&visual, &TextDrawerOptions::default()).unwrap();
     let resp = r#"
-              
+
  Q0: ───RX(π/2)─
-              
+
 
 "#;
     assert_diagram(&text, resp);
@@ -521,10 +523,109 @@ fn test_parameter_symbolic_with_value_for_symbolic_expr_in_text_from_visual() {
 
     let text = draw_text_from_visual(&visual, &TextDrawerOptions::default()).unwrap();
     let resp = r#"
-                  
+
  Q0: ───RX(1 + theta)─
-                  
+
 
 "#;
     assert_diagram(&text, resp);
+}
+
+#[test]
+fn test_pauli_rotations_and_rxy_in_text() {
+    let mut circuit = Circuit::new(3);
+    circuit.rxy(Qubit::new(0), PI / 2.0, PI / 4.0).unwrap();
+    circuit
+        .pauli_rxy(Qubit::new(0), Qubit::new(1), PI / 3.0)
+        .unwrap();
+    circuit
+        .pauli_rzx(Qubit::new(2), Qubit::new(0), PI / 6.0)
+        .unwrap();
+
+    let text = circuit_to_text(
+        &circuit,
+        &TextDrawerOptions {
+            show_params: false,
+            line_width: -1,
+            ..TextDrawerOptions::default()
+        },
+    )
+    .unwrap();
+    let resp = r#"
+             ┌──────────┐  ┌──────────┐
+ Q0: ───RXY──│0         │──│1         │─
+             │ PauliRXY │  │          │
+ Q1: ────────│1         │──│ PauliRZX │─
+             └──────────┘  │          │
+ Q2: ──────────────────────│0         │─
+                           └──────────┘
+
+"#;
+    assert_diagram(&text, resp);
+
+    // Ensure each of the 9 Pauli rotation gates renders as a span box with 0/1 markers.
+    for gate in [
+        StandardGate::PauliRXX,
+        StandardGate::PauliRXY,
+        StandardGate::PauliRXZ,
+        StandardGate::PauliRYX,
+        StandardGate::PauliRYY,
+        StandardGate::PauliRYZ,
+        StandardGate::PauliRZX,
+        StandardGate::PauliRZY,
+        StandardGate::PauliRZZ,
+    ] {
+        let label = gate.name();
+        let mut single = Circuit::new(2);
+        single
+            .append(
+                Instruction::Standard(gate),
+                [Qubit::new(0), Qubit::new(1)],
+                [ParameterValue::from(PI / 4.0)],
+                None,
+            )
+            .unwrap();
+        let rendered = circuit_to_text(
+            &single,
+            &TextDrawerOptions {
+                line_width: -1,
+                ..TextDrawerOptions::default()
+            },
+        )
+        .unwrap();
+        assert!(rendered.contains(label), "missing {label} in:\n{rendered}");
+        assert!(
+            rendered.contains("│0 "),
+            "missing operand 0 marker for {label} in:\n{rendered}"
+        );
+        assert!(
+            rendered.contains("│1 "),
+            "missing operand 1 marker for {label} in:\n{rendered}"
+        );
+    }
+
+    // Reversing displayed bits preserves operand 0/1 labels on their logical qubits.
+    let mut rev_circuit = Circuit::new(2);
+    rev_circuit
+        .pauli_rxy(Qubit::new(0), Qubit::new(1), PI / 3.0)
+        .unwrap();
+    let rev_text = circuit_to_text(
+        &rev_circuit,
+        &TextDrawerOptions {
+            show_params: false,
+            reverse_bits: true,
+            line_width: -1,
+            ..TextDrawerOptions::default()
+        },
+    )
+    .unwrap();
+    let rev_expected = r#"
+        ┌──────────┐
+ Q1: ───│1         │─
+        │ PauliRXY │
+ Q0: ───│0         │─
+        └──────────┘
+
+"#;
+    assert_diagram(&rev_text, rev_expected);
 }

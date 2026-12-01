@@ -254,10 +254,15 @@ int32_t density_matrix_apply_gphase(struct CDensityMatrix *ptr, double phi);
 | `density_matrix_apply_cy(ptr, control, target)` | CY | 受控 Y。 |
 | `density_matrix_apply_cz(ptr, q0, q1)` | CZ | 受控 Z，两参数地位对称。 |
 | `density_matrix_apply_swap(ptr, q0, q1)` | SWAP | 交换两个比特。 |
-| `density_matrix_apply_rxx(ptr, q0, q1, theta)` | RXX(θ) | `exp(-i·θ/2·X⊗X)`。 |
-| `density_matrix_apply_ryy(ptr, q0, q1, theta)` | RYY(θ) | `exp(-i·θ/2·Y⊗Y)`。 |
-| `density_matrix_apply_rzz(ptr, q0, q1, theta)` | RZZ(θ) | `exp(-i·θ/2·Z⊗Z)`。 |
-| `density_matrix_apply_rzx(ptr, q0, q1, theta)` | RZX(θ) | `exp(-i·θ/2·Z⊗X)`。 |
+| `density_matrix_apply_pauli_rxx(ptr, q0, q1, theta)` | PauliRXX(θ) | `exp(-i·θ/2·X⊗X)`。 |
+| `density_matrix_apply_pauli_rxy(ptr, q0, q1, theta)` | PauliRXY(θ) | `exp(-i·θ/2·X⊗Y)`。 |
+| `density_matrix_apply_pauli_rxz(ptr, q0, q1, theta)` | PauliRXZ(θ) | `exp(-i·θ/2·X⊗Z)`。 |
+| `density_matrix_apply_pauli_ryx(ptr, q0, q1, theta)` | PauliRYX(θ) | `exp(-i·θ/2·Y⊗X)`。 |
+| `density_matrix_apply_pauli_ryy(ptr, q0, q1, theta)` | PauliRYY(θ) | `exp(-i·θ/2·Y⊗Y)`。 |
+| `density_matrix_apply_pauli_ryz(ptr, q0, q1, theta)` | PauliRYZ(θ) | `exp(-i·θ/2·Y⊗Z)`。 |
+| `density_matrix_apply_pauli_rzx(ptr, q0, q1, theta)` | PauliRZX(θ) | `exp(-i·θ/2·Z⊗X)`。 |
+| `density_matrix_apply_pauli_rzy(ptr, q0, q1, theta)` | PauliRZY(θ) | `exp(-i·θ/2·Z⊗Y)`。 |
+| `density_matrix_apply_pauli_rzz(ptr, q0, q1, theta)` | PauliRZZ(θ) | `exp(-i·θ/2·Z⊗Z)`。 |
 | `density_matrix_apply_crx(ptr, control, target, theta)` | CrX(θ) | 受控 `Rx(θ)`。 |
 | `density_matrix_apply_cry(ptr, control, target, theta)` | CrY(θ) | 受控 `Ry(θ)`。 |
 | `density_matrix_apply_crz(ptr, control, target, theta)` | CrZ(θ) | 受控 `Rz(θ)`。 |
@@ -282,7 +287,7 @@ int32_t density_matrix_apply_standard_gate(struct CDensityMatrix *ptr,
                                            uintptr_t num_params);
 ```
 
-按名称施加标准门（如 `"H"`、`"CX"`、`"RZZ"`、`"FSIM"`），分派到对应的专用实现。
+按名称施加标准门（如 `"H"`、`"CX"`、`"PauliRZZ"`、`"FSIM"`；旧别名 `density_matrix_apply_r{xx,yy,zx,zz}` 以 `CQLIB_DEPRECATED` 保留导出），分派到对应的专用实现。
 
 - `ptr` (`CDensityMatrix*`)：密度矩阵句柄。
 - `gate_name` (`const char*`)：NUL 结尾的标准门名。

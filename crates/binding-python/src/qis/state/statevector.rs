@@ -18,6 +18,7 @@ use crate::device::result::{PyExecutionResult, PyOutcome};
 use crate::qis::pauli::PyPauliString;
 use crate::qis::qis_error_to_py_err;
 use crate::qis::state::outcome_probabilities_to_py;
+use crate::utils::warn_deprecated;
 use cqlib_core::qis::state::statevector::Statevector;
 use num_complex::Complex64;
 use numpy::{PyArray1, PyArray2, PyArrayMethods, PyUntypedArrayMethods};
@@ -450,37 +451,103 @@ impl PyStatevector {
             .map_err(qis_error_to_py_err)
     }
 
-    /// Applies the RXX (Ising XX) gate.
-    ///
-    /// Args:
-    ///     q0: First qubit index
-    ///     q1: Second qubit index
-    ///     theta: Rotation angle
-    fn apply_rxx(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+    /// Applies the PauliRXX gate.
+    fn apply_pauli_rxx(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
         self.inner
-            .apply_rxx(q0, q1, theta)
+            .apply_pauli_rxx(q0, q1, theta)
             .map_err(qis_error_to_py_err)
     }
 
-    /// Applies the RYY (Ising YY) gate.
-    fn apply_ryy(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+    /// Applies the PauliRXY gate.
+    fn apply_pauli_rxy(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
         self.inner
-            .apply_ryy(q0, q1, theta)
+            .apply_pauli_rxy(q0, q1, theta)
             .map_err(qis_error_to_py_err)
     }
 
-    /// Applies the RZZ (Ising ZZ) gate.
-    fn apply_rzz(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+    /// Applies the PauliRXZ gate.
+    fn apply_pauli_rxz(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
         self.inner
-            .apply_rzz(q0, q1, theta)
+            .apply_pauli_rxz(q0, q1, theta)
             .map_err(qis_error_to_py_err)
     }
 
-    /// Applies the RZX gate.
-    fn apply_rzx(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+    /// Applies the PauliRYX gate.
+    fn apply_pauli_ryx(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
         self.inner
-            .apply_rzx(q0, q1, theta)
+            .apply_pauli_ryx(q0, q1, theta)
             .map_err(qis_error_to_py_err)
+    }
+
+    /// Applies the PauliRYY gate.
+    fn apply_pauli_ryy(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+        self.inner
+            .apply_pauli_ryy(q0, q1, theta)
+            .map_err(qis_error_to_py_err)
+    }
+
+    /// Applies the PauliRYZ gate.
+    fn apply_pauli_ryz(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+        self.inner
+            .apply_pauli_ryz(q0, q1, theta)
+            .map_err(qis_error_to_py_err)
+    }
+
+    /// Applies the PauliRZX gate.
+    fn apply_pauli_rzx(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+        self.inner
+            .apply_pauli_rzx(q0, q1, theta)
+            .map_err(qis_error_to_py_err)
+    }
+
+    /// Applies the PauliRZY gate.
+    fn apply_pauli_rzy(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+        self.inner
+            .apply_pauli_rzy(q0, q1, theta)
+            .map_err(qis_error_to_py_err)
+    }
+
+    /// Applies the PauliRZZ gate.
+    fn apply_pauli_rzz(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+        self.inner
+            .apply_pauli_rzz(q0, q1, theta)
+            .map_err(qis_error_to_py_err)
+    }
+
+    /// Applies the RXX (Ising XX) gate (deprecated; use `apply_pauli_rxx`).
+    fn apply_rxx(&mut self, py: Python<'_>, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+        warn_deprecated(
+            py,
+            c"Statevector.apply_rxx is deprecated; use Statevector.apply_pauli_rxx instead",
+        )?;
+        self.apply_pauli_rxx(q0, q1, theta)
+    }
+
+    /// Applies the RYY (Ising YY) gate (deprecated; use `apply_pauli_ryy`).
+    fn apply_ryy(&mut self, py: Python<'_>, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+        warn_deprecated(
+            py,
+            c"Statevector.apply_ryy is deprecated; use Statevector.apply_pauli_ryy instead",
+        )?;
+        self.apply_pauli_ryy(q0, q1, theta)
+    }
+
+    /// Applies the RZZ (Ising ZZ) gate (deprecated; use `apply_pauli_rzz`).
+    fn apply_rzz(&mut self, py: Python<'_>, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+        warn_deprecated(
+            py,
+            c"Statevector.apply_rzz is deprecated; use Statevector.apply_pauli_rzz instead",
+        )?;
+        self.apply_pauli_rzz(q0, q1, theta)
+    }
+
+    /// Applies the RZX gate (deprecated; use `apply_pauli_rzx`).
+    fn apply_rzx(&mut self, py: Python<'_>, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+        warn_deprecated(
+            py,
+            c"Statevector.apply_rzx is deprecated; use Statevector.apply_pauli_rzx instead",
+        )?;
+        self.apply_pauli_rzx(q0, q1, theta)
     }
 
     /// Applies the XY gate.

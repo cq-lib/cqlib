@@ -50,6 +50,7 @@ use crate::circuit::circuit_param::CircuitParam;
 use crate::circuit::error::CircuitError;
 use crate::circuit::gate::StandardGate;
 use crate::circuit::gate::directive::Directive;
+use crate::circuit::gate::gate_matrix::pauli_two_qubit_rotation_array;
 use crate::circuit::gate::instruction::Instruction;
 use crate::device::{ExecutionResult, Outcome};
 use crate::qis::error::QisError;
@@ -710,10 +711,15 @@ impl Statevector {
             StandardGate::CY => self.apply_cy(qubits[0], qubits[1])?,
             StandardGate::CZ => self.apply_cz(qubits[0], qubits[1])?,
             StandardGate::SWAP => self.apply_swap(qubits[0], qubits[1])?,
-            StandardGate::RXX => self.apply_rxx(qubits[0], qubits[1], params[0])?,
-            StandardGate::RYY => self.apply_ryy(qubits[0], qubits[1], params[0])?,
-            StandardGate::RZZ => self.apply_rzz(qubits[0], qubits[1], params[0])?,
-            StandardGate::RZX => self.apply_rzx(qubits[0], qubits[1], params[0])?,
+            StandardGate::PauliRXX => self.apply_pauli_rxx(qubits[0], qubits[1], params[0])?,
+            StandardGate::PauliRXY => self.apply_pauli_rxy(qubits[0], qubits[1], params[0])?,
+            StandardGate::PauliRXZ => self.apply_pauli_rxz(qubits[0], qubits[1], params[0])?,
+            StandardGate::PauliRYX => self.apply_pauli_ryx(qubits[0], qubits[1], params[0])?,
+            StandardGate::PauliRYY => self.apply_pauli_ryy(qubits[0], qubits[1], params[0])?,
+            StandardGate::PauliRYZ => self.apply_pauli_ryz(qubits[0], qubits[1], params[0])?,
+            StandardGate::PauliRZX => self.apply_pauli_rzx(qubits[0], qubits[1], params[0])?,
+            StandardGate::PauliRZY => self.apply_pauli_rzy(qubits[0], qubits[1], params[0])?,
+            StandardGate::PauliRZZ => self.apply_pauli_rzz(qubits[0], qubits[1], params[0])?,
 
             // Controlled rotation gates
             StandardGate::CRX => self.apply_crx(qubits[0], qubits[1], params[0])?,
@@ -2189,16 +2195,41 @@ impl Statevector {
         Ok(())
     }
 
-    /// Applies RXX gate (Ising XX interaction).
-    ///
-    /// Matrix: exp(-i·θ/2 · X⊗X) = cos(θ/2)I - i·sin(θ/2)·X⊗X
-    ///
-    /// # Arguments
-    /// * `q0` - First qubit index
-    /// * `q1` - Second qubit index
-    /// * `theta` - Interaction angle
-    pub fn apply_rxx(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+    #[inline]
+    fn validate_finite_angle(theta: f64) -> Result<(), QisError> {
+        if !theta.is_finite() {
+            return Err(QisError::InvalidParameterValue(format!(
+                "rotation angle must be finite, got {theta}"
+            )));
+        }
+        Ok(())
+    }
+
+    fn apply_pauli_two_qubit_via_matrix(
+        &mut self,
+        gate: StandardGate,
+        q0: usize,
+        q1: usize,
+        theta: f64,
+    ) -> Result<(), QisError> {
         self.validate_two_qubits(q0, q1)?;
+        Self::validate_finite_angle(theta)?;
+        if theta.abs() < 1e-15 {
+            return Ok(());
+        }
+        let (p, q) = gate.pauli_rotation_axes().ok_or_else(|| {
+            QisError::InvalidParameterValue(format!(
+                "expected two-qubit Pauli rotation, got {gate}"
+            ))
+        })?;
+        let arr = pauli_two_qubit_rotation_array(p, q, theta);
+        self.apply_two_qubit_gate(q0, q1, arr)
+    }
+
+    /// Applies PauliRXX gate: $\exp(-i\theta (X\otimes X)/2)$.
+    pub fn apply_pauli_rxx(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.validate_two_qubits(q0, q1)?;
+        Self::validate_finite_angle(theta)?;
         if theta.abs() < 1e-15 {
             return Ok(());
         }
@@ -2240,16 +2271,25 @@ impl Statevector {
         Ok(())
     }
 
-    /// Applies RYY gate (Ising YY interaction).
-    ///
-    /// Matrix: exp(-i·θ/2 · Y⊗Y) = cos(θ/2)I - i·sin(θ/2)·Y⊗Y
-    ///
-    /// # Arguments
-    /// * `q0` - First qubit index
-    /// * `q1` - Second qubit index
-    /// * `theta` - Interaction angle
-    pub fn apply_ryy(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+    /// Applies PauliRXY gate: $\exp(-i\theta (X\otimes Y)/2)$.
+    pub fn apply_pauli_rxy(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.apply_pauli_two_qubit_via_matrix(StandardGate::PauliRXY, q0, q1, theta)
+    }
+
+    /// Applies PauliRXZ gate: $\exp(-i\theta (X\otimes Z)/2)$.
+    pub fn apply_pauli_rxz(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.apply_pauli_two_qubit_via_matrix(StandardGate::PauliRXZ, q0, q1, theta)
+    }
+
+    /// Applies PauliRYX gate: $\exp(-i\theta (Y\otimes X)/2)$.
+    pub fn apply_pauli_ryx(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.apply_pauli_two_qubit_via_matrix(StandardGate::PauliRYX, q0, q1, theta)
+    }
+
+    /// Applies PauliRYY gate: $\exp(-i\theta (Y\otimes Y)/2)$.
+    pub fn apply_pauli_ryy(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
         self.validate_two_qubits(q0, q1)?;
+        Self::validate_finite_angle(theta)?;
         if theta.abs() < 1e-15 {
             return Ok(());
         }
@@ -2291,16 +2331,15 @@ impl Statevector {
         Ok(())
     }
 
-    /// Applies RZZ gate (Ising ZZ interaction).
-    ///
-    /// Matrix: exp(-i·θ/2 · Z⊗Z) - applies phase based on qubit parity
-    ///
-    /// # Arguments
-    /// * `q0` - First qubit index
-    /// * `q1` - Second qubit index
-    /// * `theta` - Interaction angle
-    pub fn apply_rzz(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+    /// Applies PauliRYZ gate: $\exp(-i\theta (Y\otimes Z)/2)$.
+    pub fn apply_pauli_ryz(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.apply_pauli_two_qubit_via_matrix(StandardGate::PauliRYZ, q0, q1, theta)
+    }
+
+    /// Applies PauliRZZ gate: $\exp(-i\theta (Z\otimes Z)/2)$.
+    pub fn apply_pauli_rzz(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
         self.validate_two_qubits(q0, q1)?;
+        Self::validate_finite_angle(theta)?;
         if theta.abs() < 1e-15 {
             return Ok(());
         }
@@ -2331,16 +2370,10 @@ impl Statevector {
         Ok(())
     }
 
-    /// Applies RZX gate (Ising ZX interaction).
-    ///
-    /// Matrix: exp(-i·θ/2 · Z⊗X)
-    ///
-    /// # Arguments
-    /// * `q0` - First qubit index (Z rotation)
-    /// * `q1` - Second qubit index (X rotation)
-    /// * `theta` - Interaction angle
-    pub fn apply_rzx(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+    /// Applies PauliRZX gate: $\exp(-i\theta (Z\otimes X)/2)$.
+    pub fn apply_pauli_rzx(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
         self.validate_two_qubits(q0, q1)?;
+        Self::validate_finite_angle(theta)?;
         if theta.abs() < 1e-15 {
             return Ok(());
         }
@@ -2387,6 +2420,47 @@ impl Statevector {
         };
         with_maybe_par!(self.num_qubits, self.data, 2 * d_max, kernel);
         Ok(())
+    }
+
+    /// Applies PauliRZY gate: $\exp(-i\theta (Z\otimes Y)/2)$.
+    pub fn apply_pauli_rzy(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.apply_pauli_two_qubit_via_matrix(StandardGate::PauliRZY, q0, q1, theta)
+    }
+
+    /// Legacy alias for [`Statevector::apply_pauli_rxx`].
+    #[deprecated(
+        since = "0.1.0-beta.7",
+        note = "Use `Statevector::apply_pauli_rxx` instead"
+    )]
+    pub fn apply_rxx(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.apply_pauli_rxx(q0, q1, theta)
+    }
+
+    /// Legacy alias for [`Statevector::apply_pauli_ryy`].
+    #[deprecated(
+        since = "0.1.0-beta.7",
+        note = "Use `Statevector::apply_pauli_ryy` instead"
+    )]
+    pub fn apply_ryy(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.apply_pauli_ryy(q0, q1, theta)
+    }
+
+    /// Legacy alias for [`Statevector::apply_pauli_rzz`].
+    #[deprecated(
+        since = "0.1.0-beta.7",
+        note = "Use `Statevector::apply_pauli_rzz` instead"
+    )]
+    pub fn apply_rzz(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.apply_pauli_rzz(q0, q1, theta)
+    }
+
+    /// Legacy alias for [`Statevector::apply_pauli_rzx`].
+    #[deprecated(
+        since = "0.1.0-beta.7",
+        note = "Use `Statevector::apply_pauli_rzx` instead"
+    )]
+    pub fn apply_rzx(&mut self, q0: usize, q1: usize, theta: f64) -> Result<(), QisError> {
+        self.apply_pauli_rzx(q0, q1, theta)
     }
 
     /// Applies controlled-RX gate.

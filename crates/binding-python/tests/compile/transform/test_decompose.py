@@ -503,7 +503,7 @@ def test_representative_composite_primitives_return_equivalent_circuits() -> Non
     cases = [
         (mc.decompose_pauli_no_aux(StandardGate.Z, [0, 1], 2), 3),
         (mc.decompose_mc_rzz_no_aux(0.23, [0], 1, 2), 3),
-        (mc.decompose_pauli_rotation_no_aux(StandardGate.RXX, 0.19, [0], 1, 2), 3),
+        (mc.decompose_pauli_rotation_no_aux(StandardGate.PauliRXX, 0.19, [0], 1, 2), 3),
         (mc.decompose_phase_no_aux(StandardGate.T, None, [0, 1], 2), 3),
         (mc.decompose_qcis_no_aux(StandardGate.X2P, [], [0, 1], 2), 3),
         (mc.decompose_hadamard_no_aux([0, 1], 2), 3),

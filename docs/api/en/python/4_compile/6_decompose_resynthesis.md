@@ -110,11 +110,11 @@ Raises:
 
 Two-qubit synthesis gate basis, taking the value of one of the following static methods:
 
-- `TwoQubitUnitaryDecomposeBasis.pauli_rotations()`: local `U` gates plus `RXX`, `RYY`, `RZZ`.
+- `TwoQubitUnitaryDecomposeBasis.pauli_rotations()`: local `U` gates plus `PauliRXX`, `PauliRYY`, `PauliRZZ`.
 - `TwoQubitUnitaryDecomposeBasis.cx()`: local `U` gates plus `CX`.
 - `TwoQubitUnitaryDecomposeBasis.cy()`: local `U` gates plus `CY`.
 - `TwoQubitUnitaryDecomposeBasis.cz()`: local `U` gates plus `CZ`.
-- `TwoQubitUnitaryDecomposeBasis.rzz()`: local `U`, `H`, `RX` plus `RZZ`.
+- `TwoQubitUnitaryDecomposeBasis.rzz()`: local `U`, `H`, `RX` plus `PauliRZZ`.
 
 ### DecompositionRuleStats
 
@@ -331,7 +331,7 @@ The primitives are grouped by gate family, and each group usually provides a "no
 | MCX | Multi-controlled X gates. |
 | Multi-controlled SU(2) | Multi-controlled special unitary rotations, with the rotation axis given by `Su2RotationAxis`. |
 | Pauli | The multi-controlled Pauli gate family. |
-| RZZ | Multi-controlled RZZ. |
+| PauliRZZ | Multi-controlled PauliRZZ. |
 | Pauli rotation | Multi-controlled Pauli rotations. |
 | Rotation | Multi-controlled `RX` / `RY` / `RZ` and their intrinsic controlled forms. |
 | Phase | Multi-controlled `S` / `SDG` / `T` / `TDG` / `Phase`. |

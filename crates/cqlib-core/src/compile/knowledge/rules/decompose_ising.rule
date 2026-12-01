@@ -190,3 +190,80 @@ rule decompose_swap_to_rzx {
         GPhase(3*π/4)
     }
 }
+
+// --- Additional 5 two-qubit Pauli rotations (PauliRXY, PauliRXZ, PauliRYX, PauliRYZ, PauliRZY) ---
+
+rule decompose_pauli_rxy_to_cx {
+    match { PauliRXY(theta) 0 1 }
+    rewrite { H 0, RX(π/2) 1, CX 0 1, RZ(theta) 1, CX 0 1, RX(-π/2) 1, H 0 }
+}
+
+rule decompose_pauli_rxz_to_cx {
+    match { PauliRXZ(theta) 0 1 }
+    rewrite { H 0, CX 0 1, RZ(theta) 1, CX 0 1, H 0 }
+}
+
+rule decompose_pauli_ryx_to_cx {
+    match { PauliRYX(theta) 0 1 }
+    rewrite { RX(π/2) 0, H 1, CX 0 1, RZ(theta) 1, CX 0 1, H 1, RX(-π/2) 0 }
+}
+
+rule decompose_pauli_ryz_to_cx {
+    match { PauliRYZ(theta) 0 1 }
+    rewrite { RX(π/2) 0, CX 0 1, RZ(theta) 1, CX 0 1, RX(-π/2) 0 }
+}
+
+rule decompose_pauli_rzy_to_cx {
+    match { PauliRZY(theta) 0 1 }
+    rewrite { RX(π/2) 1, CX 0 1, RZ(theta) 1, CX 0 1, RX(-π/2) 1 }
+}
+
+rule decompose_pauli_rxy_to_rzz {
+    match { PauliRXY(theta) 0 1 }
+    rewrite { H 0, RX(π/2) 1, PauliRZZ(theta) 0 1, RX(-π/2) 1, H 0 }
+}
+
+rule decompose_pauli_rxz_to_rzz {
+    match { PauliRXZ(theta) 0 1 }
+    rewrite { H 0, PauliRZZ(theta) 0 1, H 0 }
+}
+
+rule decompose_pauli_ryx_to_rzz {
+    match { PauliRYX(theta) 0 1 }
+    rewrite { RX(π/2) 0, H 1, PauliRZZ(theta) 0 1, H 1, RX(-π/2) 0 }
+}
+
+rule decompose_pauli_ryz_to_rzz {
+    match { PauliRYZ(theta) 0 1 }
+    rewrite { RX(π/2) 0, PauliRZZ(theta) 0 1, RX(-π/2) 0 }
+}
+
+rule decompose_pauli_rzy_to_rzz {
+    match { PauliRZY(theta) 0 1 }
+    rewrite { RX(π/2) 1, PauliRZZ(theta) 0 1, RX(-π/2) 1 }
+}
+
+rule decompose_pauli_rxy_to_rx_ry_rzz {
+    match { PauliRXY(theta) 0 1 }
+    rewrite { RY(-π/2) 0, RX(π/2) 1, PauliRZZ(theta) 0 1, RX(-π/2) 1, RY(π/2) 0 }
+}
+
+rule decompose_pauli_rxz_to_rx_ry_rzz {
+    match { PauliRXZ(theta) 0 1 }
+    rewrite { RY(-π/2) 0, PauliRZZ(theta) 0 1, RY(π/2) 0 }
+}
+
+rule decompose_pauli_ryx_to_rx_ry_rzz {
+    match { PauliRYX(theta) 0 1 }
+    rewrite { RX(π/2) 0, RY(-π/2) 1, PauliRZZ(theta) 0 1, RY(π/2) 1, RX(-π/2) 0 }
+}
+
+rule decompose_pauli_ryz_to_rx_ry_rzz {
+    match { PauliRYZ(theta) 0 1 }
+    rewrite { RX(π/2) 0, PauliRZZ(theta) 0 1, RX(-π/2) 0 }
+}
+
+rule decompose_pauli_rzy_to_rx_ry_rzz {
+    match { PauliRZY(theta) 0 1 }
+    rewrite { RX(π/2) 1, PauliRZZ(theta) 0 1, RX(-π/2) 1 }
+}

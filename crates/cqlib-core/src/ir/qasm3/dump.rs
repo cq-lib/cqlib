@@ -23,6 +23,7 @@ use crate::circuit::{
     ClassicalVar, Qubit,
 };
 use crate::ir::io_errors_equivalent;
+use crate::ir::pauli_qasm::qasm_pauli_rotation_by_gate;
 use indexmap::IndexMap;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
@@ -160,10 +161,11 @@ pub fn dumps(circuit: &Circuit) -> Result<String, Qasm3DumpError> {
 
     let mut used_standard_gates = HashSet::new();
     collect_used_standard_gates(circuit.operations(), &mut used_standard_gates);
-    for gate in extension_definition_order(&used_standard_gates) {
-        writeln!(&mut output)?;
-        writeln!(&mut output, "{}", extension_gate_definition(gate).unwrap())?;
-    }
+    let extension_gates = extension_definition_order(&used_standard_gates);
+    let extension_names = extension_gates
+        .iter()
+        .map(|gate| standard_gate_name(*gate))
+        .collect::<Result<Vec<_>, _>>()?;
 
     let mut defined_gates = IndexMap::new();
     let mut unitary_gate_defs = IndexMap::new();
@@ -172,6 +174,24 @@ pub fn dumps(circuit: &Circuit) -> Result<String, Qasm3DumpError> {
         &mut defined_gates,
         &mut unitary_gate_defs,
     )?;
+
+    for name in &extension_names {
+        if defined_gates.contains_key(*name) || unitary_gate_defs.contains_key(*name) {
+            return Err(Qasm3DumpError::FormatError(format!(
+                "Gate name '{name}' conflicts with a required OpenQASM 3 extension definition"
+            )));
+        }
+    }
+
+    for gate in &extension_gates {
+        let def = extension_gate_definition(*gate).ok_or_else(|| {
+            Qasm3DumpError::FormatError(format!(
+                "Missing OpenQASM 3 extension gate definition for '{gate}'"
+            ))
+        })?;
+        writeln!(&mut output)?;
+        writeln!(&mut output, "{def}")?;
+    }
     for gate in defined_gates.values() {
         writeln!(&mut output)?;
         dump_gate_definition(gate, &mut output)?;
@@ -182,8 +202,11 @@ pub fn dumps(circuit: &Circuit) -> Result<String, Qasm3DumpError> {
     }
 
     writeln!(&mut output)?;
-    let mut name_allocator =
-        NameAllocator::new(reserved_top_level_names(&defined_gates, &unitary_gate_defs));
+    let mut name_allocator = NameAllocator::new(reserved_top_level_names(
+        &extension_names,
+        &defined_gates,
+        &unitary_gate_defs,
+    ));
     let param_map = dump_input_parameters(circuit, &mut output, &mut name_allocator)?;
     let skipped_values = skipped_classical_value_declarations(circuit.operations())?;
     let qubit_register = name_allocator.take("q");
@@ -243,13 +266,15 @@ impl NameAllocator {
 }
 
 fn reserved_top_level_names(
+    extension_names: &[&'static str],
     defined_gates: &IndexMap<String, CircuitGate>,
     unitary_gate_defs: &IndexMap<String, Arc<FrozenCircuit>>,
 ) -> HashSet<String> {
-    defined_gates
-        .keys()
-        .chain(unitary_gate_defs.keys())
-        .cloned()
+    extension_names
+        .iter()
+        .map(|name| (*name).to_string())
+        .chain(defined_gates.keys().cloned())
+        .chain(unitary_gate_defs.keys().cloned())
         .collect()
 }
 
@@ -1087,10 +1112,6 @@ fn standard_gate_name(gate: StandardGate) -> Result<&'static str, Qasm3DumpError
         StandardGate::RX => "rx",
         StandardGate::RY => "ry",
         StandardGate::RZ => "rz",
-        StandardGate::RXX => "rxx",
-        StandardGate::RYY => "ryy",
-        StandardGate::RZZ => "rzz",
-        StandardGate::RZX => "rzx",
         StandardGate::Phase => "p",
         StandardGate::GPhase => "gphase",
         StandardGate::U => "u3",
@@ -1109,6 +1130,15 @@ fn standard_gate_name(gate: StandardGate) -> Result<&'static str, Qasm3DumpError
             return Err(Qasm3DumpError::UnsupportedInstruction(format!(
                 "standard gate {gate}"
             )));
+        }
+        other => {
+            if let Some(spec) = qasm_pauli_rotation_by_gate(other) {
+                spec.export_name
+            } else {
+                return Err(Qasm3DumpError::UnsupportedInstruction(format!(
+                    "standard gate {gate}"
+                )));
+            }
         }
     })
 }
@@ -1422,35 +1452,48 @@ fn collect_used_standard_gates(operations: &[Operation], used: &mut HashSet<Stan
 }
 
 fn extension_definition_order(used: &HashSet<StandardGate>) -> Vec<StandardGate> {
-    let mut out = Vec::new();
-    for gate in [
+    let mut required = used.clone();
+    if required.contains(&StandardGate::XY2P) {
+        required.insert(StandardGate::X2P);
+    }
+    if required.contains(&StandardGate::XY2M) {
+        required.insert(StandardGate::X2M);
+    }
+    if required.contains(&StandardGate::FSIM) {
+        required.insert(StandardGate::PauliRXX);
+        required.insert(StandardGate::PauliRYY);
+        required.insert(StandardGate::PauliRZZ);
+    }
+
+    // Topological order: dependencies (X2P/X2M, PauliRXX/YY/ZZ) always precede
+    // dependents (XY2P/XY2M, FSIM).
+    [
         StandardGate::X2P,
         StandardGate::X2M,
         StandardGate::Y2P,
         StandardGate::Y2M,
         StandardGate::XY2P,
         StandardGate::XY2M,
-        StandardGate::RXX,
-        StandardGate::RYY,
-        StandardGate::RZZ,
-        StandardGate::RZX,
-    ] {
-        if used.contains(&gate) {
-            out.push(gate);
-        }
-    }
-    if used.contains(&StandardGate::FSIM) {
-        for gate in [StandardGate::RXX, StandardGate::RYY, StandardGate::RZZ] {
-            if !out.contains(&gate) {
-                out.push(gate);
-            }
-        }
-        out.push(StandardGate::FSIM);
-    }
-    out
+        StandardGate::PauliRXX,
+        StandardGate::PauliRYY,
+        StandardGate::PauliRZZ,
+        StandardGate::PauliRZX,
+        StandardGate::PauliRXY,
+        StandardGate::PauliRXZ,
+        StandardGate::PauliRYX,
+        StandardGate::PauliRYZ,
+        StandardGate::PauliRZY,
+        StandardGate::FSIM,
+    ]
+    .into_iter()
+    .filter(|gate| required.contains(gate))
+    .collect()
 }
 
 fn extension_gate_definition(gate: StandardGate) -> Option<&'static str> {
+    if let Some(spec) = qasm_pauli_rotation_by_gate(gate) {
+        return Some(spec.definition);
+    }
     match gate {
         StandardGate::X2P => Some("gate x2p q { rx(pi/2) q; }"),
         StandardGate::X2M => Some("gate x2m q { rx(-pi/2) q; }"),
@@ -1458,14 +1501,6 @@ fn extension_gate_definition(gate: StandardGate) -> Option<&'static str> {
         StandardGate::Y2M => Some("gate y2m q { ry(-pi/2) q; }"),
         StandardGate::XY2P => Some("gate xy2p(phi) q { rz(-phi) q; x2p q; rz(phi) q; }"),
         StandardGate::XY2M => Some("gate xy2m(phi) q { rz(-phi) q; x2m q; rz(phi) q; }"),
-        StandardGate::RXX => {
-            Some("gate rxx(theta) a,b { h a; h b; cx a,b; rz(theta) b; cx a,b; h a; h b; }")
-        }
-        StandardGate::RYY => Some(
-            "gate ryy(theta) a,b { rx(pi/2) a; rx(pi/2) b; cx a,b; rz(theta) b; cx a,b; rx(-pi/2) a; rx(-pi/2) b; }",
-        ),
-        StandardGate::RZZ => Some("gate rzz(theta) a,b { cx a,b; rz(theta) b; cx a,b; }"),
-        StandardGate::RZX => Some("gate rzx(theta) a,b { h b; cx a,b; rz(theta) b; cx a,b; h b; }"),
         StandardGate::FSIM => Some(
             "gate fsim(theta,phi) a,b { rxx(theta) a,b; ryy(theta) a,b; gphase(-phi/4); rz(-phi/2) a; rz(-phi/2) b; rzz(phi/2) a,b; }",
         ),

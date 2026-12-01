@@ -1,6 +1,6 @@
 # Circuit
 
-`cqlib_core::circuit::Circuit`  
+`cqlib_core::circuit::Circuit`
 
 ```rust
 use cqlib_core::circuit::{Circuit, Parameter, Qubit};
@@ -207,10 +207,15 @@ pub fn index(&self, i: usize) -> Result<ValueOperation, CircuitError>
 | `cz(control, target)` | controlled-Z. |
 | `swap(a, b)` | Exchange the states of two qubits. |
 | `ccx(control1, control2, target)` | Toffoli gate. |
-| `rxx(a, b, theta)` | XX rotation. |
-| `ryy(a, b, theta)` | YY rotation. |
-| `rzz(a, b, theta)` | ZZ rotation. |
-| `rzx(a, b, theta)` | ZX rotation. |
+| `pauli_rxx(a, b, theta)` | XX rotation `exp(-i theta XX / 2)`. |
+| `pauli_rxy(a, b, theta)` | XY rotation `exp(-i theta XY / 2)`. |
+| `pauli_rxz(a, b, theta)` | XZ rotation `exp(-i theta XZ / 2)`. |
+| `pauli_ryx(a, b, theta)` | YX rotation `exp(-i theta YX / 2)`. |
+| `pauli_ryy(a, b, theta)` | YY rotation `exp(-i theta YY / 2)`. |
+| `pauli_ryz(a, b, theta)` | YZ rotation `exp(-i theta YZ / 2)`. |
+| `pauli_rzx(a, b, theta)` | ZX rotation `exp(-i theta ZX / 2)`. |
+| `pauli_rzy(a, b, theta)` | ZY rotation `exp(-i theta ZY / 2)`. |
+| `pauli_rzz(a, b, theta)` | ZZ rotation `exp(-i theta ZZ / 2)`. |
 | `crx(control, target, theta)` | controlled-RX. |
 | `cry(control, target, theta)` | controlled-RY. |
 | `crz(control, target, theta)` | controlled-RZ. |
@@ -228,7 +233,7 @@ let theta = Parameter::symbol("theta");
 let mut c = Circuit::new(2);
 c.h(q0)?;
 c.cx(q0, q1)?;
-c.rzz(q0, q1, theta)?;
+c.pauli_rzz(q0, q1, theta)?;
 
 # Ok::<(), cqlib_core::circuit::CircuitError>(())
 ```

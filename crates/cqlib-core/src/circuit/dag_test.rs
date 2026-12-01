@@ -1078,6 +1078,50 @@ fn operation_count_uses_stable_concrete_names_for_all_instruction_kinds() {
 }
 
 #[test]
+fn operation_count_uses_canonical_pauli_rotation_and_mc_gate_names() {
+    let mut circuit = Circuit::new(3);
+    circuit.rxy(q(0), 0.1, 0.2).unwrap();
+    let pauli_gates = [
+        (StandardGate::PauliRXX, "PauliRXX", "C1-PauliRXX"),
+        (StandardGate::PauliRXY, "PauliRXY", "C1-PauliRXY"),
+        (StandardGate::PauliRXZ, "PauliRXZ", "C1-PauliRXZ"),
+        (StandardGate::PauliRYX, "PauliRYX", "C1-PauliRYX"),
+        (StandardGate::PauliRYY, "PauliRYY", "C1-PauliRYY"),
+        (StandardGate::PauliRYZ, "PauliRYZ", "C1-PauliRYZ"),
+        (StandardGate::PauliRZX, "PauliRZX", "C1-PauliRZX"),
+        (StandardGate::PauliRZY, "PauliRZY", "C1-PauliRZY"),
+        (StandardGate::PauliRZZ, "PauliRZZ", "C1-PauliRZZ"),
+    ];
+    for (gate, _, _) in pauli_gates {
+        circuit
+            .append(
+                Instruction::Standard(gate),
+                [q(0), q(1)],
+                [0.3.into()],
+                None,
+            )
+            .unwrap();
+        circuit
+            .append(
+                Instruction::McGate(Box::new(MCGate::new(1, gate))),
+                [q(0), q(1), q(2)],
+                [0.3.into()],
+                None,
+            )
+            .unwrap();
+    }
+
+    let counts = CircuitDag::from_circuit(&circuit)
+        .unwrap()
+        .operation_count_by_name();
+    assert_eq!(counts.get("RXY"), Some(&1));
+    for (_, canonical, controlled) in pauli_gates {
+        assert_eq!(counts.get(canonical), Some(&1));
+        assert_eq!(counts.get(controlled), Some(&1));
+    }
+}
+
+#[test]
 fn recursive_operation_count_includes_control_flow_bodies() {
     let mut circuit = Circuit::new(2);
     circuit.h(q(0)).unwrap();

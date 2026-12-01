@@ -173,10 +173,15 @@ depth = circuit.depth()
 | `cz(control, target)` | controlled-Z gate. |
 | `swap(a, b)` | Exchange the states of two qubits. |
 | `ccx(control1, control2, target)` | Toffoli gate. |
-| `rxx(a, b, theta)` | `exp(-i theta XX / 2)`. |
-| `ryy(a, b, theta)` | `exp(-i theta YY / 2)`. |
-| `rzz(a, b, theta)` | `exp(-i theta ZZ / 2)`. |
-| `rzx(a, b, theta)` | `exp(-i theta ZX / 2)`. |
+| `pauli_rxx(a, b, theta)` | `exp(-i theta XX / 2)`. |
+| `pauli_rxy(a, b, theta)` | `exp(-i theta XY / 2)`. |
+| `pauli_rxz(a, b, theta)` | `exp(-i theta XZ / 2)`. |
+| `pauli_ryx(a, b, theta)` | `exp(-i theta YX / 2)`. |
+| `pauli_ryy(a, b, theta)` | `exp(-i theta YY / 2)`. |
+| `pauli_ryz(a, b, theta)` | `exp(-i theta YZ / 2)`. |
+| `pauli_rzx(a, b, theta)` | `exp(-i theta ZX / 2)`. |
+| `pauli_rzy(a, b, theta)` | `exp(-i theta ZY / 2)`. |
+| `pauli_rzz(a, b, theta)` | `exp(-i theta ZZ / 2)`. |
 | `crx(control, target, theta)` | controlled-RX gate. |
 | `cry(control, target, theta)` | controlled-RY gate. |
 | `crz(control, target, theta)` | controlled-RZ gate. |
@@ -192,7 +197,7 @@ theta = Parameter("theta")
 circuit = Circuit(3)
 circuit.h(0)
 circuit.cx(0, 1)
-circuit.rzz(1, 2, theta)
+circuit.pauli_rzz(1, 2, theta)
 circuit.crx(0, 2, 0.25)
 ```
 

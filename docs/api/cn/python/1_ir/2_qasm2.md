@@ -104,7 +104,7 @@ circuit = qasm2.loads(code)
 当前`qasm2` 接口支持：
 
 - 常见标准门：`h/x/y/z/s/sdg/t/tdg/id`、`cx/cy/cz/swap/ccx` 等
-- 参数门：`rx/ry/rz/u1/u2/u3/p`，以及 `sx/sxdg/crx/cry/crz/rxx/ryy/rzz/fsim` 与 `ch/cu1/cu3`
+- 参数门：`rx/ry/rz/u1/u2/u3/p`，以及 `sx/sxdg/crx/cry/crz/rxx/ryy/rzx/rzz/paulirxy/paulirxz/pauliryx/pauliryz/paulirzy/fsim`（加载亦兼容 `paulirxx/pauliryy/paulirzx/paulirzz`）与 `ch/cu1/cu3`
 - 参数表达式：如 `pi`, `pi/2`, `3*pi/4`，加载还接受 `1e-5` 与 `asin`、`acos`、`atan`
 - 指令：`measure`, `barrier`, `reset`
 - 声明与定义：`qreg`、`creg`、`opaque`，以及 `gate` 自定义门定义与 `if (creg == 整数) qop;` 条件语句
@@ -121,7 +121,7 @@ circuit = qasm2.loads(code)
 - `gate` 定义体内的测量与复位
 - 逐位条件（如 `if (c[0] == 1)`）与条件屏障
 
-`rzx` 只出现在导出侧的扩展门定义中，加载不接受；全局相位不写成语句，只作为注释输出，重新加载时不会恢复。
+全局相位不写成语句，只作为注释输出，重新加载时不会恢复。
 
 ## 常见流程
 

@@ -489,15 +489,15 @@ fn analytic_bound_prunes_before_candidate_planning() {
     let q0 = Qubit::new(0);
     let q1 = Qubit::new(1);
     let operations = [
-        rotation_op(StandardGate::RXX, &[q0, q1], 0.1),
-        rotation_op(StandardGate::RXX, &[q0, q1], 0.1),
-        rotation_op(StandardGate::RXX, &[q0, q1], 0.1),
-        rotation_op(StandardGate::RXX, &[q0, q1], 0.1),
-        rotation_op(StandardGate::RXX, &[q0, q1], 0.1),
-        rotation_op(StandardGate::RYY, &[q0, q1], 0.2),
-        rotation_op(StandardGate::RZZ, &[q0, q1], 0.3),
-        rotation_op(StandardGate::RXX, &[q0, q1], 0.15),
-        rotation_op(StandardGate::RYY, &[q0, q1], 0.1),
+        rotation_op(StandardGate::PauliRXX, &[q0, q1], 0.1),
+        rotation_op(StandardGate::PauliRXX, &[q0, q1], 0.1),
+        rotation_op(StandardGate::PauliRXX, &[q0, q1], 0.1),
+        rotation_op(StandardGate::PauliRXX, &[q0, q1], 0.1),
+        rotation_op(StandardGate::PauliRXX, &[q0, q1], 0.1),
+        rotation_op(StandardGate::PauliRYY, &[q0, q1], 0.2),
+        rotation_op(StandardGate::PauliRZZ, &[q0, q1], 0.3),
+        rotation_op(StandardGate::PauliRXX, &[q0, q1], 0.15),
+        rotation_op(StandardGate::PauliRYY, &[q0, q1], 0.1),
     ];
     let ops = operations
         .iter()
@@ -789,8 +789,8 @@ fn local_cleanup_pruning_matches_eager_selection_with_cold_warm_and_full_caches(
     for entangler in [
         StandardGate::CZ,
         StandardGate::CX,
-        StandardGate::RXX,
-        StandardGate::RZZ,
+        StandardGate::PauliRXX,
+        StandardGate::PauliRZZ,
     ] {
         for seed in 0..4 {
             let q = if seed % 2 == 0 {
@@ -806,7 +806,7 @@ fn local_cleanup_pruning_matches_eager_selection_with_cold_warm_and_full_caches(
                     0.13 * (seed + i) as f64,
                 ));
                 operations.push(
-                    if matches!(entangler, StandardGate::RXX | StandardGate::RZZ) {
+                    if matches!(entangler, StandardGate::PauliRXX | StandardGate::PauliRZZ) {
                         rotation_op(entangler, &q, if i % 3 == 0 { 0.0 } else { 0.27 })
                     } else {
                         standard_op(entangler, &q)
@@ -819,7 +819,7 @@ fn local_cleanup_pruning_matches_eager_selection_with_cold_warm_and_full_caches(
                 .map(|(i, op)| view(i, op))
                 .collect::<Vec<_>>();
             let target = TwoQubitSynthesisTarget::from_standard_gates(
-                if matches!(entangler, StandardGate::RXX | StandardGate::RZZ) {
+                if matches!(entangler, StandardGate::PauliRXX | StandardGate::PauliRZZ) {
                     vec![StandardGate::RX, StandardGate::RY]
                 } else {
                     vec![StandardGate::RZ, StandardGate::X2P]

@@ -20,7 +20,7 @@ density_matrix_apply_h(ptr, qubit);
 density_matrix_noise_apply_h(ptr, qubit);
 ```
 
-门集合覆盖：无参数单比特门 H、X、Y、Z、S、S†、T、T†、X2P、X2M、Y2P、Y2M；参数化单比特门 Rx、Ry、Rz、P、U、XY、XY2P、XY2M、RXY、GPhase；双比特门 CX、CY、CZ、SWAP、RXX、RYY、RZZ、RZX、CrX、CrY、CrZ、FSIM；三比特门 CCX。每个模拟器还提供按名称分派的 `apply_standard_gate` 族与整线路入口 `apply_circuit`；Statevector 与 DensityMatrixNoise 另有任意酉矩阵入口 `apply_unitary_gate`。
+门集合覆盖：无参数单比特门 H、X、Y、Z、S、S†、T、T†、X2P、X2M、Y2P、Y2M；参数化单比特门 Rx、Ry、Rz、P、U、XY、XY2P、XY2M、RXY、GPhase；双比特门 CX、CY、CZ、SWAP、PauliRXX、PauliRXY、PauliRXZ、PauliRYX、PauliRYY、PauliRYZ、PauliRZX、PauliRZY、PauliRZZ（旧别名 RXX、RYY、RZX、RZZ 已弃用但继续保留）、CrX、CrY、CrZ、FSIM；三比特门 CCX。每个模拟器还提供按名称分派的 `apply_standard_gate` 族与整线路入口 `apply_circuit`；Statevector 与 DensityMatrixNoise 另有任意酉矩阵入口 `apply_unitary_gate`。
 
 三个模拟器都与线路句柄对接：`*_from_circuit` 执行一条线路并返回演化后的态；`*_apply_circuit` 把线路原地作用到已有态上，线路的比特数必须与态一致。线路句柄见 [Circuit](../0_circuit/1_circuit.md)。
 

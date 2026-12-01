@@ -234,12 +234,12 @@ fn decompose_crz_to_rzz_formula_matches_gate_definition() {
 
     let mut target_on_q1 = Circuit::new(2);
     target_on_q1.rz(q1, theta / 2.0).unwrap();
-    target_on_q1.rzz(q0, q1, -theta / 2.0).unwrap();
+    target_on_q1.pauli_rzz(q0, q1, -theta / 2.0).unwrap();
     assert_circuits_equivalent_up_to_global_phase(&crz, &target_on_q1, 1e-9);
 
     let mut wrong_control_rz = Circuit::new(2);
     wrong_control_rz.rz(q0, theta / 2.0).unwrap();
-    wrong_control_rz.rzz(q0, q1, -theta / 2.0).unwrap();
+    wrong_control_rz.pauli_rzz(q0, q1, -theta / 2.0).unwrap();
     assert!(
         !circuits_equivalent_up_to_global_phase(&crz, &wrong_control_rz, 1e-9),
         "RZ on control qubit should not match CRZ decomposition"
@@ -257,7 +257,7 @@ fn decompose_crx_and_cry_to_rzz_formulas_match_gate_definition() {
     let mut crx_decomposed = Circuit::new(2);
     crx_decomposed.h(q1).unwrap();
     crx_decomposed.rz(q1, theta / 2.0).unwrap();
-    crx_decomposed.rzz(q0, q1, -theta / 2.0).unwrap();
+    crx_decomposed.pauli_rzz(q0, q1, -theta / 2.0).unwrap();
     crx_decomposed.h(q1).unwrap();
     assert_circuits_equivalent_up_to_global_phase(&crx, &crx_decomposed, 1e-9);
 
@@ -266,7 +266,7 @@ fn decompose_crx_and_cry_to_rzz_formulas_match_gate_definition() {
     let mut cry_decomposed = Circuit::new(2);
     cry_decomposed.rx(q1, PI / 2.0).unwrap();
     cry_decomposed.rz(q1, theta / 2.0).unwrap();
-    cry_decomposed.rzz(q0, q1, -theta / 2.0).unwrap();
+    cry_decomposed.pauli_rzz(q0, q1, -theta / 2.0).unwrap();
     cry_decomposed.rx(q1, -PI / 2.0).unwrap();
     assert_circuits_equivalent_up_to_global_phase(&cry, &cry_decomposed, 1e-9);
 }
@@ -282,7 +282,7 @@ fn decompose_cz_to_rzz_formula_matches_gate_definition() {
     let mut decomposed = Circuit::new(2);
     decomposed.rz(q0, PI / 2.0).unwrap();
     decomposed.rz(q1, PI / 2.0).unwrap();
-    decomposed.rzz(q0, q1, -PI / 2.0).unwrap();
+    decomposed.pauli_rzz(q0, q1, -PI / 2.0).unwrap();
     assert_circuits_equivalent_up_to_global_phase(&cz, &decomposed, 1e-9);
 }
 
@@ -298,7 +298,7 @@ fn decompose_cx_to_rzz_formula_matches_gate_definition() {
     decomposed.h(q1).unwrap();
     decomposed.rz(q0, PI / 2.0).unwrap();
     decomposed.rz(q1, PI / 2.0).unwrap();
-    decomposed.rzz(q0, q1, -PI / 2.0).unwrap();
+    decomposed.pauli_rzz(q0, q1, -PI / 2.0).unwrap();
     decomposed.h(q1).unwrap();
     assert_circuits_equivalent_up_to_global_phase(&cx, &decomposed, 1e-9);
 }
@@ -316,7 +316,7 @@ fn decompose_cy_to_rzz_formula_matches_gate_definition() {
     decomposed.h(q1).unwrap();
     decomposed.rz(q0, PI / 2.0).unwrap();
     decomposed.rz(q1, PI / 2.0).unwrap();
-    decomposed.rzz(q0, q1, -PI / 2.0).unwrap();
+    decomposed.pauli_rzz(q0, q1, -PI / 2.0).unwrap();
     decomposed.h(q1).unwrap();
     decomposed.s(q1).unwrap();
     assert_circuits_equivalent_up_to_global_phase(&cy, &decomposed, 1e-9);
@@ -517,11 +517,11 @@ fn merge_rxx_swapped_matches_direct_sum_unitary() {
     let q1 = Qubit::new(1);
 
     let mut chained = Circuit::new(2);
-    chained.rxx(q0, q1, 0.3).unwrap();
-    chained.rxx(q1, q0, 0.4).unwrap();
+    chained.pauli_rxx(q0, q1, 0.3).unwrap();
+    chained.pauli_rxx(q1, q0, 0.4).unwrap();
 
     let mut merged = Circuit::new(2);
-    merged.rxx(q0, q1, 0.7).unwrap();
+    merged.pauli_rxx(q0, q1, 0.7).unwrap();
 
     assert_circuits_equivalent_up_to_global_phase(&chained, &merged, 1e-9);
 }
@@ -532,11 +532,11 @@ fn merge_ryy_swapped_matches_direct_sum_unitary() {
     let q1 = Qubit::new(1);
 
     let mut chained = Circuit::new(2);
-    chained.ryy(q0, q1, 0.3).unwrap();
-    chained.ryy(q1, q0, 0.4).unwrap();
+    chained.pauli_ryy(q0, q1, 0.3).unwrap();
+    chained.pauli_ryy(q1, q0, 0.4).unwrap();
 
     let mut merged = Circuit::new(2);
-    merged.ryy(q0, q1, 0.7).unwrap();
+    merged.pauli_ryy(q0, q1, 0.7).unwrap();
 
     assert_circuits_equivalent_up_to_global_phase(&chained, &merged, 1e-9);
 }
@@ -556,11 +556,11 @@ fn merge_rzz_swapped_matches_direct_sum_unitary() {
     let q1 = Qubit::new(1);
 
     let mut chained = Circuit::new(2);
-    chained.rzz(q0, q1, 0.3).unwrap();
-    chained.rzz(q1, q0, 0.4).unwrap();
+    chained.pauli_rzz(q0, q1, 0.3).unwrap();
+    chained.pauli_rzz(q1, q0, 0.4).unwrap();
 
     let mut merged = Circuit::new(2);
-    merged.rzz(q0, q1, 0.7).unwrap();
+    merged.pauli_rzz(q0, q1, 0.7).unwrap();
 
     assert_circuits_equivalent_up_to_global_phase(&chained, &merged, 1e-9);
 }
@@ -1006,7 +1006,7 @@ fn decompose_cx_to_rzx_formula_is_strictly_equal() {
     let mut decomposed = Circuit::new(2);
     decomposed.rz(q0, PI / 2.0).unwrap();
     decomposed.rx(q1, PI / 2.0).unwrap();
-    decomposed.rzx(q0, q1, -PI / 2.0).unwrap();
+    decomposed.pauli_rzx(q0, q1, -PI / 2.0).unwrap();
     decomposed.set_global_phase(Parameter::from(PI / 4.0));
     assert_strict_circuit_equivalence(&decomposed, &expected);
 }
@@ -1021,7 +1021,7 @@ fn decompose_cz_to_rzx_formula_is_strictly_equal() {
     decomposed.h(q1).unwrap();
     decomposed.rz(q0, PI / 2.0).unwrap();
     decomposed.rx(q1, PI / 2.0).unwrap();
-    decomposed.rzx(q0, q1, -PI / 2.0).unwrap();
+    decomposed.pauli_rzx(q0, q1, -PI / 2.0).unwrap();
     decomposed.h(q1).unwrap();
     decomposed.set_global_phase(Parameter::from(PI / 4.0));
     assert_strict_circuit_equivalence(&decomposed, &expected);
@@ -1037,7 +1037,7 @@ fn decompose_cy_to_rzx_formula_is_strictly_equal() {
     decomposed.sdg(q1).unwrap();
     decomposed.rz(q0, PI / 2.0).unwrap();
     decomposed.rx(q1, PI / 2.0).unwrap();
-    decomposed.rzx(q0, q1, -PI / 2.0).unwrap();
+    decomposed.pauli_rzx(q0, q1, -PI / 2.0).unwrap();
     decomposed.s(q1).unwrap();
     decomposed.set_global_phase(Parameter::from(PI / 4.0));
     assert_strict_circuit_equivalence(&decomposed, &expected);
@@ -1049,13 +1049,13 @@ fn decompose_swap_to_rzx_formula_is_strictly_equal() {
     let mut decomposed = Circuit::new(2);
     decomposed.rz(q0, PI / 2.0).unwrap();
     decomposed.rx(q1, PI / 2.0).unwrap();
-    decomposed.rzx(q0, q1, -PI / 2.0).unwrap();
+    decomposed.pauli_rzx(q0, q1, -PI / 2.0).unwrap();
     decomposed.rz(q1, PI / 2.0).unwrap();
     decomposed.rx(q0, PI / 2.0).unwrap();
-    decomposed.rzx(q1, q0, -PI / 2.0).unwrap();
+    decomposed.pauli_rzx(q1, q0, -PI / 2.0).unwrap();
     decomposed.rz(q0, PI / 2.0).unwrap();
     decomposed.rx(q1, PI / 2.0).unwrap();
-    decomposed.rzx(q0, q1, -PI / 2.0).unwrap();
+    decomposed.pauli_rzx(q0, q1, -PI / 2.0).unwrap();
     decomposed.set_global_phase(Parameter::from(3.0 * PI / 4.0));
     assert_strict_swap_equivalence(&decomposed);
 }
@@ -1072,28 +1072,28 @@ fn decompose_ccx_to_rz_x2p_rzx_formula_is_strictly_equal() {
     decomposed.rz(q2, PI / 2.0).unwrap();
     decomposed.rz(q1, PI / 2.0).unwrap();
     decomposed.x2p(q2).unwrap();
-    decomposed.rzx(q1, q2, -PI / 2.0).unwrap();
+    decomposed.pauli_rzx(q1, q2, -PI / 2.0).unwrap();
     decomposed.rz(q2, -PI / 4.0).unwrap();
     decomposed.rz(q0, PI / 2.0).unwrap();
     decomposed.x2p(q2).unwrap();
-    decomposed.rzx(q0, q2, -PI / 2.0).unwrap();
+    decomposed.pauli_rzx(q0, q2, -PI / 2.0).unwrap();
     decomposed.rz(q2, PI / 4.0).unwrap();
     decomposed.rz(q1, PI / 2.0).unwrap();
     decomposed.x2p(q2).unwrap();
-    decomposed.rzx(q1, q2, -PI / 2.0).unwrap();
+    decomposed.pauli_rzx(q1, q2, -PI / 2.0).unwrap();
     decomposed.rz(q1, PI / 4.0).unwrap();
     decomposed.rz(q2, -PI / 4.0).unwrap();
     decomposed.rz(q0, PI / 2.0).unwrap();
     decomposed.x2p(q2).unwrap();
-    decomposed.rzx(q0, q2, -PI / 2.0).unwrap();
+    decomposed.pauli_rzx(q0, q2, -PI / 2.0).unwrap();
     decomposed.rz(q0, PI / 2.0).unwrap();
     decomposed.x2p(q1).unwrap();
-    decomposed.rzx(q0, q1, -PI / 2.0).unwrap();
+    decomposed.pauli_rzx(q0, q1, -PI / 2.0).unwrap();
     decomposed.rz(q0, PI / 4.0).unwrap();
     decomposed.rz(q1, -PI / 4.0).unwrap();
     decomposed.rz(q0, PI / 2.0).unwrap();
     decomposed.x2p(q1).unwrap();
-    decomposed.rzx(q0, q1, -PI / 2.0).unwrap();
+    decomposed.pauli_rzx(q0, q1, -PI / 2.0).unwrap();
     decomposed.rz(q2, 3.0 * PI / 4.0).unwrap();
     decomposed.x2p(q2).unwrap();
     decomposed.rz(q2, PI / 2.0).unwrap();
@@ -1121,7 +1121,7 @@ fn decompose_cx_to_rx_ry_rzz_formula_is_strictly_equal() {
     decomposed.rx(q1, -PI / 2.0).unwrap();
     decomposed.ry(q1, PI / 2.0).unwrap();
     decomposed.rx(q1, PI / 2.0).unwrap();
-    decomposed.rzz(q0, q1, -PI / 2.0).unwrap();
+    decomposed.pauli_rzz(q0, q1, -PI / 2.0).unwrap();
     decomposed.ry(q1, PI / 2.0).unwrap();
     decomposed.rx(q1, PI).unwrap();
     decomposed.set_global_phase(Parameter::from(-3.0 * PI / 4.0));
@@ -1168,21 +1168,21 @@ fn decompose_ccx_to_rz_x2p_x_rzz_formula_is_strictly_equal() {
     decomposed.rz(q2, PI / 2.0).unwrap();
     decomposed.x2p(q2).unwrap();
     decomposed.rz(q2, PI / 2.0).unwrap();
-    decomposed.rzz(q1, q2, PI / 4.0).unwrap();
+    decomposed.pauli_rzz(q1, q2, PI / 4.0).unwrap();
     decomposed.rz(q1, PI / 4.0).unwrap();
     decomposed.x2p(q1).unwrap();
     decomposed.rz(q1, -PI / 2.0).unwrap();
-    decomposed.rzz(q0, q1, -PI / 2.0).unwrap();
+    decomposed.pauli_rzz(q0, q1, -PI / 2.0).unwrap();
     decomposed.rz(q0, PI / 2.0).unwrap();
     decomposed.x2p(q1).unwrap();
     decomposed.rz(q1, -PI).unwrap();
     decomposed.x(q2).unwrap();
     decomposed.rz(q2, -PI / 4.0).unwrap();
-    decomposed.rzz(q1, q2, PI / 4.0).unwrap();
+    decomposed.pauli_rzz(q1, q2, PI / 4.0).unwrap();
     decomposed.rz(q1, PI / 4.0).unwrap();
     decomposed.x2p(q1).unwrap();
     decomposed.rz(q1, -PI / 2.0).unwrap();
-    decomposed.rzz(q0, q1, -PI / 2.0).unwrap();
+    decomposed.pauli_rzz(q0, q1, -PI / 2.0).unwrap();
     decomposed.rz(q0, PI / 2.0).unwrap();
     decomposed.x(q0).unwrap();
     decomposed.rz(q1, -PI).unwrap();
@@ -1190,7 +1190,7 @@ fn decompose_ccx_to_rz_x2p_x_rzz_formula_is_strictly_equal() {
     decomposed.rz(q1, PI / 2.0).unwrap();
     decomposed.x(q2).unwrap();
     decomposed.rz(q2, -PI / 4.0).unwrap();
-    decomposed.rzz(q0, q2, PI / 4.0).unwrap();
+    decomposed.pauli_rzz(q0, q2, PI / 4.0).unwrap();
     decomposed.rz(q0, -PI / 4.0).unwrap();
     decomposed.x(q0).unwrap();
     decomposed.rz(q2, 3.0 * PI / 4.0).unwrap();
@@ -1210,10 +1210,10 @@ fn decompose_ccx_to_rx_ry_rzz_formula_is_strictly_equal() {
     decomposed.rx(q1, PI).unwrap();
     decomposed.ry(q2, PI / 2.0).unwrap();
     decomposed.rx(q2, PI).unwrap();
-    decomposed.rzz(q1, q2, PI / 4.0).unwrap();
+    decomposed.pauli_rzz(q1, q2, PI / 4.0).unwrap();
     decomposed.ry(q1, -PI / 2.0).unwrap();
     decomposed.rx(q1, PI / 4.0).unwrap();
-    decomposed.rzz(q0, q1, PI / 2.0).unwrap();
+    decomposed.pauli_rzz(q0, q1, PI / 2.0).unwrap();
     decomposed.rx(q0, PI / 2.0).unwrap();
     decomposed.ry(q0, PI / 2.0).unwrap();
     decomposed.rx(q0, -PI / 2.0).unwrap();
@@ -1221,10 +1221,10 @@ fn decompose_ccx_to_rx_ry_rzz_formula_is_strictly_equal() {
     decomposed.rx(q2, -PI / 2.0).unwrap();
     decomposed.ry(q2, PI / 4.0).unwrap();
     decomposed.rx(q2, -PI / 2.0).unwrap();
-    decomposed.rzz(q1, q2, PI / 4.0).unwrap();
+    decomposed.pauli_rzz(q1, q2, PI / 4.0).unwrap();
     decomposed.ry(q1, -PI / 2.0).unwrap();
     decomposed.rx(q1, PI / 4.0).unwrap();
-    decomposed.rzz(q0, q1, PI / 2.0).unwrap();
+    decomposed.pauli_rzz(q0, q1, PI / 2.0).unwrap();
     decomposed.rx(q0, PI / 2.0).unwrap();
     decomposed.ry(q0, PI / 2.0).unwrap();
     decomposed.rx(q0, PI / 2.0).unwrap();
@@ -1233,7 +1233,7 @@ fn decompose_ccx_to_rx_ry_rzz_formula_is_strictly_equal() {
     decomposed.rx(q2, -PI / 2.0).unwrap();
     decomposed.ry(q2, PI / 4.0).unwrap();
     decomposed.rx(q2, -PI / 2.0).unwrap();
-    decomposed.rzz(q0, q2, PI / 4.0).unwrap();
+    decomposed.pauli_rzz(q0, q2, PI / 4.0).unwrap();
     decomposed.rx(q0, PI / 2.0).unwrap();
     decomposed.ry(q0, PI / 4.0).unwrap();
     decomposed.rx(q0, PI / 2.0).unwrap();
@@ -1253,10 +1253,10 @@ fn decompose_h_ccx_h_to_rx_ry_rzz_formula_is_strictly_equal() {
 
     let mut decomposed = Circuit::new(3);
     decomposed.rx(q1, PI).unwrap();
-    decomposed.rzz(q1, q2, PI / 4.0).unwrap();
+    decomposed.pauli_rzz(q1, q2, PI / 4.0).unwrap();
     decomposed.ry(q1, -PI / 2.0).unwrap();
     decomposed.rx(q1, PI / 4.0).unwrap();
-    decomposed.rzz(q0, q1, PI / 2.0).unwrap();
+    decomposed.pauli_rzz(q0, q1, PI / 2.0).unwrap();
     decomposed.rx(q0, PI / 2.0).unwrap();
     decomposed.ry(q0, PI / 2.0).unwrap();
     decomposed.rx(q0, -PI / 2.0).unwrap();
@@ -1264,10 +1264,10 @@ fn decompose_h_ccx_h_to_rx_ry_rzz_formula_is_strictly_equal() {
     decomposed.rx(q2, -PI / 2.0).unwrap();
     decomposed.ry(q2, PI / 4.0).unwrap();
     decomposed.rx(q2, -PI / 2.0).unwrap();
-    decomposed.rzz(q1, q2, PI / 4.0).unwrap();
+    decomposed.pauli_rzz(q1, q2, PI / 4.0).unwrap();
     decomposed.ry(q1, -PI / 2.0).unwrap();
     decomposed.rx(q1, PI / 4.0).unwrap();
-    decomposed.rzz(q0, q1, PI / 2.0).unwrap();
+    decomposed.pauli_rzz(q0, q1, PI / 2.0).unwrap();
     decomposed.rx(q0, PI / 2.0).unwrap();
     decomposed.ry(q0, PI / 2.0).unwrap();
     decomposed.rx(q0, PI / 2.0).unwrap();
@@ -1276,7 +1276,7 @@ fn decompose_h_ccx_h_to_rx_ry_rzz_formula_is_strictly_equal() {
     decomposed.rx(q2, -PI / 2.0).unwrap();
     decomposed.ry(q2, PI / 4.0).unwrap();
     decomposed.rx(q2, -PI / 2.0).unwrap();
-    decomposed.rzz(q0, q2, PI / 4.0).unwrap();
+    decomposed.pauli_rzz(q0, q2, PI / 4.0).unwrap();
     decomposed.rx(q0, PI / 2.0).unwrap();
     decomposed.ry(q0, PI / 4.0).unwrap();
     decomposed.rx(q0, PI / 2.0).unwrap();

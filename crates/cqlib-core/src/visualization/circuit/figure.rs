@@ -83,6 +83,10 @@ const CANVAS_Y_PADDING: f64 = 1.0;
 const LOGICAL_UNIT_TO_PX: f64 = 80.0;
 /// Inner text padding for gate labels (in pixels).
 const LABEL_INNER_PADDING_PX: f64 = 10.0;
+/// Left inset for Pauli rotation `0`/`1` lane markers inside a span box (in pixels).
+const PAULI_MARKER_LEFT_PAD_PX: f64 = 8.0;
+/// Minimum horizontal gap between Pauli rotation lane markers and the centered label (in pixels).
+const PAULI_MARKER_LABEL_GAP_PX: f64 = 8.0;
 /// Minimum usable text area per direction (in pixels).
 const LABEL_MIN_INNER_PX: f64 = 4.0;
 /// Relative parameter font size against the gate label font.
@@ -546,7 +550,11 @@ fn draw_figure_svg_from_visual(visual: &VisualCircuit, options: &FigureDrawerOpt
                             ));
                             if show_markers {
                                 // Keep lane markers inside the box with a small left inset.
-                                let marker_x = x_center - gate_box_w / 2.0 + marker_gutter * 0.2;
+                                let marker_x = if op.is_pauli_rotation_span() && sx > 0.0 {
+                                    x_center - gate_box_w / 2.0 + PAULI_MARKER_LEFT_PAD_PX / sx
+                                } else {
+                                    x_center - gate_box_w / 2.0 + marker_gutter * 0.2
+                                };
                                 let marker_font_size = gate_text_fs;
                                 for (idx, lane) in op.lanes.iter().enumerate() {
                                     let y = lane_to_y(*lane, y_base);
@@ -1410,7 +1418,13 @@ fn compose_label(label: &str, params: &[String], show_params: bool) -> String {
 }
 
 fn show_span_lane_markers(op: &VisualOperation) -> bool {
-    matches!(op.label.as_str(), "RXX" | "RYY" | "RZX" | "RZZ" | "UNITARY")
+    op.is_pauli_rotation_span() || op.label == "UNITARY"
+}
+
+fn pauli_marker_gutter_px(base_font_size: f64) -> f64 {
+    let digit_width =
+        svg_text_width_px("0", base_font_size).max(svg_text_width_px("1", base_font_size));
+    PAULI_MARKER_LEFT_PAD_PX + digit_width + PAULI_MARKER_LABEL_GAP_PX
 }
 
 fn is_module_span_gate(op: &VisualOperation) -> bool {
@@ -1432,7 +1446,10 @@ fn is_parameterized_box_gate(op: &VisualOperation, show_params: bool) -> bool {
 }
 
 fn uses_measured_label_width(op: &VisualOperation, show_params: bool) -> bool {
-    is_parameterized_box_gate(op, show_params) || is_module_span_gate(op) || is_control_flow_box(op)
+    is_parameterized_box_gate(op, show_params)
+        || is_module_span_gate(op)
+        || is_control_flow_box(op)
+        || op.is_pauli_rotation_label()
 }
 
 fn gate_font_size(style: &GateStyle, fallback_font_size: f64) -> f64 {
@@ -1464,7 +1481,12 @@ fn gate_label_required_width(
         return gate_width;
     }
 
-    let required_px = text_width_px + 2.0 * LABEL_INNER_PADDING_PX;
+    let horizontal_pad_px = if op.is_pauli_rotation_span() {
+        LABEL_INNER_PADDING_PX.max(pauli_marker_gutter_px(base_font_size))
+    } else {
+        LABEL_INNER_PADDING_PX
+    };
+    let required_px = text_width_px + 2.0 * horizontal_pad_px;
     gate_width.max(required_px / sx)
 }
 

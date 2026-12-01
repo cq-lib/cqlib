@@ -150,10 +150,15 @@ assert sim.state[0, 0] != 999.0
 - `apply_cry(control, target, theta)`：受控 RY 门。
 - `apply_crz(control, target, theta)`：受控 RZ 门。
 - `apply_swap(q0, q1)`：SWAP 门。
-- `apply_rxx(q0, q1, theta)`：RXX（Ising XX）门。
-- `apply_ryy(q0, q1, theta)`：RYY（Ising YY）门。
-- `apply_rzz(q0, q1, theta)`：RZZ（Ising ZZ）门。
-- `apply_rzx(q0, q1, theta)`：RZX 门。
+- `apply_pauli_rxx(q0, q1, theta)`：`PauliRXX`（`exp(-i θ X⊗X / 2)`）门。
+- `apply_pauli_rxy(q0, q1, theta)`：`PauliRXY`（`exp(-i θ X⊗Y / 2)`）门。
+- `apply_pauli_rxz(q0, q1, theta)`：`PauliRXZ`（`exp(-i θ X⊗Z / 2)`）门。
+- `apply_pauli_ryx(q0, q1, theta)`：`PauliRYX`（`exp(-i θ Y⊗X / 2)`）门。
+- `apply_pauli_ryy(q0, q1, theta)`：`PauliRYY`（`exp(-i θ Y⊗Y / 2)`）门。
+- `apply_pauli_ryz(q0, q1, theta)`：`PauliRYZ`（`exp(-i θ Y⊗Z / 2)`）门。
+- `apply_pauli_rzx(q0, q1, theta)`：`PauliRZX`（`exp(-i θ Z⊗X / 2)`）门。
+- `apply_pauli_rzy(q0, q1, theta)`：`PauliRZY`（`exp(-i θ Z⊗Y / 2)`）门。
+- `apply_pauli_rzz(q0, q1, theta)`：`PauliRZZ`（`exp(-i θ Z⊗Z / 2)`）门。（旧方法 `apply_rxx`/`apply_ryy`/`apply_rzx`/`apply_rzz` 作为已弃用别名保留。）
 - `apply_fsim(q0, q1, theta, phi)`：费米子模拟门，`theta` 为 iSWAP 角，`phi` 为受控相位角。
 - `apply_ccx(c1, c2, t)`：CCX（Toffoli）门，`c1`、`c2` 为控制位，`t` 为目标位。
 

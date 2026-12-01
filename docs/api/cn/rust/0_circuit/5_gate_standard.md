@@ -17,13 +17,13 @@ pub enum StandardGate {
     I,
     H,
     RX,
-    RXX,
+    PauliRXX,
     RXY,
     RY,
-    RYY,
+    PauliRYY,
     RZ,
-    RZX,
-    RZZ,
+    PauliRZX,
+    PauliRZZ,
     S,
     SDG,
     SWAP,
@@ -50,6 +50,11 @@ pub enum StandardGate {
     CRY,
     CRZ,
     FSIM,
+    PauliRXY,
+    PauliRXZ,
+    PauliRYX,
+    PauliRYZ,
+    PauliRZY,
 }
 ```
 
@@ -121,9 +126,11 @@ assert!(StandardGate::RZ.is_diagonal());
 | `CZ` | 0 | controlled-Z。 |
 | `CCX` | 0 | Toffoli 门，两个控制位和一个目标位。 |
 | `SWAP` | 0 | 交换两个量子比特状态。 |
-| `RXX` / `RYY` / `RZZ` / `RZX` | 1 | 二量子比特 Pauli 旋转门。 |
+| `PauliRXX` / `PauliRXY` / `PauliRXZ` / `PauliRYX` / `PauliRYY` / `PauliRYZ` / `PauliRZX` / `PauliRZY` / `PauliRZZ` | 1 | 二量子比特 Pauli 旋转门 `exp(-i θ P⊗Q / 2)`（`P` 作用于第一个比特，`Q` 作用于第二个比特）。 |
 | `CRX` / `CRY` / `CRZ` | 1 | 单控制参数化旋转门。 |
 | `FSIM` | 2 | fSim 门，常用于描述特定硬件中的双量子比特相互作用。 |
+
+> **说明（`RXY` 与 `PauliRXY` 的区别）**：`StandardGate::RXY` 是 **单量子比特**、2 参数门 `RXY(θ, φ)`（绕 XY 平面内方位角 `φ` 的轴旋转 `θ`）；`StandardGate::PauliRXY` 是 **双量子比特**、1 参数 Pauli 旋转门 `exp(-i θ X⊗Y / 2)`。二者语义完全不同，`RXY` 未弃用。
 
 ### 4. 全局相位门
 
@@ -166,13 +173,14 @@ RY(θ) = exp(-i θ Y / 2)
 RZ(θ) = exp(-i θ Z / 2)
 ```
 
-二体 Pauli 旋转门也使用类似约定：
+二体 Pauli 旋转门采用相同的半角指数约定（`P` 作用于第一个量子比特，`Q` 作用于第二个量子比特）：
 
 ```text
-RXX(θ) = exp(-i θ X⊗X / 2)
-RYY(θ) = exp(-i θ Y⊗Y / 2)
-RZZ(θ) = exp(-i θ Z⊗Z / 2)
-RZX(θ) = exp(-i θ Z⊗X / 2)
+PauliR{P}{Q}(θ) = exp(-i θ P⊗Q / 2),  P, Q ∈ {X, Y, Z}
+
+PauliRXX(θ) = exp(-i θ X⊗X / 2)    PauliRXY(θ) = exp(-i θ X⊗Y / 2)    PauliRXZ(θ) = exp(-i θ X⊗Z / 2)
+PauliRYX(θ) = exp(-i θ Y⊗X / 2)    PauliRYY(θ) = exp(-i θ Y⊗Y / 2)    PauliRYZ(θ) = exp(-i θ Y⊗Z / 2)
+PauliRZX(θ) = exp(-i θ Z⊗X / 2)    PauliRZY(θ) = exp(-i θ Z⊗Y / 2)    PauliRZZ(θ) = exp(-i θ Z⊗Z / 2)
 ```
 
 `Phase(λ)` 表示对 `|1>` 分量施加相位；`GPhase(λ)` 表示全局相位因子。
@@ -210,7 +218,7 @@ pub fn inverse(
 | `Y2P` / `Y2M` | 互为反门 |
 | `XY2P` / `XY2M` | 互为反门，参数保持不变 |
 | `Phase(λ)` / `GPhase(λ)` | 参数取负 |
-| `RXX` / `RYY` / `RZZ` / `RZX` | 参数取负 |
+| `PauliRXX` .. `PauliRZZ`（全部 9 个双比特 Pauli 旋转门） | 参数取负（`-θ`） |
 | `RXY(θ, φ)` | `RXY(-θ, φ)`，`φ` 保持不变 |
 | `FSIM(θ, φ)` | `FSIM(-θ, -φ)` |
 | `XY(θ)` | `XY(π + θ)` |
@@ -276,3 +284,16 @@ c.append(
 | `CRX(θ)` | 单控制 `RX(θ)` |
 | `CRY(θ)` | 单控制 `RY(θ)` |
 | `CRZ(θ)` | 单控制 `RZ(θ)` |
+
+---
+
+## 旧双比特 Pauli 旋转门别名迁移
+
+原有的 4 个枚举变体已统一至 9 门 `PauliR*` 家族。`StandardGate::name()` 统一返回规范名 `"PauliR*"`，`StandardGate::from_name()` 同时兼容规范名 `"PauliR*"`、`"PAULI_R*"` 与以下 4 个旧名（Rust 侧已弃用的关联常量/方法继续保留以便平滑迁移）：
+
+| 旧名称 / 方法 | 规范替代 |
+| --- | --- |
+| `RXX` / `Circuit::rxx` | `StandardGate::PauliRXX` / `Circuit::pauli_rxx` |
+| `RYY` / `Circuit::ryy` | `StandardGate::PauliRYY` / `Circuit::pauli_ryy` |
+| `RZX` / `Circuit::rzx` | `StandardGate::PauliRZX` / `Circuit::pauli_rzx` |
+| `RZZ` / `Circuit::rzz` | `StandardGate::PauliRZZ` / `Circuit::pauli_rzz` |

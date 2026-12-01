@@ -58,6 +58,16 @@ CX: StandardGate
 CY: StandardGate
 CZ: StandardGate
 SWAP: StandardGate
+PauliRXX: StandardGate
+PauliRXY: StandardGate
+PauliRXZ: StandardGate
+PauliRYX: StandardGate
+PauliRYY: StandardGate
+PauliRYZ: StandardGate
+PauliRZX: StandardGate
+PauliRZY: StandardGate
+PauliRZZ: StandardGate
+# Deprecated aliases for PauliRXX / PauliRYY / PauliRZZ / PauliRZX
 RXX: StandardGate
 RYY: StandardGate
 RZZ: StandardGate
@@ -111,10 +121,20 @@ __all__ = [
     "CY",
     "CZ",
     "SWAP",
+    "PauliRXX",
+    "PauliRXY",
+    "PauliRXZ",
+    "PauliRYX",
+    "PauliRYY",
+    "PauliRYZ",
+    "PauliRZX",
+    "PauliRZY",
+    "PauliRZZ",
+    # Deprecated aliases remain exported for backward-compatible star imports.
     "RXX",
     "RYY",
-    "RZZ",
     "RZX",
+    "RZZ",
     "RXY",
     "FSIM",
     # Multi-Controlled

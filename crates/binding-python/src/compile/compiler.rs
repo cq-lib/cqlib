@@ -27,7 +27,10 @@ use pyo3::exceptions::PyUserWarning;
 use pyo3::prelude::*;
 use std::collections::HashMap;
 
-fn convert_target_basis(items: Vec<PyTargetBasisItem>) -> PyResult<Vec<Instruction>> {
+fn convert_target_basis(
+    py: Python<'_>,
+    items: Vec<PyTargetBasisItem>,
+) -> PyResult<Vec<Instruction>> {
     if items.is_empty() {
         return Err(CompilerConfigError::new_err(
             "compile target basis must not be empty",
@@ -35,7 +38,7 @@ fn convert_target_basis(items: Vec<PyTargetBasisItem>) -> PyResult<Vec<Instructi
     }
     items
         .into_iter()
-        .map(PyTargetBasisItem::into_instruction)
+        .map(|item| item.into_instruction(py))
         .collect()
 }
 
@@ -132,7 +135,9 @@ fn resolve_entrypoint_target(
         ));
     }
 
-    let basis = target_basis.map(convert_target_basis).transpose()?;
+    let basis = target_basis
+        .map(|items| convert_target_basis(py, items))
+        .transpose()?;
     let Some(device) = device else {
         return Ok(basis.map(|basis| CompileTarget::Basis(basis).into()));
     };
@@ -292,8 +297,8 @@ impl PyCompileTarget {
 
     /// Returns a target that lowers to an explicit standard-gate basis.
     #[staticmethod]
-    fn basis(instructions: Vec<PyTargetBasisItem>) -> PyResult<Self> {
-        let instructions = convert_target_basis(instructions)?;
+    fn basis(py: Python<'_>, instructions: Vec<PyTargetBasisItem>) -> PyResult<Self> {
+        let instructions = convert_target_basis(py, instructions)?;
         Ok(CompileTarget::Basis(instructions).into())
     }
 
@@ -319,12 +324,13 @@ impl PyCompileTarget {
     #[staticmethod]
     #[pyo3(signature = (device, instructions, *, initial_layout=None, seed=None))]
     fn topology_basis(
+        py: Python<'_>,
         device: PyRef<'_, PyDevice>,
         instructions: Vec<PyTargetBasisItem>,
         initial_layout: Option<PyRef<'_, PyLayout>>,
         seed: Option<u32>,
     ) -> PyResult<Self> {
-        let basis = convert_target_basis(instructions)?;
+        let basis = convert_target_basis(py, instructions)?;
         Ok(CompileTarget::TopologyBasis {
             device_target: device_compile_target(device, initial_layout, seed),
             basis,

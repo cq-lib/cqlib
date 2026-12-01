@@ -104,7 +104,7 @@ Raises:
 The `qasm2` interface currently supports:
 
 - Common standard gates: `h/x/y/z/s/sdg/t/tdg/id`, `cx/cy/cz/swap/ccx`, and so on
-- Parameterized gates: `rx/ry/rz/u1/u2/u3/p`, plus `sx/sxdg/crx/cry/crz/rxx/ryy/rzz/fsim` and `ch/cu1/cu3`
+- Parameterized gates: `rx/ry/rz/u1/u2/u3/p`, plus `sx/sxdg/crx/cry/crz/rxx/ryy/rzx/rzz/paulirxy/paulirxz/pauliryx/pauliryz/paulirzy/fsim` (loading also accepts `paulirxx/pauliryy/paulirzx/paulirzz`) and `ch/cu1/cu3`
 - Parameter expressions: such as `pi`, `pi/2`, `3*pi/4`; loading also accepts `1e-5` and `asin`, `acos`, `atan`
 - Instructions: `measure`, `barrier`, `reset`
 - Declarations and definitions: `qreg`, `creg`, `opaque`, plus `gate` custom gate definitions and `if (creg == integer) qop;` conditional statements
@@ -121,7 +121,7 @@ Export makes trade-offs according to the expressive power of OpenQASM 2.0; the f
 - Measurement and reset inside a `gate` definition body
 - Bitwise conditions (such as `if (c[0] == 1)`) and conditional barriers
 
-`rzx` appears only in the extension gate definitions on the export side and is not accepted when loading; global phase is not written as a statement but output only as a comment, and is not restored when the text is loaded again.
+Global phase is not written as a statement but output only as a comment, and is not restored when the text is loaded again.
 
 ## Common workflow
 

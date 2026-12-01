@@ -431,7 +431,7 @@ pub extern "C" fn density_matrix_noise_apply_ccx(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn density_matrix_noise_apply_rxx(
+pub extern "C" fn density_matrix_noise_apply_pauli_rxx(
     ptr: *mut CDensityMatrixNoise,
     q0: u32,
     q1: u32,
@@ -440,9 +440,125 @@ pub extern "C" fn density_matrix_noise_apply_rxx(
     if !theta.is_finite() {
         return CqlibError::InvalidParam as i32;
     }
-    apply_two(ptr, q0, q1, |sim, a, b| sim.apply_rxx(a, b, theta))
+    apply_two(ptr, q0, q1, |sim, a, b| sim.apply_pauli_rxx(a, b, theta))
 }
 
+#[unsafe(no_mangle)]
+pub extern "C" fn density_matrix_noise_apply_pauli_rxy(
+    ptr: *mut CDensityMatrixNoise,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    if !theta.is_finite() {
+        return CqlibError::InvalidParam as i32;
+    }
+    apply_two(ptr, q0, q1, |sim, a, b| sim.apply_pauli_rxy(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn density_matrix_noise_apply_pauli_rxz(
+    ptr: *mut CDensityMatrixNoise,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    if !theta.is_finite() {
+        return CqlibError::InvalidParam as i32;
+    }
+    apply_two(ptr, q0, q1, |sim, a, b| sim.apply_pauli_rxz(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn density_matrix_noise_apply_pauli_ryx(
+    ptr: *mut CDensityMatrixNoise,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    if !theta.is_finite() {
+        return CqlibError::InvalidParam as i32;
+    }
+    apply_two(ptr, q0, q1, |sim, a, b| sim.apply_pauli_ryx(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn density_matrix_noise_apply_pauli_ryy(
+    ptr: *mut CDensityMatrixNoise,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    if !theta.is_finite() {
+        return CqlibError::InvalidParam as i32;
+    }
+    apply_two(ptr, q0, q1, |sim, a, b| sim.apply_pauli_ryy(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn density_matrix_noise_apply_pauli_ryz(
+    ptr: *mut CDensityMatrixNoise,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    if !theta.is_finite() {
+        return CqlibError::InvalidParam as i32;
+    }
+    apply_two(ptr, q0, q1, |sim, a, b| sim.apply_pauli_ryz(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn density_matrix_noise_apply_pauli_rzx(
+    ptr: *mut CDensityMatrixNoise,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    if !theta.is_finite() {
+        return CqlibError::InvalidParam as i32;
+    }
+    apply_two(ptr, q0, q1, |sim, a, b| sim.apply_pauli_rzx(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn density_matrix_noise_apply_pauli_rzy(
+    ptr: *mut CDensityMatrixNoise,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    if !theta.is_finite() {
+        return CqlibError::InvalidParam as i32;
+    }
+    apply_two(ptr, q0, q1, |sim, a, b| sim.apply_pauli_rzy(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn density_matrix_noise_apply_pauli_rzz(
+    ptr: *mut CDensityMatrixNoise,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    if !theta.is_finite() {
+        return CqlibError::InvalidParam as i32;
+    }
+    apply_two(ptr, q0, q1, |sim, a, b| sim.apply_pauli_rzz(a, b, theta))
+}
+
+#[deprecated(note = "Use density_matrix_noise_apply_pauli_rxx instead")]
+#[unsafe(no_mangle)]
+pub extern "C" fn density_matrix_noise_apply_rxx(
+    ptr: *mut CDensityMatrixNoise,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    density_matrix_noise_apply_pauli_rxx(ptr, q0, q1, theta)
+}
+
+#[deprecated(note = "Use density_matrix_noise_apply_pauli_ryy instead")]
 #[unsafe(no_mangle)]
 pub extern "C" fn density_matrix_noise_apply_ryy(
     ptr: *mut CDensityMatrixNoise,
@@ -450,12 +566,10 @@ pub extern "C" fn density_matrix_noise_apply_ryy(
     q1: u32,
     theta: f64,
 ) -> i32 {
-    if !theta.is_finite() {
-        return CqlibError::InvalidParam as i32;
-    }
-    apply_two(ptr, q0, q1, |sim, a, b| sim.apply_ryy(a, b, theta))
+    density_matrix_noise_apply_pauli_ryy(ptr, q0, q1, theta)
 }
 
+#[deprecated(note = "Use density_matrix_noise_apply_pauli_rzz instead")]
 #[unsafe(no_mangle)]
 pub extern "C" fn density_matrix_noise_apply_rzz(
     ptr: *mut CDensityMatrixNoise,
@@ -463,12 +577,10 @@ pub extern "C" fn density_matrix_noise_apply_rzz(
     q1: u32,
     theta: f64,
 ) -> i32 {
-    if !theta.is_finite() {
-        return CqlibError::InvalidParam as i32;
-    }
-    apply_two(ptr, q0, q1, |sim, a, b| sim.apply_rzz(a, b, theta))
+    density_matrix_noise_apply_pauli_rzz(ptr, q0, q1, theta)
 }
 
+#[deprecated(note = "Use density_matrix_noise_apply_pauli_rzx instead")]
 #[unsafe(no_mangle)]
 pub extern "C" fn density_matrix_noise_apply_rzx(
     ptr: *mut CDensityMatrixNoise,
@@ -476,10 +588,7 @@ pub extern "C" fn density_matrix_noise_apply_rzx(
     q1: u32,
     theta: f64,
 ) -> i32 {
-    if !theta.is_finite() {
-        return CqlibError::InvalidParam as i32;
-    }
-    apply_two(ptr, q0, q1, |sim, a, b| sim.apply_rzx(a, b, theta))
+    density_matrix_noise_apply_pauli_rzx(ptr, q0, q1, theta)
 }
 
 #[unsafe(no_mangle)]

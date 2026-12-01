@@ -195,7 +195,7 @@ from cqlib import Circuit
 c = Circuit(2)
 c.h(0)
 c.cx(0, 1)
-c.rzz(0, 1, 0.25)
+c.pauli_rzz(0, 1, 0.25)
 ```
 
 ### 2. Using explicit gate objects
@@ -290,7 +290,7 @@ Note that the following rules need to be followed when using `compose()`:
 - If the qubits parameter is passed, its length must match other.num_qubits;
 - The i-th qubit in other is mapped to the main-circuit qubit specified by qubits[i];
 - The operation order after composition is "the operations already in the current circuit first, the operations of other afterwards";
-  
+
 ---
 
 ## Sub-circuit encapsulation

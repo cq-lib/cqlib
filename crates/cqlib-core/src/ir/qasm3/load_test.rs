@@ -1053,3 +1053,287 @@ fn rejects_nested_block_comment() {
         "BlockComment is non-nesting in qasm3Lexer, got {err:?}"
     );
 }
+
+#[test]
+fn loads_bare_all_nine_pauli_rotations_aliases_and_standalone_fsim() {
+    let cases = [
+        ("rxx", StandardGate::PauliRXX),
+        ("paulirxx", StandardGate::PauliRXX),
+        ("paulirxy", StandardGate::PauliRXY),
+        ("paulirxz", StandardGate::PauliRXZ),
+        ("pauliryx", StandardGate::PauliRYX),
+        ("ryy", StandardGate::PauliRYY),
+        ("pauliryy", StandardGate::PauliRYY),
+        ("pauliryz", StandardGate::PauliRYZ),
+        ("rzx", StandardGate::PauliRZX),
+        ("paulirzx", StandardGate::PauliRZX),
+        ("paulirzy", StandardGate::PauliRZY),
+        ("rzz", StandardGate::PauliRZZ),
+        ("paulirzz", StandardGate::PauliRZZ),
+    ];
+
+    for (name, expected_gate) in cases {
+        let qasm = format!(
+            "OPENQASM 3.0;\ninclude \"stdgates.inc\";\nqubit[2] q;\n{name}(0.43) q[1], q[0];\n"
+        );
+        let circuit = loads(&qasm).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(circuit.operations().len(), 1);
+        assert_eq!(
+            circuit.operations()[0].instruction,
+            Instruction::Standard(expected_gate)
+        );
+        assert_eq!(
+            circuit.operations()[0].qubits.as_slice(),
+            [Qubit::new(1), Qubit::new(0)]
+        );
+    }
+
+    // Standalone bare fsim must inject rxx/ryy/rzz dependencies automatically.
+    let fsim_circuit = loads(
+        r#"
+        OPENQASM 3.0;
+        include "stdgates.inc";
+        qubit[2] q;
+        fsim(0.25, 0.5) q[0], q[1];
+        "#,
+    )
+    .unwrap();
+    assert_eq!(
+        fsim_circuit.operations()[0].instruction,
+        Instruction::Standard(StandardGate::FSIM)
+    );
+}
+
+#[test]
+fn injection_scanner_ignores_comments_and_handles_inline_statements() {
+    // Commented `gate paulirxy` must not suppress injection; inline statement after `;` must be detected.
+    let qasm = r#"
+        OPENQASM 3.0;
+        include "stdgates.inc"; // inline comment
+        /* gate paulirxy(theta) a,b { cx a,b; } */
+        qubit[2] q;
+        h q[0]; paulirxy(0.35) q[0], q[1];
+    "#;
+    let circuit = loads(qasm).unwrap();
+    assert_eq!(circuit.operations().len(), 2);
+    assert_eq!(
+        circuit.operations()[1].instruction,
+        Instruction::Standard(StandardGate::PauliRXY)
+    );
+}
+
+#[test]
+fn user_defined_pauli_rotation_gate_is_not_overridden_by_builtin() {
+    let qasm = r#"
+        OPENQASM 3.0;
+        include "stdgates.inc";
+        gate paulirxy(theta) a, b {
+            rz(2 * theta) a;
+            cx a, b;
+        }
+        qubit[2] q;
+        paulirxy(0.35) q[0], q[1];
+    "#;
+    let circuit = loads(qasm).unwrap();
+    assert!(matches!(
+        circuit.operations()[0].instruction,
+        Instruction::CircuitGate(_)
+    ));
+
+    let mut expected = Circuit::new(2);
+    expected.rz(Qubit::new(0), 0.7).unwrap();
+    expected.cx(Qubit::new(0), Qubit::new(1)).unwrap();
+
+    let actual_mat = circuit.to_matrix(None).unwrap();
+    let expected_mat = expected.to_matrix(None).unwrap();
+    for (lhs, rhs) in actual_mat.iter().zip(expected_mat.iter()) {
+        assert!((lhs - rhs).norm() < 1e-10, "mismatch {lhs} vs {rhs}");
+    }
+}
+
+#[test]
+fn inv_modifier_on_parameterized_pauli_rotations_negates_angle() {
+    let qasm = r#"
+        OPENQASM 3.0;
+        include "stdgates.inc";
+        qubit[2] q;
+        inv @ rxx(0.5) q[0], q[1];
+        inv @ paulirxy(0.35) q[1], q[0];
+    "#;
+    let circuit = loads(qasm).unwrap();
+    let mut expected = Circuit::new(2);
+    expected
+        .pauli_rxx(Qubit::new(0), Qubit::new(1), -0.5)
+        .unwrap();
+    expected
+        .pauli_rxy(Qubit::new(1), Qubit::new(0), -0.35)
+        .unwrap();
+
+    let actual_mat = circuit.to_matrix(None).unwrap();
+    let expected_mat = expected.to_matrix(None).unwrap();
+    for (lhs, rhs) in actual_mat.iter().zip(expected_mat.iter()) {
+        assert!((lhs - rhs).norm() < 1e-10, "mismatch {lhs} vs {rhs}");
+    }
+}
+
+#[test]
+fn inv_modifier_on_symbolic_pauli_rotation_negates_symbol_expression() {
+    let qasm = r#"
+        OPENQASM 3.0;
+        include "stdgates.inc";
+        input angle[64] theta;
+        qubit[2] q;
+        inv @ paulirxy(theta) q[1], q[0];
+    "#;
+    let circuit = loads(qasm).unwrap();
+    for angle in [0.27_f64, -0.83_f64] {
+        let bound = circuit
+            .assign_parameters(&Some(HashMap::from([("theta", angle)])))
+            .unwrap();
+        let mut expected = Circuit::new(2);
+        expected
+            .pauli_rxy(Qubit::new(1), Qubit::new(0), -angle)
+            .unwrap();
+        for (lhs, rhs) in bound
+            .to_matrix(None)
+            .unwrap()
+            .iter()
+            .zip(expected.to_matrix(None).unwrap().iter())
+        {
+            assert!(
+                (lhs - rhs).norm() < 1e-10,
+                "mismatch at {angle}: {lhs} vs {rhs}"
+            );
+        }
+    }
+}
+
+#[test]
+fn non_canonical_polynomial_angle_user_gate_is_not_folded_to_standard() {
+    let qasm = r#"
+        OPENQASM 3.0;
+        include "stdgates.inc";
+        gate rzz(t) a, b {
+            cx a, b;
+            rz(t + (t - 0.37) * (t + 1.13)) b;
+            cx a, b;
+        }
+        qubit[2] q;
+        rzz(0.8) q[0], q[1];
+    "#;
+    let circuit = loads(qasm).unwrap();
+    assert!(matches!(
+        circuit.operations()[0].instruction,
+        Instruction::CircuitGate(_)
+    ));
+
+    let effective_angle = 0.8 + (0.8 - 0.37) * (0.8 + 1.13);
+    let mut expected = Circuit::new(2);
+    expected
+        .pauli_rzz(Qubit::new(0), Qubit::new(1), effective_angle)
+        .unwrap();
+    for (lhs, rhs) in circuit
+        .to_matrix(None)
+        .unwrap()
+        .iter()
+        .zip(expected.to_matrix(None).unwrap().iter())
+    {
+        assert!((lhs - rhs).norm() < 1e-10, "mismatch {lhs} vs {rhs}");
+    }
+}
+
+#[test]
+fn rejects_implicit_extension_when_dependency_is_user_defined() {
+    let qasm = r#"
+        OPENQASM 3.0;
+        include "stdgates.inc";
+        gate rxx(t) a, b { x a; }
+        qubit[2] q;
+        fsim(0.4, 0.3) q[0], q[1];
+    "#;
+    assert!(matches!(
+        loads(qasm),
+        Err(Qasm3ParseError::SemanticError(msg)) if msg.contains("fsim") && msg.contains("rxx")
+    ));
+}
+
+#[test]
+fn rejects_ctrl_modifier_u8_overflow() {
+    let qasm = r#"
+        OPENQASM 3.0;
+        include "stdgates.inc";
+        qubit[2] q;
+        ctrl(256) @ paulirxy(0.5) q[0], q[1];
+    "#;
+    assert!(
+        loads(qasm).is_err(),
+        "ctrl(256) must be rejected, not truncated to 0"
+    );
+}
+
+#[test]
+fn unicode_identifiers_and_commented_stdgates_do_not_break_injection() {
+    let qasm = r#"
+        OPENQASM 3.0;
+        include "stdgates.inc";
+        gate rzzβ(t) a, b { h a; }
+        gate αinclude a { /* stdgates.inc */ h a; }
+        qubit[2] q;
+        rzz(0.4) q[0], q[1];
+        paulirxy(0.3) q[0], q[1];
+    "#;
+    let circuit = loads(qasm).unwrap();
+    assert_eq!(circuit.operations().len(), 2);
+    assert_eq!(
+        circuit.operations()[0].instruction,
+        Instruction::Standard(StandardGate::PauliRZZ)
+    );
+    assert_eq!(
+        circuit.operations()[1].instruction,
+        Instruction::Standard(StandardGate::PauliRXY)
+    );
+}
+
+#[test]
+fn included_custom_pauli_gate_is_not_shadowed_by_extension_injection() {
+    let dir = std::env::temp_dir().join(format!(
+        "cqlib_qasm3_include_pauli_{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let inc_path = dir.join("custom_pauli.inc");
+    let main_path = dir.join("main.qasm");
+
+    std::fs::write(&inc_path, "gate paulirxy(t) a, b { cx a, b; }\n").unwrap();
+    std::fs::write(
+        &main_path,
+        r#"OPENQASM 3.0;
+include "stdgates.inc";
+include "custom_pauli.inc";
+qubit[2] q;
+paulirxy(0.4) q[0], q[1];
+"#,
+    )
+    .unwrap();
+
+    let loaded = load(&main_path);
+    let _ = std::fs::remove_dir_all(&dir);
+
+    let circuit = loaded.unwrap();
+    let mat = circuit.to_matrix(None).unwrap();
+    let mut expected_circuit = Circuit::new(2);
+    expected_circuit.cx(Qubit::new(0), Qubit::new(1)).unwrap();
+    let expected_cx = expected_circuit.to_matrix(None).unwrap();
+    for i in 0..4 {
+        for j in 0..4 {
+            assert!(
+                (mat[[i, j]] - expected_cx[[i, j]]).norm() < 1e-10,
+                "included custom paulirxy should preserve CX matrix at ({i},{j})"
+            );
+        }
+    }
+}

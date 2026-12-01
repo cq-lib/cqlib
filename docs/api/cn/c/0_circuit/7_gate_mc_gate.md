@@ -27,7 +27,7 @@
 
 ### 支持的基础门名
 
-`I`、`H`、`X`、`Y`、`Z`、`S`、`SDG`、`T`、`TDG`、`X2P`、`X2M`、`Y2P`、`Y2M`、`RX`、`RY`、`RZ`、`Phase`、`GPhase`、`U`、`XY`、`XY2P`、`XY2M`、`RXY`、`SWAP`、`RXX`、`RYY`、`RZZ`、`RZX`、`CX`、`CY`、`CZ`、`CCX`、`CRX`、`CRY`、`CRZ`、`fSim`（`FSIM` 与 `fSim` 均可）。
+`I`、`H`、`X`、`Y`、`Z`、`S`、`SDG`、`T`、`TDG`、`X2P`、`X2M`、`Y2P`、`Y2M`、`RX`、`RY`、`RZ`、`Phase`、`GPhase`、`U`、`XY`、`XY2P`、`XY2M`、`RXY`、`SWAP`、`PauliRXX`、`PauliRXY`、`PauliRXZ`、`PauliRYX`、`PauliRYY`、`PauliRYZ`、`PauliRZX`、`PauliRZY`、`PauliRZZ`、`CX`、`CY`、`CZ`、`CCX`、`CRX`、`CRY`、`CRZ`、`fSim`（同时兼容 `FSIM` / `fSim`、`PAULI_R*` 与旧别名 `RXX`、`RYY`、`RZX`、`RZZ`）。
 
 ### MCX 示例
 

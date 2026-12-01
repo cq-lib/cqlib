@@ -61,10 +61,10 @@ fn symbolic_decomposition_matches_interaction_phase_and_rotation_formula() {
 
     let operations = decompose_fsim_no_aux(&params, &controls, first, second).unwrap();
     let mut expected =
-        decompose_pauli_rotation_no_aux(StandardGate::RXX, &theta, &controls, first, second)
+        decompose_pauli_rotation_no_aux(StandardGate::PauliRXX, &theta, &controls, first, second)
             .unwrap();
     expected.extend(
-        decompose_pauli_rotation_no_aux(StandardGate::RYY, &theta, &controls, first, second)
+        decompose_pauli_rotation_no_aux(StandardGate::PauliRYY, &theta, &controls, first, second)
             .unwrap(),
     );
     expected.extend(

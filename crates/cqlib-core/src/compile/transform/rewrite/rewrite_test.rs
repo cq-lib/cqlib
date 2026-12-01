@@ -552,13 +552,13 @@ fn lowers_ccx_directly_to_multiple_native_basis_sets() {
         ],
         vec![StandardGate::RX, StandardGate::RY, StandardGate::CX],
         vec![StandardGate::RX, StandardGate::RY, StandardGate::CZ],
-        vec![StandardGate::RX, StandardGate::RY, StandardGate::RXX],
-        vec![StandardGate::RX, StandardGate::RY, StandardGate::RZZ],
+        vec![StandardGate::RX, StandardGate::RY, StandardGate::PauliRXX],
+        vec![StandardGate::RX, StandardGate::RY, StandardGate::PauliRZZ],
         vec![
             StandardGate::RZ,
             StandardGate::X2P,
             StandardGate::X,
-            StandardGate::RZZ,
+            StandardGate::PauliRZZ,
         ],
     ] {
         let target_instructions = basis.iter().copied().map(Instruction::Standard).collect();
@@ -595,7 +595,7 @@ fn rzz_ccx_rule_uses_five_entanglers() {
             .with_target_instructions(vec![
                 Instruction::Standard(StandardGate::RX),
                 Instruction::Standard(StandardGate::RY),
-                Instruction::Standard(StandardGate::RZZ),
+                Instruction::Standard(StandardGate::PauliRZZ),
             ])
             .unwrap(),
     )
@@ -605,7 +605,7 @@ fn rzz_ccx_rule_uses_five_entanglers() {
     assert_eq!(
         standard_ops(&result.circuit)
             .iter()
-            .filter(|&&gate| gate == StandardGate::RZZ)
+            .filter(|&&gate| gate == StandardGate::PauliRZZ)
             .count(),
         5
     );
@@ -714,8 +714,8 @@ fn benchpress_h_ccx_h_motif_uses_direct_target_templates() {
             6,
         ),
         (
-            vec![StandardGate::RX, StandardGate::RY, StandardGate::RZZ],
-            StandardGate::RZZ,
+            vec![StandardGate::RX, StandardGate::RY, StandardGate::PauliRZZ],
+            StandardGate::PauliRZZ,
             5,
         ),
     ] {
@@ -740,10 +740,10 @@ fn benchpress_cx_rz_cx_motif_composes_to_one_rzz() {
 
     let lowered = lower_to_standard_basis(
         &circuit,
-        &[StandardGate::RX, StandardGate::RY, StandardGate::RZZ],
+        &[StandardGate::RX, StandardGate::RY, StandardGate::PauliRZZ],
     );
 
-    assert_eq!(standard_ops(&lowered), vec![StandardGate::RZZ]);
+    assert_eq!(standard_ops(&lowered), vec![StandardGate::PauliRZZ]);
 }
 
 #[test]
@@ -757,10 +757,10 @@ fn benchpress_cx_phase_cx_motif_composes_to_one_rzz() {
 
     let lowered = lower_to_standard_basis(
         &circuit,
-        &[StandardGate::RX, StandardGate::RY, StandardGate::RZZ],
+        &[StandardGate::RX, StandardGate::RY, StandardGate::PauliRZZ],
     );
 
-    assert_eq!(standard_ops(&lowered), vec![StandardGate::RZZ]);
+    assert_eq!(standard_ops(&lowered), vec![StandardGate::PauliRZZ]);
 }
 
 #[test]
@@ -774,8 +774,8 @@ fn cz_rx_cz_motifs_compose_to_oriented_rzx() {
         circuit.rx(rotation_qubit, 0.37).unwrap();
         circuit.cz(q0, q1).unwrap();
 
-        let lowered = lower_to_standard_basis(&circuit, &[StandardGate::RZX]);
-        assert_eq!(standard_ops(&lowered), vec![StandardGate::RZX]);
+        let lowered = lower_to_standard_basis(&circuit, &[StandardGate::PauliRZX]);
+        assert_eq!(standard_ops(&lowered), vec![StandardGate::PauliRZX]);
         assert_eq!(
             lowered.operations()[0].qubits.as_slice(),
             expected_qubits.as_slice()
@@ -939,8 +939,8 @@ fn benchpress_controlled_phase_uses_minimal_entangler_templates() {
             2,
         ),
         (
-            vec![StandardGate::RX, StandardGate::RY, StandardGate::RZZ],
-            StandardGate::RZZ,
+            vec![StandardGate::RX, StandardGate::RY, StandardGate::PauliRZZ],
+            StandardGate::PauliRZZ,
             1,
         ),
     ] {
@@ -984,8 +984,8 @@ fn benchpress_controlled_swap_uses_seven_entanglers() {
             StandardGate::CX,
         ),
         (
-            vec![StandardGate::RX, StandardGate::RY, StandardGate::RZZ],
-            StandardGate::RZZ,
+            vec![StandardGate::RX, StandardGate::RY, StandardGate::PauliRZZ],
+            StandardGate::PauliRZZ,
         ),
     ] {
         let lowered = lower_to_standard_basis(&circuit, &basis);

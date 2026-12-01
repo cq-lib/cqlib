@@ -117,7 +117,9 @@ fn routing_basis_prefers_cz_for_cz_only_basis() {
 #[test]
 fn routing_basis_preserves_existing_two_qubit_standard_gates() {
     let mut source = Circuit::new(2);
-    source.rzz(Qubit::new(0), Qubit::new(1), 0.37).unwrap();
+    source
+        .pauli_rzz(Qubit::new(0), Qubit::new(1), 0.37)
+        .unwrap();
     source.crz(Qubit::new(0), Qubit::new(1), 0.19).unwrap();
     source
         .fsim(Qubit::new(0), Qubit::new(1), 0.11, -0.23)
@@ -130,7 +132,11 @@ fn routing_basis_preserves_existing_two_qubit_standard_gates() {
     assert!(!result.changed);
     assert_eq!(
         standard_ops(&result.circuit),
-        vec![StandardGate::RZZ, StandardGate::CRZ, StandardGate::FSIM]
+        vec![
+            StandardGate::PauliRZZ,
+            StandardGate::CRZ,
+            StandardGate::FSIM
+        ]
     );
 }
 

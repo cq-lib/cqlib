@@ -121,10 +121,10 @@ fn weyl_boundary_resynthesis_improves_a_valid_interior_block() {
     let q1 = Qubit::new(1);
     let mut circuit = Circuit::new(2);
     circuit
-        .rxx(q0, q1, -2.0 * (std::f64::consts::FRAC_PI_4 - 5e-9))
+        .pauli_rxx(q0, q1, -2.0 * (std::f64::consts::FRAC_PI_4 - 5e-9))
         .unwrap();
-    circuit.ryy(q0, q1, -0.4).unwrap();
-    circuit.rzz(q0, q1, 0.06).unwrap();
+    circuit.pauli_ryy(q0, q1, -0.4).unwrap();
+    circuit.pauli_rzz(q0, q1, 0.06).unwrap();
     for _ in 0..2 {
         circuit.cx(q0, q1).unwrap();
         circuit.cx(q0, q1).unwrap();
@@ -148,9 +148,9 @@ fn weyl_boundary_resynthesis_improves_a_valid_interior_block() {
         .with_native_gates(vec![
             Instruction::Standard(StandardGate::U),
             Instruction::Standard(StandardGate::CX),
-            Instruction::Standard(StandardGate::RXX),
-            Instruction::Standard(StandardGate::RYY),
-            Instruction::Standard(StandardGate::RZZ),
+            Instruction::Standard(StandardGate::PauliRXX),
+            Instruction::Standard(StandardGate::PauliRYY),
+            Instruction::Standard(StandardGate::PauliRZZ),
         ])
         .unwrap();
     for placement in [
@@ -393,15 +393,19 @@ fn symbolic_two_qubit_gate_is_skipped() {
     let q0 = Qubit::new(0);
     let q1 = Qubit::new(1);
     let mut circuit = Circuit::new(2);
-    circuit.rzz(q0, q1, Parameter::symbol("theta")).unwrap();
-    circuit.rzz(q0, q1, Parameter::symbol("theta")).unwrap();
+    circuit
+        .pauli_rzz(q0, q1, Parameter::symbol("theta"))
+        .unwrap();
+    circuit
+        .pauli_rzz(q0, q1, Parameter::symbol("theta"))
+        .unwrap();
 
     let result = resynthesize_two_qubit_blocks(&circuit, cx_config()).unwrap();
 
     assert!(!result.changed);
     assert_eq!(
         standard_ops(&result.circuit),
-        vec![StandardGate::RZZ, StandardGate::RZZ]
+        vec![StandardGate::PauliRZZ, StandardGate::PauliRZZ]
     );
 }
 
@@ -451,7 +455,11 @@ fn interleaved_swap_dependency_is_not_moved_by_left_absorption() {
     let config = TwoQubitBlockResynthesisConfig::normal(
         TwoQubitSynthesisTarget::from_standard_gates(
             vec![StandardGate::H, StandardGate::RX, StandardGate::RY],
-            vec![StandardGate::RXX, StandardGate::RYY, StandardGate::RZZ],
+            vec![
+                StandardGate::PauliRXX,
+                StandardGate::PauliRYY,
+                StandardGate::PauliRZZ,
+            ],
             true,
         )
         .unwrap(),
@@ -469,7 +477,7 @@ fn adjacent_inverse_pair_resynthesizes_across_supported_backends() {
     let configs = [
         ("cx", config_for_native_2q(StandardGate::CX)),
         ("cz", config_for_native_2q(StandardGate::CZ)),
-        ("rzz", config_for_native_2q(StandardGate::RZZ)),
+        ("rzz", config_for_native_2q(StandardGate::PauliRZZ)),
         ("pauli-fallback", TwoQubitBlockResynthesisConfig::default()),
     ];
 
@@ -806,7 +814,7 @@ fn cached_and_uncached_resynthesis_are_bit_exact() {
     let configs = [
         ("cx", config_for_native_2q(StandardGate::CX)),
         ("cz", config_for_native_2q(StandardGate::CZ)),
-        ("rzz", config_for_native_2q(StandardGate::RZZ)),
+        ("rzz", config_for_native_2q(StandardGate::PauliRZZ)),
         ("pauli-fallback", TwoQubitBlockResynthesisConfig::default()),
     ];
     for (name, config) in configs {

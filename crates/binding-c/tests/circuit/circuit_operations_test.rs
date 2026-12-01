@@ -230,3 +230,28 @@ fn accessors_tolerate_null_handles() {
     operation_free(op);
     operation_free(std::ptr::null_mut());
 }
+
+#[test]
+fn pauli_rotation_canonical_and_legacy_names_roundtrip() {
+    for (input, expected) in [
+        ("RXX", "PauliRXX"),
+        ("PauliRXX", "PauliRXX"),
+        ("RYY", "PauliRYY"),
+        ("PauliRYY", "PauliRYY"),
+        ("RZX", "PauliRZX"),
+        ("PauliRZX", "PauliRZX"),
+        ("RZZ", "PauliRZZ"),
+        ("PauliRZZ", "PauliRZZ"),
+    ] {
+        let name = cstr(input);
+        let qubits = [0u32, 1u32];
+        let params = [0.5f64];
+        let op = operation_new(name.as_ptr(), qubits.as_ptr(), 2, params.as_ptr(), 1);
+        assert!(!op.is_null(), "failed to build operation for {input}");
+        let out = operation_name(op);
+        assert!(!out.is_null());
+        assert_eq!(unsafe { CStr::from_ptr(out) }.to_str().unwrap(), expected);
+        cqlib_string_free(out);
+        operation_free(op);
+    }
+}

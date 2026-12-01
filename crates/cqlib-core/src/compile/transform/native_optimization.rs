@@ -1861,7 +1861,7 @@ fn absorb_z_into_xy_axis(
 fn is_z_diagonal(gate: StandardGate) -> bool {
     matches!(
         gate,
-        StandardGate::CZ | StandardGate::CRZ | StandardGate::RZZ
+        StandardGate::CZ | StandardGate::CRZ | StandardGate::PauliRZZ
     )
 }
 

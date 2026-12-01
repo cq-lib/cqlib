@@ -10,11 +10,11 @@
 
 | 常量 | 值 | 含义 |
 | --- | --- | --- |
-| `TWO_QUBIT_BASIS_PAULI_ROTATIONS` | 0 | 局域 `U` + `RXX`/`RYY`/`RZZ` 泡利旋转。 |
+| `TWO_QUBIT_BASIS_PAULI_ROTATIONS` | 0 | 局域 `U` + `PauliRXX`/`PauliRYY`/`PauliRZZ` 泡利旋转。 |
 | `TWO_QUBIT_BASIS_CX` | 1 | 局域 `U` + `CX` 模板。 |
 | `TWO_QUBIT_BASIS_CY` | 2 | 局域 `U` + `CY` 模板。 |
 | `TWO_QUBIT_BASIS_CZ` | 3 | 局域 `U` + `CZ` 模板。 |
-| `TWO_QUBIT_BASIS_RZZ` | 4 | 局域 `U` + `RZZ`。 |
+| `TWO_QUBIT_BASIS_RZZ` | 4 | 局域 `U`、`H`、`RX` + `PauliRZZ`。 |
 
 KAK 局域因子标签（`kak_decomposition_local_factor` 的 `factor` 参数）：
 

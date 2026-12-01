@@ -10,7 +10,7 @@ A `COperation*` represents one concrete application of "instruction + acting qub
 
 ### operation_new(gate_name, qubits, qubits_len, params, params_len)
 
-Creates an operation from a standard gate name (e.g. `"H"`, `"CX"`, `"RZZ"`); `params` holds fixed double values.
+Creates an operation from a standard gate name (e.g. `"H"`, `"CX"`, `"PauliRZZ"`; legacy aliases `"RXX"`, `"RYY"`, `"RZX"`, `"RZZ"` are also accepted); `params` holds fixed double values.
 
 - `gate_name` (`const char*`): standard gate name.
 - `qubits` (`const uint32_t*`): array of acting qubit ids.
@@ -28,7 +28,7 @@ Frees an operation handle. Passing NULL is allowed.
 
 ### operation_name(ptr)
 
-Returns the instruction name (e.g. `"H"`, `"RZZ"`).
+Returns the instruction name (e.g. `"H"`, `"PauliRZZ"`).
 
 - `ptr` (`const COperation*`): operation handle.
 
@@ -105,9 +105,9 @@ Returns: a newly allocated C string, freed with `cqlib_string_free`; `NULL` when
 ```c
 uint32_t qubits[2] = {0, 1};
 double params[1] = {0.7};
-COperation *op = operation_new("RZZ", qubits, 2, params, 1);
+COperation *op = operation_new("PauliRZZ", qubits, 2, params, 1);
 if (op != NULL) {
-    char *name = operation_name(op);        /* "RZZ" */
+    char *name = operation_name(op);        /* "PauliRZZ" */
     cqlib_string_free(name);
 
     uintptr_t n = operation_qubits_len(op);

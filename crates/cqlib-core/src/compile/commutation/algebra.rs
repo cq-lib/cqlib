@@ -34,10 +34,10 @@
 //!     ..CommutationConfig::default()
 //! });
 //! let result = checker.check(
-//!     &Instruction::Standard(StandardGate::RXX),
+//!     &Instruction::Standard(StandardGate::PauliRXX),
 //!     &[Qubit::new(0), Qubit::new(1)],
 //!     &[Parameter::symbol("a")],
-//!     &Instruction::Standard(StandardGate::RZZ),
+//!     &Instruction::Standard(StandardGate::PauliRZZ),
 //!     &[Qubit::new(0), Qubit::new(1)],
 //!     &[Parameter::symbol("b")],
 //! );
@@ -45,6 +45,7 @@
 //! assert_eq!(result, Some(Commutation::Exact));
 //! ```
 
+use crate::circuit::gate::standard_gate::PauliAxis as GatePauliAxis;
 use crate::circuit::{Instruction, MCGate, Parameter, Qubit, StandardGate};
 use crate::compile::PARAMETER_EQ_TOLERANCE;
 use crate::compile::commutation::checker::{Commutation, CommutationResult};
@@ -218,10 +219,15 @@ fn standard_is_global_phase(gate: StandardGate, params: &[Parameter]) -> bool {
         StandardGate::RX
         | StandardGate::RY
         | StandardGate::RZ
-        | StandardGate::RXX
-        | StandardGate::RYY
-        | StandardGate::RZZ
-        | StandardGate::RZX
+        | StandardGate::PauliRXX
+        | StandardGate::PauliRXY
+        | StandardGate::PauliRXZ
+        | StandardGate::PauliRYX
+        | StandardGate::PauliRYY
+        | StandardGate::PauliRYZ
+        | StandardGate::PauliRZX
+        | StandardGate::PauliRZY
+        | StandardGate::PauliRZZ
         | StandardGate::RXY => angle_eq_mod(&params[0], 0.0, TWO_PI),
         StandardGate::Phase => angle_eq_mod(&params[0], 0.0, TWO_PI),
         StandardGate::CRX | StandardGate::CRY | StandardGate::CRZ => {
@@ -246,10 +252,15 @@ fn standard_is_identity(gate: StandardGate, params: &[Parameter]) -> bool {
         StandardGate::RX
         | StandardGate::RY
         | StandardGate::RZ
-        | StandardGate::RXX
-        | StandardGate::RYY
-        | StandardGate::RZZ
-        | StandardGate::RZX
+        | StandardGate::PauliRXX
+        | StandardGate::PauliRXY
+        | StandardGate::PauliRXZ
+        | StandardGate::PauliRYX
+        | StandardGate::PauliRYY
+        | StandardGate::PauliRYZ
+        | StandardGate::PauliRZX
+        | StandardGate::PauliRZY
+        | StandardGate::PauliRZZ
         | StandardGate::RXY
         | StandardGate::CRX
         | StandardGate::CRY
@@ -405,58 +416,27 @@ fn axis_op_for_standard(
                 axis: Axis::Pauli(PauliAxis::Z),
             }],
         )),
-        StandardGate::RXX if qubits.len() == 2 => Some(rotation_or_product(
-            &params[0],
-            smallvec![
-                AxisTerm {
-                    qubit: qubits[0],
-                    axis: Axis::Pauli(PauliAxis::X),
-                },
-                AxisTerm {
-                    qubit: qubits[1],
-                    axis: Axis::Pauli(PauliAxis::X),
-                }
-            ],
-        )),
-        StandardGate::RYY if qubits.len() == 2 => Some(rotation_or_product(
-            &params[0],
-            smallvec![
-                AxisTerm {
-                    qubit: qubits[0],
-                    axis: Axis::Pauli(PauliAxis::Y),
-                },
-                AxisTerm {
-                    qubit: qubits[1],
-                    axis: Axis::Pauli(PauliAxis::Y),
-                }
-            ],
-        )),
-        StandardGate::RZZ if qubits.len() == 2 => Some(rotation_or_product(
-            &params[0],
-            smallvec![
-                AxisTerm {
-                    qubit: qubits[0],
-                    axis: Axis::Pauli(PauliAxis::Z),
-                },
-                AxisTerm {
-                    qubit: qubits[1],
-                    axis: Axis::Pauli(PauliAxis::Z),
-                }
-            ],
-        )),
-        StandardGate::RZX if qubits.len() == 2 => Some(rotation_or_product(
-            &params[0],
-            smallvec![
-                AxisTerm {
-                    qubit: qubits[0],
-                    axis: Axis::Pauli(PauliAxis::Z),
-                },
-                AxisTerm {
-                    qubit: qubits[1],
-                    axis: Axis::Pauli(PauliAxis::X),
-                }
-            ],
-        )),
+        gate if qubits.len() == 2 && gate.pauli_rotation_axes().is_some() => {
+            let to_axis = |axis: GatePauliAxis| match axis {
+                GatePauliAxis::X => Axis::Pauli(PauliAxis::X),
+                GatePauliAxis::Y => Axis::Pauli(PauliAxis::Y),
+                GatePauliAxis::Z => Axis::Pauli(PauliAxis::Z),
+            };
+            let (p, q) = gate.pauli_rotation_axes().unwrap();
+            Some(rotation_or_product(
+                &params[0],
+                smallvec![
+                    AxisTerm {
+                        qubit: qubits[0],
+                        axis: to_axis(p),
+                    },
+                    AxisTerm {
+                        qubit: qubits[1],
+                        axis: to_axis(q),
+                    }
+                ],
+            ))
+        }
         StandardGate::RXY if qubits.len() == 1 => Some(rotation_or_product(
             &params[0],
             smallvec![AxisTerm {
@@ -727,8 +707,8 @@ fn two_qubit_family(
     let family = match gate {
         StandardGate::SWAP => TwoQubitFamily::Swap,
         StandardGate::FSIM => TwoQubitFamily::Fsim,
-        StandardGate::RXX | StandardGate::RYY => TwoQubitFamily::SymmetricPauliRotation,
-        StandardGate::RZZ | StandardGate::CZ => TwoQubitFamily::SymmetricDiagonal,
+        StandardGate::PauliRXX | StandardGate::PauliRYY => TwoQubitFamily::SymmetricPauliRotation,
+        StandardGate::PauliRZZ | StandardGate::CZ => TwoQubitFamily::SymmetricDiagonal,
         _ => return None,
     };
     Some((pair, family))

@@ -23,10 +23,10 @@ Test coverage:
 
 import numpy as np
 from cqlib.circuit.gates import (
-    RXX,
-    RYY,
-    RZZ,
-    RZX,
+    PauliRXX,
+    PauliRYY,
+    PauliRZZ,
+    PauliRZX,
     RXY,
     FSIM,
     XY,
@@ -56,54 +56,54 @@ class TestIsingGatesUnitary:
     """Test Ising gates are unitary"""
 
     def test_rxx_is_unitary(self):
-        """RXX(θ) is unitary for any angle"""
+        """PauliRXX(θ) is unitary for any angle"""
         for theta in [0, np.pi / 4, np.pi / 2, np.pi, 2 * np.pi]:
-            mat = RXX(theta).matrix()
-            assert is_unitary(mat), f"RXX({theta}) should be unitary"
+            mat = PauliRXX(theta).matrix()
+            assert is_unitary(mat), f"PauliRXX({theta}) should be unitary"
 
     def test_ryy_is_unitary(self):
-        """RYY(θ) is unitary for any angle"""
+        """PauliRYY(θ) is unitary for any angle"""
         for theta in [0, np.pi / 4, np.pi / 2, np.pi]:
-            mat = RYY(theta).matrix()
-            assert is_unitary(mat), f"RYY({theta}) should be unitary"
+            mat = PauliRYY(theta).matrix()
+            assert is_unitary(mat), f"PauliRYY({theta}) should be unitary"
 
     def test_rzz_is_unitary(self):
-        """RZZ(θ) is unitary for any angle"""
+        """PauliRZZ(θ) is unitary for any angle"""
         for theta in [0, np.pi / 4, np.pi / 2, np.pi]:
-            mat = RZZ(theta).matrix()
-            assert is_unitary(mat), f"RZZ({theta}) should be unitary"
+            mat = PauliRZZ(theta).matrix()
+            assert is_unitary(mat), f"PauliRZZ({theta}) should be unitary"
 
     def test_rzx_is_unitary(self):
-        """RZX(θ) is unitary for any angle"""
+        """PauliRZX(θ) is unitary for any angle"""
         for theta in [0, np.pi / 4, np.pi / 2, np.pi]:
-            mat = RZX(theta).matrix()
-            assert is_unitary(mat), f"RZX({theta}) should be unitary"
+            mat = PauliRZX(theta).matrix()
+            assert is_unitary(mat), f"PauliRZX({theta}) should be unitary"
 
 
 class TestIsingGatesMatrixStructure:
     """Test Ising gate matrix structure"""
 
     def test_rxx_matrix_structure(self):
-        """RXX(θ) has diagonal and off-diagonal cosine/sine structure"""
+        """PauliRXX(θ) has diagonal and off-diagonal cosine/sine structure"""
         theta = np.pi / 2
-        mat = RXX(theta).matrix()
-        # RXX should be 4x4
+        mat = PauliRXX(theta).matrix()
+        # PauliRXX should be 4x4
         assert mat.shape == (4, 4)
         # Diagonal elements should be cos(θ/2)
         cos_half = np.cos(theta / 2)
         assert np.allclose(np.diag(mat), [cos_half, cos_half, cos_half, cos_half])
 
     def test_rzz_is_diagonal(self):
-        """RZZ(θ) is diagonal in computational basis"""
+        """PauliRZZ(θ) is diagonal in computational basis"""
         theta = np.pi / 3
-        mat = RZZ(theta).matrix()
+        mat = PauliRZZ(theta).matrix()
         off_diag = mat - np.diag(np.diag(mat))
-        assert np.allclose(off_diag, 0), "RZZ should be diagonal"
+        assert np.allclose(off_diag, 0), "PauliRZZ should be diagonal"
 
     def test_rzz_diagonal_phases(self):
-        """RZZ(θ) diagonal elements are phase factors"""
+        """PauliRZZ(θ) diagonal elements are phase factors"""
         theta = np.pi / 2
-        mat = RZZ(theta).matrix()
+        mat = PauliRZZ(theta).matrix()
         expected = np.diag(
             [
                 np.exp(-1j * theta / 2),
@@ -112,60 +112,60 @@ class TestIsingGatesMatrixStructure:
                 np.exp(-1j * theta / 2),
             ]
         )
-        assert np.allclose(mat, expected), "RZZ diagonal phases incorrect"
+        assert np.allclose(mat, expected), "PauliRZZ diagonal phases incorrect"
 
 
 class TestIsingGatesSpecialValues:
     """Test Ising gates at special parameter values"""
 
     def test_rzz_pi_is_cz_circuit(self):
-        """RZZ(π) implements CZ up to single-qubit phases"""
-        mat = RZZ(np.pi).matrix()
-        # RZZ(π) = diag(-i, i, i, -i) = -i * diag(1, -1, -1, 1)
+        """PauliRZZ(π) implements CZ up to single-qubit phases"""
+        mat = PauliRZZ(np.pi).matrix()
+        # PauliRZZ(π) = diag(-i, i, i, -i) = -i * diag(1, -1, -1, 1)
         # This is locally equivalent to CZ
         assert is_unitary(mat)
 
     def test_rzz_zero_is_identity(self):
-        """RZZ(0) = I⊗I"""
-        mat = RZZ(0).matrix()
+        """PauliRZZ(0) = I⊗I"""
+        mat = PauliRZZ(0).matrix()
         expected = np.eye(4)
-        assert np.allclose(mat, expected), "RZZ(0) should be identity"
+        assert np.allclose(mat, expected), "PauliRZZ(0) should be identity"
 
     def test_rxx_zero_is_identity(self):
-        """RXX(0) = I⊗I"""
-        mat = RXX(0).matrix()
+        """PauliRXX(0) = I⊗I"""
+        mat = PauliRXX(0).matrix()
         expected = np.eye(4)
-        assert np.allclose(mat, expected), "RXX(0) should be identity"
+        assert np.allclose(mat, expected), "PauliRXX(0) should be identity"
 
     def test_ryy_zero_is_identity(self):
-        """RYY(0) = I⊗I"""
-        mat = RYY(0).matrix()
+        """PauliRYY(0) = I⊗I"""
+        mat = PauliRYY(0).matrix()
         expected = np.eye(4)
-        assert np.allclose(mat, expected), "RYY(0) should be identity"
+        assert np.allclose(mat, expected), "PauliRYY(0) should be identity"
 
 
 class TestIsingGatesInverse:
     """Test Ising gate inverse properties"""
 
     def test_rxx_inverse_negates_angle(self):
-        """RXX(θ)† = RXX(-θ)"""
+        """PauliRXX(θ)† = PauliRXX(-θ)"""
         theta = np.pi / 3
-        gate = RXX(theta)
+        gate = PauliRXX(theta)
         inv_gate = gate.inverse()
         mat = gate.matrix()
         inv_mat = inv_gate.matrix()
         product = mat @ inv_mat
-        assert np.allclose(product, np.eye(4)), "RXX inverse incorrect"
+        assert np.allclose(product, np.eye(4)), "PauliRXX inverse incorrect"
 
     def test_rzz_inverse_negates_angle(self):
-        """RZZ(θ)† = RZZ(-θ)"""
+        """PauliRZZ(θ)† = PauliRZZ(-θ)"""
         theta = np.pi / 4
-        gate = RZZ(theta)
+        gate = PauliRZZ(theta)
         inv_gate = gate.inverse()
         mat = gate.matrix()
         inv_mat = inv_gate.matrix()
         product = mat @ inv_mat
-        assert np.allclose(product, np.eye(4)), "RZZ inverse incorrect"
+        assert np.allclose(product, np.eye(4)), "PauliRZZ inverse incorrect"
 
 
 class TestFSIMGate:

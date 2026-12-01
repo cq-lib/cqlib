@@ -602,10 +602,10 @@ fn test_two_qubit_gates() {
 
     assert_eq!(density_matrix_noise_apply_cz(sim, 0, 1), 0);
     assert_eq!(density_matrix_noise_apply_swap(sim, 0, 1), 0);
-    assert_eq!(density_matrix_noise_apply_rxx(sim, 0, 1, 0.3), 0);
-    assert_eq!(density_matrix_noise_apply_ryy(sim, 0, 1, 0.3), 0);
-    assert_eq!(density_matrix_noise_apply_rzz(sim, 0, 1, 0.3), 0);
-    assert_eq!(density_matrix_noise_apply_rzx(sim, 0, 1, 0.3), 0);
+    assert_eq!(density_matrix_noise_apply_pauli_rxx(sim, 0, 1, 0.3), 0);
+    assert_eq!(density_matrix_noise_apply_pauli_ryy(sim, 0, 1, 0.3), 0);
+    assert_eq!(density_matrix_noise_apply_pauli_rzz(sim, 0, 1, 0.3), 0);
+    assert_eq!(density_matrix_noise_apply_pauli_rzx(sim, 0, 1, 0.3), 0);
     assert_eq!(density_matrix_noise_apply_crx(sim, 0, 1, 0.3), 0);
     assert_eq!(density_matrix_noise_apply_cry(sim, 0, 1, 0.3), 0);
     assert_eq!(density_matrix_noise_apply_crz(sim, 0, 1, 0.3), 0);

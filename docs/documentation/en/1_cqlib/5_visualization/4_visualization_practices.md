@@ -17,8 +17,8 @@ for q in range(3):
     prepare.h(q)
 
 cost = Circuit(3)
-cost.rzz(0, 1, 0.3)
-cost.rzz(1, 2, 0.3)
+cost.pauli_rzz(0, 1, 0.3)
+cost.pauli_rzz(1, 2, 0.3)
 
 mixer = Circuit(3)
 for q in range(3):

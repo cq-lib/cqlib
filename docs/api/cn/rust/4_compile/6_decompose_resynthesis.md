@@ -160,9 +160,9 @@ pub enum TwoQubitUnitaryDecomposeBasis {
 
 变体：
 
-- `PauliRotations`：局部 `U` 门加 `RXX`、`RYY`、`RZZ`。
+- `PauliRotations`：局部 `U` 门加 `PauliRXX`、`PauliRYY`、`PauliRZZ`。
 - `Cx`、`Cy`、`Cz`：局部 `U` 门加对应的受控门模板。
-- `Rzz`：局部 `U` 门加 `RZZ`。
+- `Rzz`：局部 `U`、`H`、`RX` 门加 `PauliRZZ`。
 
 ### TwoQubitSynthesisTarget
 
@@ -218,7 +218,7 @@ pub struct McGateDecomposeConfig {
 | MCX | 多控制 X 门。 |
 | 多控制 SU(2) | 多控制特殊酉旋转，旋转轴由 `Su2RotationAxis` 给出。 |
 | Pauli | 多控制 Pauli 门族。 |
-| RZZ | 多控制 RZZ。 |
+| PauliRZZ | 多控制 PauliRZZ。 |
 | Pauli 旋转 | 多控制 Pauli 旋转。 |
 | 旋转 | 多控制 `RX` / `RY` / `RZ` 及其固有受控形态。 |
 | 相位 | 多控制 `S` / `SDG` / `T` / `TDG` / `Phase`。 |

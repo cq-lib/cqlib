@@ -180,9 +180,9 @@ pub enum TwoQubitUnitaryDecomposeBasis {
 
 Variants:
 
-- `PauliRotations`: local `U` gates plus `RXX`, `RYY` and `RZZ`.
+- `PauliRotations`: local `U` gates plus `PauliRXX`, `PauliRYY` and `PauliRZZ`.
 - `Cx`, `Cy`, `Cz`: local `U` gates plus the corresponding controlled gate template.
-- `Rzz`: local `U` gates plus `RZZ`.
+- `Rzz`: local `U`, `H`, `RX` gates plus `PauliRZZ`.
 
 ### TwoQubitSynthesisTarget
 
@@ -238,7 +238,7 @@ The primitives are grouped by gate family, and each group usually provides a no-
 | MCX | Multi-controlled X gates. |
 | Multi-controlled SU(2) | Multi-controlled special unitary rotations, with the rotation axis given by `Su2RotationAxis`. |
 | Pauli | The multi-controlled Pauli gate family. |
-| RZZ | Multi-controlled RZZ. |
+| PauliRZZ | Multi-controlled PauliRZZ. |
 | Pauli rotations | Multi-controlled Pauli rotations. |
 | Rotations | Multi-controlled `RX` / `RY` / `RZ` and their intrinsic controlled forms. |
 | Phase | Multi-controlled `S` / `SDG` / `T` / `TDG` / `Phase`. |

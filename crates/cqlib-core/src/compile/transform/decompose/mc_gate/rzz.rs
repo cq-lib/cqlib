@@ -57,7 +57,8 @@ pub fn decompose_mc_rzz_no_aux(
                 reason: format!("RZZ interaction qubits must be distinct; both are {first}"),
             });
         }
-        let mut operation = ValueOperation::from_standard(StandardGate::RZZ, [first, second], []);
+        let mut operation =
+            ValueOperation::from_standard(StandardGate::PauliRZZ, [first, second], []);
         operation.params.push(theta.clone());
         return Ok(vec![operation]);
     }

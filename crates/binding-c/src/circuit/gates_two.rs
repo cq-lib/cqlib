@@ -40,35 +40,99 @@ pub extern "C" fn circuit_swap(ptr: *mut CCircuit, a: u32, b: u32) -> i32 {
 // =====  Section 2.1.4: Two-qubit gates (with parameters)  =====
 
 #[unsafe(no_mangle)]
-pub extern "C" fn circuit_rxx(ptr: *mut CCircuit, a: u32, b: u32, theta: f64) -> i32 {
+pub extern "C" fn circuit_pauli_rxx(ptr: *mut CCircuit, a: u32, b: u32, theta: f64) -> i32 {
     if !theta.is_finite() {
         return -3;
     }
-    apply_two(ptr, a, b, |c, a, b| c.rxx(a, b, theta))
+    apply_two(ptr, a, b, |c, a, b| c.pauli_rxx(a, b, theta))
 }
 
+#[unsafe(no_mangle)]
+pub extern "C" fn circuit_pauli_rxy(ptr: *mut CCircuit, a: u32, b: u32, theta: f64) -> i32 {
+    if !theta.is_finite() {
+        return -3;
+    }
+    apply_two(ptr, a, b, |c, a, b| c.pauli_rxy(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn circuit_pauli_rxz(ptr: *mut CCircuit, a: u32, b: u32, theta: f64) -> i32 {
+    if !theta.is_finite() {
+        return -3;
+    }
+    apply_two(ptr, a, b, |c, a, b| c.pauli_rxz(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn circuit_pauli_ryx(ptr: *mut CCircuit, a: u32, b: u32, theta: f64) -> i32 {
+    if !theta.is_finite() {
+        return -3;
+    }
+    apply_two(ptr, a, b, |c, a, b| c.pauli_ryx(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn circuit_pauli_ryy(ptr: *mut CCircuit, a: u32, b: u32, theta: f64) -> i32 {
+    if !theta.is_finite() {
+        return -3;
+    }
+    apply_two(ptr, a, b, |c, a, b| c.pauli_ryy(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn circuit_pauli_ryz(ptr: *mut CCircuit, a: u32, b: u32, theta: f64) -> i32 {
+    if !theta.is_finite() {
+        return -3;
+    }
+    apply_two(ptr, a, b, |c, a, b| c.pauli_ryz(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn circuit_pauli_rzx(ptr: *mut CCircuit, a: u32, b: u32, theta: f64) -> i32 {
+    if !theta.is_finite() {
+        return -3;
+    }
+    apply_two(ptr, a, b, |c, a, b| c.pauli_rzx(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn circuit_pauli_rzy(ptr: *mut CCircuit, a: u32, b: u32, theta: f64) -> i32 {
+    if !theta.is_finite() {
+        return -3;
+    }
+    apply_two(ptr, a, b, |c, a, b| c.pauli_rzy(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn circuit_pauli_rzz(ptr: *mut CCircuit, a: u32, b: u32, theta: f64) -> i32 {
+    if !theta.is_finite() {
+        return -3;
+    }
+    apply_two(ptr, a, b, |c, a, b| c.pauli_rzz(a, b, theta))
+}
+
+#[deprecated(note = "Use circuit_pauli_rxx instead")]
+#[unsafe(no_mangle)]
+pub extern "C" fn circuit_rxx(ptr: *mut CCircuit, a: u32, b: u32, theta: f64) -> i32 {
+    circuit_pauli_rxx(ptr, a, b, theta)
+}
+
+#[deprecated(note = "Use circuit_pauli_ryy instead")]
 #[unsafe(no_mangle)]
 pub extern "C" fn circuit_ryy(ptr: *mut CCircuit, a: u32, b: u32, theta: f64) -> i32 {
-    if !theta.is_finite() {
-        return -3;
-    }
-    apply_two(ptr, a, b, |c, a, b| c.ryy(a, b, theta))
+    circuit_pauli_ryy(ptr, a, b, theta)
 }
 
+#[deprecated(note = "Use circuit_pauli_rzz instead")]
 #[unsafe(no_mangle)]
 pub extern "C" fn circuit_rzz(ptr: *mut CCircuit, a: u32, b: u32, theta: f64) -> i32 {
-    if !theta.is_finite() {
-        return -3;
-    }
-    apply_two(ptr, a, b, |c, a, b| c.rzz(a, b, theta))
+    circuit_pauli_rzz(ptr, a, b, theta)
 }
 
+#[deprecated(note = "Use circuit_pauli_rzx instead")]
 #[unsafe(no_mangle)]
 pub extern "C" fn circuit_rzx(ptr: *mut CCircuit, a: u32, b: u32, theta: f64) -> i32 {
-    if !theta.is_finite() {
-        return -3;
-    }
-    apply_two(ptr, a, b, |c, a, b| c.rzx(a, b, theta))
+    circuit_pauli_rzx(ptr, a, b, theta)
 }
 
 #[unsafe(no_mangle)]
@@ -104,15 +168,107 @@ pub extern "C" fn circuit_fsim(ptr: *mut CCircuit, a: u32, b: u32, theta: f64, p
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn circuit_pauli_rxx_param(
+    ptr: *mut CCircuit,
+    a: u32,
+    b: u32,
+    param: *const CParameter,
+) -> i32 {
+    apply_two_qubit_param(ptr, a, b, param, Circuit::pauli_rxx)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn circuit_pauli_rxy_param(
+    ptr: *mut CCircuit,
+    a: u32,
+    b: u32,
+    param: *const CParameter,
+) -> i32 {
+    apply_two_qubit_param(ptr, a, b, param, Circuit::pauli_rxy)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn circuit_pauli_rxz_param(
+    ptr: *mut CCircuit,
+    a: u32,
+    b: u32,
+    param: *const CParameter,
+) -> i32 {
+    apply_two_qubit_param(ptr, a, b, param, Circuit::pauli_rxz)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn circuit_pauli_ryx_param(
+    ptr: *mut CCircuit,
+    a: u32,
+    b: u32,
+    param: *const CParameter,
+) -> i32 {
+    apply_two_qubit_param(ptr, a, b, param, Circuit::pauli_ryx)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn circuit_pauli_ryy_param(
+    ptr: *mut CCircuit,
+    a: u32,
+    b: u32,
+    param: *const CParameter,
+) -> i32 {
+    apply_two_qubit_param(ptr, a, b, param, Circuit::pauli_ryy)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn circuit_pauli_ryz_param(
+    ptr: *mut CCircuit,
+    a: u32,
+    b: u32,
+    param: *const CParameter,
+) -> i32 {
+    apply_two_qubit_param(ptr, a, b, param, Circuit::pauli_ryz)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn circuit_pauli_rzx_param(
+    ptr: *mut CCircuit,
+    a: u32,
+    b: u32,
+    param: *const CParameter,
+) -> i32 {
+    apply_two_qubit_param(ptr, a, b, param, Circuit::pauli_rzx)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn circuit_pauli_rzy_param(
+    ptr: *mut CCircuit,
+    a: u32,
+    b: u32,
+    param: *const CParameter,
+) -> i32 {
+    apply_two_qubit_param(ptr, a, b, param, Circuit::pauli_rzy)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn circuit_pauli_rzz_param(
+    ptr: *mut CCircuit,
+    a: u32,
+    b: u32,
+    param: *const CParameter,
+) -> i32 {
+    apply_two_qubit_param(ptr, a, b, param, Circuit::pauli_rzz)
+}
+
+#[deprecated(note = "Use circuit_pauli_rxx_param instead")]
+#[unsafe(no_mangle)]
 pub extern "C" fn circuit_rxx_param(
     ptr: *mut CCircuit,
     a: u32,
     b: u32,
     param: *const CParameter,
 ) -> i32 {
-    apply_two_qubit_param(ptr, a, b, param, Circuit::rxx)
+    circuit_pauli_rxx_param(ptr, a, b, param)
 }
 
+#[deprecated(note = "Use circuit_pauli_ryy_param instead")]
 #[unsafe(no_mangle)]
 pub extern "C" fn circuit_ryy_param(
     ptr: *mut CCircuit,
@@ -120,9 +276,10 @@ pub extern "C" fn circuit_ryy_param(
     b: u32,
     param: *const CParameter,
 ) -> i32 {
-    apply_two_qubit_param(ptr, a, b, param, Circuit::ryy)
+    circuit_pauli_ryy_param(ptr, a, b, param)
 }
 
+#[deprecated(note = "Use circuit_pauli_rzz_param instead")]
 #[unsafe(no_mangle)]
 pub extern "C" fn circuit_rzz_param(
     ptr: *mut CCircuit,
@@ -130,9 +287,10 @@ pub extern "C" fn circuit_rzz_param(
     b: u32,
     param: *const CParameter,
 ) -> i32 {
-    apply_two_qubit_param(ptr, a, b, param, Circuit::rzz)
+    circuit_pauli_rzz_param(ptr, a, b, param)
 }
 
+#[deprecated(note = "Use circuit_pauli_rzx_param instead")]
 #[unsafe(no_mangle)]
 pub extern "C" fn circuit_rzx_param(
     ptr: *mut CCircuit,
@@ -140,7 +298,7 @@ pub extern "C" fn circuit_rzx_param(
     b: u32,
     param: *const CParameter,
 ) -> i32 {
-    apply_two_qubit_param(ptr, a, b, param, Circuit::rzx)
+    circuit_pauli_rzx_param(ptr, a, b, param)
 }
 
 #[unsafe(no_mangle)]

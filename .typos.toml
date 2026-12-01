@@ -1,6 +1,6 @@
 [default]
-# Unicode decimal-number category in regular expressions.
-extend-ignore-re = ['\\p\{Nd\}']
+# Unicode decimal-number category in regular expressions, and MSVC /Fo${...} CMake flags.
+extend-ignore-re = ['\\p\{Nd\}', '/Fo\$\{']
 
 [default.extend-words]
 ket = "ket"

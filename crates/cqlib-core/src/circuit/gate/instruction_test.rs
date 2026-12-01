@@ -334,7 +334,7 @@ fn canonicalize_form_keeps_non_promotable_mc_gate_forms() {
     let cases = [
         MCGate::new(3, StandardGate::X),
         MCGate::new(1, StandardGate::H),
-        MCGate::new(1, StandardGate::RXX),
+        MCGate::new(1, StandardGate::PauliRXX),
     ];
 
     for mc_gate in cases {

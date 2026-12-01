@@ -75,7 +75,7 @@ QCIS parsing and dumping support only the native gate set:
 
 - Single-qubit gates: `H`, `S`, `SD`, `T`, `TD`, `X`, `X2P`, `X2M`, `Y`, `Y2P`, `Y2M`, `Z`
 - Parameterized single-qubit gates: `RX`, `RXY`, `RY`, `RZ`, `U`, `XY`, `XY2P`, `XY2M`, `PHASE`
-- Multi-qubit gates: `RXX`, `RYY`, `RZX`, `RZZ`, `SWAP`, `CX`, `CCX`, `CY`, `CZ`, `CRX`, `CRY`, `CRZ`, `FSIM`
+- Multi-qubit gates: `PAULIRXX`, `PAULIRXY`, `PAULIRXZ`, `PAULIRYX`, `PAULIRYY`, `PAULIRYZ`, `PAULIRZX`, `PAULIRZY`, `PAULIRZZ` (legacy `RXX`, `RYY`, `RZX`, `RZZ` are accepted on load; dumps always emit `PAULIR*`), `SWAP`, `CX`, `CCX`, `CY`, `CZ`, `CRX`, `CRY`, `CRZ`, `FSIM`
 
 Besides gates, QCIS text also expresses measurement (`M`), barrier (`B`) and delay (`I Qn t`, where `t` is the number of delay ticks in units of 0.5 ns and must be a non-negative integer).
 

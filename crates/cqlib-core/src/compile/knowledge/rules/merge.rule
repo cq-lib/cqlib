@@ -126,6 +126,61 @@ rule merge_rzx {
     }
 }
 
+rule merge_pauli_rxy {
+    match {
+        PauliRXY(a) 0 1,
+        PauliRXY(b) 0 1
+    }
+
+    rewrite {
+        PauliRXY(a + b) 0 1
+    }
+}
+
+rule merge_pauli_rxz {
+    match {
+        PauliRXZ(a) 0 1,
+        PauliRXZ(b) 0 1
+    }
+
+    rewrite {
+        PauliRXZ(a + b) 0 1
+    }
+}
+
+rule merge_pauli_ryx {
+    match {
+        PauliRYX(a) 0 1,
+        PauliRYX(b) 0 1
+    }
+
+    rewrite {
+        PauliRYX(a + b) 0 1
+    }
+}
+
+rule merge_pauli_ryz {
+    match {
+        PauliRYZ(a) 0 1,
+        PauliRYZ(b) 0 1
+    }
+
+    rewrite {
+        PauliRYZ(a + b) 0 1
+    }
+}
+
+rule merge_pauli_rzy {
+    match {
+        PauliRZY(a) 0 1,
+        PauliRZY(b) 0 1
+    }
+
+    rewrite {
+        PauliRZY(a + b) 0 1
+    }
+}
+
 rule merge_crx {
     match {
         CRX(a) 0 1,

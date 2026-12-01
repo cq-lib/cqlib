@@ -1453,3 +1453,167 @@ fn test_division_by_zero_is_reported_without_panic_after_parameter_binding() {
         "division by zero after parameter binding should be an error"
     );
 }
+
+#[test]
+fn test_bare_pauli_rotation_gates_and_aliases() {
+    let cases = [
+        ("rxx", StandardGate::PauliRXX),
+        ("paulirxx", StandardGate::PauliRXX),
+        ("paulirxy", StandardGate::PauliRXY),
+        ("paulirxz", StandardGate::PauliRXZ),
+        ("pauliryx", StandardGate::PauliRYX),
+        ("ryy", StandardGate::PauliRYY),
+        ("pauliryy", StandardGate::PauliRYY),
+        ("pauliryz", StandardGate::PauliRYZ),
+        ("rzx", StandardGate::PauliRZX),
+        ("paulirzx", StandardGate::PauliRZX),
+        ("paulirzy", StandardGate::PauliRZY),
+        ("rzz", StandardGate::PauliRZZ),
+        ("paulirzz", StandardGate::PauliRZZ),
+    ];
+
+    for (name, expected_gate) in cases {
+        let qasm = format!(
+            "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[2];\n{name}(0.43) q[1], q[0];\n"
+        );
+        let circuit = loads(&qasm).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_standard_gate(&circuit, 0, expected_gate, &[1, 0], &[0.43]);
+    }
+
+    // Bare rxy and bare mixed-axis names must remain undefined.
+    for invalid in ["rxy", "rxz", "ryx", "ryz", "rzy"] {
+        let qasm = format!("OPENQASM 2.0;\nqreg q[2];\n{invalid}(0.43) q[0], q[1];\n");
+        assert!(
+            matches!(loads(&qasm), Err(QasmParseError::UndefinedGate(g)) if g == invalid),
+            "expected UndefinedGate for '{invalid}'"
+        );
+    }
+
+    // Arity validation on bare Pauli rotations.
+    assert!(matches!(
+        loads("OPENQASM 2.0; qreg q[2]; paulirxy(0.5) q[0];"),
+        Err(QasmParseError::MismatchedQubitCount {
+            expected: 2,
+            actual: 1
+        })
+    ));
+    assert!(matches!(
+        loads("OPENQASM 2.0; qreg q[2]; rzx(0.5, 0.6) q[0], q[1];"),
+        Err(QasmParseError::MismatchedParameterCount {
+            expected: 1,
+            actual: 2
+        })
+    ));
+}
+
+#[test]
+fn test_user_defined_pauli_rotation_name_is_not_overridden() {
+    let qasm = r#"
+        OPENQASM 2.0;
+        include "qelib1.inc";
+        qreg q[2];
+        gate paulirxy(theta) a, b {
+            rz(2*theta) a;
+            cx a, b;
+        }
+        paulirxy(0.35) q[0], q[1];
+    "#;
+    let circuit = loads(qasm).unwrap();
+    assert!(matches!(
+        circuit.operations()[0].instruction,
+        Instruction::CircuitGate(_)
+    ));
+
+    let mut expected = Circuit::new(2);
+    expected.rz(Qubit::new(0), 0.7).unwrap();
+    expected.cx(Qubit::new(0), Qubit::new(1)).unwrap();
+
+    let actual_mat = circuit.to_matrix(None).unwrap();
+    let expected_mat = expected.to_matrix(None).unwrap();
+    for (lhs, rhs) in actual_mat.iter().zip(expected_mat.iter()) {
+        assert!((lhs - rhs).norm() < 1e-10, "mismatch {lhs} vs {rhs}");
+    }
+}
+
+#[test]
+fn test_pauli_rotations_in_conditional_broadcast_and_gate_body() {
+    // Conditional body and register broadcasting.
+    let qasm = r#"
+        OPENQASM 2.0;
+        include "qelib1.inc";
+        qreg a[2];
+        qreg b[2];
+        creg c[1];
+        gate wrap(t) x, y {
+            paulirxy(t) x, y;
+            paulirzy(-t) y, x;
+        }
+        paulirxz(0.31) a, b;
+        wrap(0.45) a[0], b[1];
+        if (c == 0) pauliryx(0.25) a[1], b[0];
+    "#;
+    let circuit = loads(qasm).unwrap();
+    assert_eq!(circuit.num_qubits(), 4);
+    // Op 0 is the zero-initializer Store for `creg c[1];`.
+    assert_standard_gate(&circuit, 1, StandardGate::PauliRXZ, &[0, 2], &[0.31]);
+    assert_standard_gate(&circuit, 2, StandardGate::PauliRXZ, &[1, 3], &[0.31]);
+    assert!(matches!(
+        circuit.operations()[3].instruction,
+        Instruction::CircuitGate(_)
+    ));
+
+    // Verify conditional paulirxy dumps and reloads cleanly.
+    let mut cond_circuit = Circuit::new(2);
+    let bit = cond_circuit.var(ClassicalType::Bit);
+    cond_circuit
+        .if_(ClassicalExpr::bit_to_bool(bit.expr()).unwrap(), |body| {
+            body.pauli_rxy(Qubit::new(0), Qubit::new(1), 0.42)?;
+            Ok(())
+        })
+        .unwrap();
+    let dumped = dumps(&cond_circuit).unwrap();
+    assert!(dumped.contains("gate paulirxy("), "{dumped}");
+    assert!(
+        dumped.contains("if (c0 == 1) paulirxy(0.42) q[0],q[1];"),
+        "{dumped}"
+    );
+    assert!(loads(&dumped).is_ok(), "{dumped}");
+}
+
+#[test]
+fn test_qasm2_pauli_roundtrip_preserves_standard_gate_and_custom_override() {
+    let mut circuit = Circuit::new(2);
+    circuit
+        .pauli_rxy(Qubit::new(0), Qubit::new(1), 0.37)
+        .unwrap();
+    circuit
+        .pauli_rzz(Qubit::new(1), Qubit::new(0), -0.21)
+        .unwrap();
+
+    let dumped = dumps(&circuit).unwrap();
+    let mut reloaded = loads(&dumped).unwrap();
+    assert_standard_gate(&reloaded, 0, StandardGate::PauliRXY, &[0, 1], &[0.37]);
+    assert_standard_gate(&reloaded, 1, StandardGate::PauliRZZ, &[1, 0], &[-0.21]);
+
+    // Appending another native PauliRXY and re-exporting must not hit a gate-name conflict.
+    reloaded
+        .pauli_rxy(Qubit::new(1), Qubit::new(0), 0.55)
+        .unwrap();
+    let redumped = dumps(&reloaded).unwrap();
+    let reloaded2 = loads(&redumped).unwrap();
+    assert_standard_gate(&reloaded2, 2, StandardGate::PauliRXY, &[1, 0], &[0.55]);
+
+    // A user-defined gate with the same name but a different body must stay a custom CircuitGate.
+    let custom_qasm = r#"
+        OPENQASM 2.0;
+        include "qelib1.inc";
+        gate paulirxy(t) a, b { cx a, b; }
+        qreg q[2];
+        paulirxy(0.37) q[0], q[1];
+    "#;
+    let custom_circuit = loads(custom_qasm).unwrap();
+    assert!(matches!(
+        custom_circuit.operations()[0].instruction,
+        Instruction::CircuitGate(_)
+    ));
+}

@@ -21,7 +21,17 @@
     "background_color": "#53B4AA",
     "text_color": "white"
   },
-  "RXX": {
+  "PauliRXX": {
+    "border_color": "#53B4AA",
+    "background_color": "#53B4AA",
+    "text_color": "white"
+  },
+  "PauliRXY": {
+    "border_color": "#53B4AA",
+    "background_color": "#53B4AA",
+    "text_color": "white"
+  },
+  "PauliRXZ": {
     "border_color": "#53B4AA",
     "background_color": "#53B4AA",
     "text_color": "white"
@@ -42,7 +52,17 @@
     "background_color": "#53B4AA",
     "text_color": "white"
   },
-  "RYY": {
+  "PauliRYX": {
+    "border_color": "#53B4AA",
+    "background_color": "#53B4AA",
+    "text_color": "white"
+  },
+  "PauliRYY": {
+    "border_color": "#53B4AA",
+    "background_color": "#53B4AA",
+    "text_color": "white"
+  },
+  "PauliRYZ": {
     "border_color": "#53B4AA",
     "background_color": "#53B4AA",
     "text_color": "white"
@@ -58,12 +78,17 @@
     "background_color": "#53B4AA",
     "text_color": "white"
   },
-  "RZZ": {
+  "PauliRZX": {
     "border_color": "#53B4AA",
     "background_color": "#53B4AA",
     "text_color": "white"
   },
-  "RZX": {
+  "PauliRZY": {
+    "border_color": "#53B4AA",
+    "background_color": "#53B4AA",
+    "text_color": "white"
+  },
+  "PauliRZZ": {
     "border_color": "#53B4AA",
     "background_color": "#53B4AA",
     "text_color": "white"

@@ -126,7 +126,7 @@ qcis.dump(circuit, "output.qcis")
 |---|---|
 | 单量子比特门 | `H`, `S`, `SD`, `T`, `TD`, `X`, `X2P`, `X2M`, `Y`, `Y2P`, `Y2M`, `Z` |
 | 参数化单比特门 | `RX`, `RY`, `RZ`, `RXY`, `U`, `XY`, `XY2P`, `XY2M`, `PHASE` |
-| 多量子比特门 | `CX`, `CY`, `CZ`, `SWAP`, `CCX`, `CRX`, `CRY`, `CRZ`, `RXX`, `RYY`, `RZZ`, `RZX`, `FSIM` |
+| 多量子比特门 | `CX`, `CY`, `CZ`, `SWAP`, `CCX`, `CRX`, `CRY`, `CRZ`, `PAULIRXX`, `PAULIRXY`, `PAULIRXZ`, `PAULIRYX`, `PAULIRYY`, `PAULIRYZ`, `PAULIRZX`, `PAULIRZY`, `PAULIRZZ`（加载兼容旧别名 `RXX`/`RYY`/`RZX`/`RZZ`）, `FSIM` |
 | 指令 | `M` 测量、`B`/`Barrier` 屏障 |
 | 延迟 | `I Qn t`，表示在 `Qn` 上延迟 `t` 个 tick |
 

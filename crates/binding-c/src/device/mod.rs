@@ -14,15 +14,18 @@
 
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
+mod gate_name;
 pub mod layout;
 pub mod noise;
 pub mod qubit;
 pub mod result;
 pub mod topology;
 
+pub(crate) use gate_name::standard_gate_from_name;
+
 use crate::circuit::CValueOperation;
 use crate::error::CqlibError;
-use cqlib_core::circuit::gate::{Instruction, StandardGate};
+use cqlib_core::circuit::gate::Instruction;
 use cqlib_core::device::{
     Device, DeviceError, EdgeProp, ExecutionResult, InstructionProp, Layout, NoiseModel,
     PhysicalQubit, QubitProp,
@@ -62,50 +65,6 @@ pub struct CNoiseModel {
 pub struct CCountsList {
     pub keys: Vec<String>,
     pub values: Vec<f64>,
-}
-
-/// Resolves a standard-gate name (e.g. "H", "CX", "RZZ") to a `StandardGate`.
-pub(crate) fn standard_gate_from_name(name: &str) -> Option<StandardGate> {
-    use StandardGate as G;
-    Some(match name {
-        "I" => G::I,
-        "H" => G::H,
-        "RX" => G::RX,
-        "RXX" => G::RXX,
-        "RXY" => G::RXY,
-        "RY" => G::RY,
-        "RYY" => G::RYY,
-        "RZ" => G::RZ,
-        "RZX" => G::RZX,
-        "RZZ" => G::RZZ,
-        "S" => G::S,
-        "SDG" => G::SDG,
-        "SWAP" => G::SWAP,
-        "T" => G::T,
-        "TDG" => G::TDG,
-        "U" => G::U,
-        "X" => G::X,
-        "XY" => G::XY,
-        "X2P" => G::X2P,
-        "X2M" => G::X2M,
-        "XY2P" => G::XY2P,
-        "XY2M" => G::XY2M,
-        "Y" => G::Y,
-        "Y2P" => G::Y2P,
-        "Y2M" => G::Y2M,
-        "Z" => G::Z,
-        "Phase" => G::Phase,
-        "GPhase" => G::GPhase,
-        "CX" => G::CX,
-        "CCX" => G::CCX,
-        "CY" => G::CY,
-        "CZ" => G::CZ,
-        "CRX" => G::CRX,
-        "CRY" => G::CRY,
-        "CRZ" => G::CRZ,
-        "fSim" | "FSIM" => G::FSIM,
-        _ => return None,
-    })
 }
 
 // =====  Section 3.1: device attribute queries and updates  =====

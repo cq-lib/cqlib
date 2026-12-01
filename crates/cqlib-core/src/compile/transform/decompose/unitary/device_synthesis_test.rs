@@ -402,7 +402,7 @@ fn pre_layout_context_reuses_movement_plan_batches() {
     let first_plans = session.prepare([movement.clone()]).unwrap();
     let first = first_plans.selected_plan(&movement).unwrap();
     let unrelated = DeviceGateState::standard(
-        StandardGate::RXX,
+        StandardGate::PauliRXX,
         smallvec![PhysicalQubit::new(126), PhysicalQubit::new(127)],
     );
     assert!(first_plans.availability(&unrelated).is_none());

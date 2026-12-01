@@ -254,10 +254,15 @@ Shared signature `int32_t density_matrix_apply_<gate>(struct CDensityMatrix *ptr
 | `density_matrix_apply_cy(ptr, control, target)` | CY | Controlled Y. |
 | `density_matrix_apply_cz(ptr, q0, q1)` | CZ | Controlled Z; the two parameters are symmetric. |
 | `density_matrix_apply_swap(ptr, q0, q1)` | SWAP | Swaps two qubits. |
-| `density_matrix_apply_rxx(ptr, q0, q1, theta)` | RXX(θ) | `exp(-i·θ/2·X⊗X)`. |
-| `density_matrix_apply_ryy(ptr, q0, q1, theta)` | RYY(θ) | `exp(-i·θ/2·Y⊗Y)`. |
-| `density_matrix_apply_rzz(ptr, q0, q1, theta)` | RZZ(θ) | `exp(-i·θ/2·Z⊗Z)`. |
-| `density_matrix_apply_rzx(ptr, q0, q1, theta)` | RZX(θ) | `exp(-i·θ/2·Z⊗X)`. |
+| `density_matrix_apply_pauli_rxx(ptr, q0, q1, theta)` | PauliRXX(θ) | `exp(-i·θ/2·X⊗X)`. |
+| `density_matrix_apply_pauli_rxy(ptr, q0, q1, theta)` | PauliRXY(θ) | `exp(-i·θ/2·X⊗Y)`. |
+| `density_matrix_apply_pauli_rxz(ptr, q0, q1, theta)` | PauliRXZ(θ) | `exp(-i·θ/2·X⊗Z)`. |
+| `density_matrix_apply_pauli_ryx(ptr, q0, q1, theta)` | PauliRYX(θ) | `exp(-i·θ/2·Y⊗X)`. |
+| `density_matrix_apply_pauli_ryy(ptr, q0, q1, theta)` | PauliRYY(θ) | `exp(-i·θ/2·Y⊗Y)`. |
+| `density_matrix_apply_pauli_ryz(ptr, q0, q1, theta)` | PauliRYZ(θ) | `exp(-i·θ/2·Y⊗Z)`. |
+| `density_matrix_apply_pauli_rzx(ptr, q0, q1, theta)` | PauliRZX(θ) | `exp(-i·θ/2·Z⊗X)`. |
+| `density_matrix_apply_pauli_rzy(ptr, q0, q1, theta)` | PauliRZY(θ) | `exp(-i·θ/2·Z⊗Y)`. |
+| `density_matrix_apply_pauli_rzz(ptr, q0, q1, theta)` | PauliRZZ(θ) | `exp(-i·θ/2·Z⊗Z)`. |
 | `density_matrix_apply_crx(ptr, control, target, theta)` | CrX(θ) | Controlled `Rx(θ)`. |
 | `density_matrix_apply_cry(ptr, control, target, theta)` | CrY(θ) | Controlled `Ry(θ)`. |
 | `density_matrix_apply_crz(ptr, control, target, theta)` | CrZ(θ) | Controlled `Rz(θ)`. |
@@ -282,7 +287,7 @@ int32_t density_matrix_apply_standard_gate(struct CDensityMatrix *ptr,
                                            uintptr_t num_params);
 ```
 
-Applies a standard gate by name (e.g. `"H"`, `"CX"`, `"RZZ"`, `"FSIM"`), dispatching to the dedicated implementation.
+Applies a standard gate by name (e.g. `"H"`, `"CX"`, `"PauliRZZ"`, `"FSIM"`; deprecated aliases `density_matrix_apply_r{xx,yy,zx,zz}` remain exported with `CQLIB_DEPRECATED`), dispatching to the dedicated implementation.
 
 - `ptr` (`CDensityMatrix*`): density-matrix handle.
 - `gate_name` (`const char*`): NUL-terminated standard-gate name.

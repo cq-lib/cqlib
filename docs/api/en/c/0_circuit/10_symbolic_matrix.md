@@ -150,7 +150,7 @@ Returns a newly allocated `CSymbolicMatrix*`; NULL when `elements` is NULL, the 
 
 ### standard_gate_symbolic_matrix(gate_name, params, len)
 
-Builds the symbolic unitary matrix of a standard gate selected by name (for example `"RX"`, `"RZZ"`; same name set as `circuit_multi_control`).
+Builds the symbolic unitary matrix of a standard gate selected by name (for example `"RX"`, `"PauliRZZ"`; same name set as `circuit_multi_control`).
 
 - `gate_name` (`const char*`): standard gate name.
 - `params` (`const CParameter* const*`): array of gate parameter handles.

@@ -28,7 +28,7 @@ class TwoQubitUnitaryDecomposeBasis:
 
     @staticmethod
     def pauli_rotations() -> TwoQubitUnitaryDecomposeBasis:
-        """Emit local U gates plus RXX, RYY, and RZZ interactions."""
+        """Emit local U gates plus PauliRXX, PauliRYY, and PauliRZZ interactions."""
         ...
     @staticmethod
     def cx() -> TwoQubitUnitaryDecomposeBasis:
@@ -44,7 +44,7 @@ class TwoQubitUnitaryDecomposeBasis:
         ...
     @staticmethod
     def rzz() -> TwoQubitUnitaryDecomposeBasis:
-        """Emit local U gates plus RZZ interactions for the Cartan core."""
+        """Emit local U gates plus PauliRZZ interactions for the Cartan core."""
         ...
     def __copy__(self) -> TwoQubitUnitaryDecomposeBasis: ...
     def __deepcopy__(

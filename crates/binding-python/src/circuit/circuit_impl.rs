@@ -25,6 +25,7 @@ use crate::circuit::{
     PyClassicalType, PyClassicalVar, PyMcGate, PyMeasurement, PyParameter, PyStandardGate,
     PySwitchBuilder, PySymbolicMatrix, PyUnitaryGate, PyValueOperation,
 };
+use crate::utils::warn_deprecated;
 use cqlib_core::circuit::error::ParameterError;
 use cqlib_core::circuit::gate::Instruction;
 use cqlib_core::circuit::symbolic_matrix::circuit_to_symbolic_matrix;
@@ -808,28 +809,114 @@ impl PyCircuit {
             .map_err(|error| PyCircuitError::new_err(error.to_string()))
     }
 
-    fn rxx(&mut self, a: PyIntOrQubit, b: PyIntOrQubit, theta: PyParamLike) -> PyResult<()> {
+    fn pauli_rxx(&mut self, a: PyIntOrQubit, b: PyIntOrQubit, theta: PyParamLike) -> PyResult<()> {
         self.inner
-            .rxx(a.into(), b.into(), theta.into_value()?)
+            .pauli_rxx(a.into(), b.into(), theta.into_value()?)
             .map_err(|error| PyCircuitError::new_err(error.to_string()))
     }
 
-    fn ryy(&mut self, a: PyIntOrQubit, b: PyIntOrQubit, theta: PyParamLike) -> PyResult<()> {
+    fn pauli_rxy(&mut self, a: PyIntOrQubit, b: PyIntOrQubit, theta: PyParamLike) -> PyResult<()> {
         self.inner
-            .ryy(a.into(), b.into(), theta.into_value()?)
+            .pauli_rxy(a.into(), b.into(), theta.into_value()?)
             .map_err(|error| PyCircuitError::new_err(error.to_string()))
     }
 
-    fn rzz(&mut self, a: PyIntOrQubit, b: PyIntOrQubit, theta: PyParamLike) -> PyResult<()> {
+    fn pauli_rxz(&mut self, a: PyIntOrQubit, b: PyIntOrQubit, theta: PyParamLike) -> PyResult<()> {
         self.inner
-            .rzz(a.into(), b.into(), theta.into_value()?)
+            .pauli_rxz(a.into(), b.into(), theta.into_value()?)
             .map_err(|error| PyCircuitError::new_err(error.to_string()))
     }
 
-    fn rzx(&mut self, a: PyIntOrQubit, b: PyIntOrQubit, theta: PyParamLike) -> PyResult<()> {
+    fn pauli_ryx(&mut self, a: PyIntOrQubit, b: PyIntOrQubit, theta: PyParamLike) -> PyResult<()> {
         self.inner
-            .rzx(a.into(), b.into(), theta.into_value()?)
+            .pauli_ryx(a.into(), b.into(), theta.into_value()?)
             .map_err(|error| PyCircuitError::new_err(error.to_string()))
+    }
+
+    fn pauli_ryy(&mut self, a: PyIntOrQubit, b: PyIntOrQubit, theta: PyParamLike) -> PyResult<()> {
+        self.inner
+            .pauli_ryy(a.into(), b.into(), theta.into_value()?)
+            .map_err(|error| PyCircuitError::new_err(error.to_string()))
+    }
+
+    fn pauli_ryz(&mut self, a: PyIntOrQubit, b: PyIntOrQubit, theta: PyParamLike) -> PyResult<()> {
+        self.inner
+            .pauli_ryz(a.into(), b.into(), theta.into_value()?)
+            .map_err(|error| PyCircuitError::new_err(error.to_string()))
+    }
+
+    fn pauli_rzx(&mut self, a: PyIntOrQubit, b: PyIntOrQubit, theta: PyParamLike) -> PyResult<()> {
+        self.inner
+            .pauli_rzx(a.into(), b.into(), theta.into_value()?)
+            .map_err(|error| PyCircuitError::new_err(error.to_string()))
+    }
+
+    fn pauli_rzy(&mut self, a: PyIntOrQubit, b: PyIntOrQubit, theta: PyParamLike) -> PyResult<()> {
+        self.inner
+            .pauli_rzy(a.into(), b.into(), theta.into_value()?)
+            .map_err(|error| PyCircuitError::new_err(error.to_string()))
+    }
+
+    fn pauli_rzz(&mut self, a: PyIntOrQubit, b: PyIntOrQubit, theta: PyParamLike) -> PyResult<()> {
+        self.inner
+            .pauli_rzz(a.into(), b.into(), theta.into_value()?)
+            .map_err(|error| PyCircuitError::new_err(error.to_string()))
+    }
+
+    fn rxx(
+        &mut self,
+        py: Python<'_>,
+        a: PyIntOrQubit,
+        b: PyIntOrQubit,
+        theta: PyParamLike,
+    ) -> PyResult<()> {
+        warn_deprecated(
+            py,
+            c"Circuit.rxx is deprecated; use Circuit.pauli_rxx instead",
+        )?;
+        self.pauli_rxx(a, b, theta)
+    }
+
+    fn ryy(
+        &mut self,
+        py: Python<'_>,
+        a: PyIntOrQubit,
+        b: PyIntOrQubit,
+        theta: PyParamLike,
+    ) -> PyResult<()> {
+        warn_deprecated(
+            py,
+            c"Circuit.ryy is deprecated; use Circuit.pauli_ryy instead",
+        )?;
+        self.pauli_ryy(a, b, theta)
+    }
+
+    fn rzz(
+        &mut self,
+        py: Python<'_>,
+        a: PyIntOrQubit,
+        b: PyIntOrQubit,
+        theta: PyParamLike,
+    ) -> PyResult<()> {
+        warn_deprecated(
+            py,
+            c"Circuit.rzz is deprecated; use Circuit.pauli_rzz instead",
+        )?;
+        self.pauli_rzz(a, b, theta)
+    }
+
+    fn rzx(
+        &mut self,
+        py: Python<'_>,
+        a: PyIntOrQubit,
+        b: PyIntOrQubit,
+        theta: PyParamLike,
+    ) -> PyResult<()> {
+        warn_deprecated(
+            py,
+            c"Circuit.rzx is deprecated; use Circuit.pauli_rzx instead",
+        )?;
+        self.pauli_rzx(a, b, theta)
     }
 
     fn crx(

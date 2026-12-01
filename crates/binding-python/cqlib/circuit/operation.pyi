@@ -37,7 +37,10 @@ class Instruction:
         """Create from a case-insensitive standard-gate name (e.g. ``'H'``).
 
         Only standard gates are addressable by name; multi-controlled and
-        custom gates must be built from their own types.
+        custom gates must be built from their own types. Legacy bare names
+        ``'RXX'``, ``'RYY'``, ``'RZX'``, and ``'RZZ'`` (case-insensitive)
+        emit a :class:`DeprecationWarning` and resolve to their canonical
+        ``PauliR*`` gate.
 
         Raises:
             ValueError: If ``name`` does not match any standard gate.

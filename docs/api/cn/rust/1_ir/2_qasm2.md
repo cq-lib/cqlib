@@ -80,11 +80,11 @@ use cqlib_core::ir::{qasm2_load, qasm2_loads, qasm2_dump, qasm2_dumps};
 
 根据当前实现，QASM2 导入导出支持：
 
-- 标准门与参数门，含 `ch/cu1/cu3` 与 `sx/sxdg/crx/cry/crz/rxx/ryy/rzz/fsim`
+- 标准门与参数门，含 `ch/cu1/cu3` 与 `sx/sxdg/crx/cry/crz/rxx/ryy/rzx/rzz/paulirxy/paulirxz/pauliryx/pauliryz/paulirzy/fsim`（加载亦兼容 `paulirxx/pauliryy/paulirzx/paulirzz`）
 - 测量、屏障、复位等指令
 - `qreg`、`creg`、`opaque` 声明，以及 `if (creg == 整数) qop;` 条件语句
 - `CircuitGate` 导出定义；只带矩阵的酉门导出为 `opaque` 声明
-- 未直接覆盖的扩展门以 `gate` 定义形式输出（如 `crx/cry/rzz/rxx/ryy/rzx`）
+- 未直接覆盖的扩展门以 `gate` 定义形式输出（如 `crx/cry/rzz/rxx/ryy/rzx/paulirxy..paulirzy`）
 - `include "qelib1.inc";` 按内建引入处理，不要求本地存在该文件
 
 ## 限制
@@ -96,7 +96,7 @@ use cqlib_core::ir::{qasm2_load, qasm2_loads, qasm2_dump, qasm2_dumps};
 - `gate` 定义体内的测量与复位
 - 逐位条件（如 `if (c[0] == 1)`）与条件屏障
 
-加载侧的 `loads` 不解析 `include` 引入的外部文件，`load` 才按文件所在目录解析。`rzx` 只出现在导出侧的扩展门定义中，加载不接受；全局相位不写成语句，只作为注释输出，重新加载时不会恢复。
+加载侧的 `loads` 不解析 `include` 引入的外部文件，`load` 才按文件所在目录解析。全局相位不写成语句，只作为注释输出，重新加载时不会恢复。
 
 ## 最小示例
 

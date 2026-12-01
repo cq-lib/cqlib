@@ -31,7 +31,7 @@ fn zero_controls_emits_bare_rzz() {
     assert_eq!(operations.len(), 1);
     assert!(matches!(
         operations[0].instruction,
-        ValueInstruction::Instruction(Instruction::Standard(StandardGate::RZZ))
+        ValueInstruction::Instruction(Instruction::Standard(StandardGate::PauliRZZ))
     ));
     assert_eq!(operations[0].qubits.as_slice(), &[first, second]);
     assert!(matches!(
@@ -82,7 +82,7 @@ fn no_ancilla_decompositions_match_mcgate_semantics() {
         let expected = mc_gate_matrix(
             total,
             num_controls as u8,
-            StandardGate::RZZ,
+            StandardGate::PauliRZZ,
             qubits,
             [ParameterValue::Fixed(0.731)],
         );
@@ -112,7 +112,7 @@ fn clean_decomposition_preserves_ancilla_subspace() {
     let expected = mc_gate_matrix(
         7,
         3,
-        StandardGate::RZZ,
+        StandardGate::PauliRZZ,
         qubits,
         [ParameterValue::Fixed(0.731)],
     );

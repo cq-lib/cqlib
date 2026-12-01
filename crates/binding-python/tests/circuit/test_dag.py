@@ -293,6 +293,10 @@ def test_instruction_repr_round_trips_for_gates_and_delay() -> None:
         Instruction.from_name("CX"),
         Instruction.from_mc_gate(MCGate(2, StandardGate.X)),
         Instruction.delay(),
+        Instruction.from_standard_gate(StandardGate.PauliRXX),
+        Instruction.from_mc_gate(MCGate(1, StandardGate.PauliRZZ)),
+        Instruction.from_name("PauliRXY"),
+        Instruction.from_mc_gate(MCGate(1, StandardGate.PauliRXY)),
     ]
 
     for instruction in cases:
@@ -303,11 +307,15 @@ def test_instruction_repr_round_trips_for_gates_and_delay() -> None:
     assert repr(cases[0]) == "Instruction.from_name('H')"
     assert repr(cases[2]) == "Instruction.from_mc_gate(MCGate(2, StandardGate.X))"
     assert repr(cases[3]) == "Instruction.delay()"
+    assert repr(cases[4]) == "Instruction.from_name('PauliRXX')"
 
 
 def test_instruction_from_name_resolves_standard_gates() -> None:
     assert Instruction.from_name("H").name == "H"
     assert Instruction.from_name("cx").name == "CX"
+    assert Instruction.from_name("PauliRXX").name == "PauliRXX"
+    with pytest.warns(DeprecationWarning, match="PauliRXX"):
+        assert Instruction.from_name("RXX").name == "PauliRXX"
 
     with pytest.raises(ValueError, match="unknown standard gate"):
         Instruction.from_name("C2-X")
