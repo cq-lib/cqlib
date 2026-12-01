@@ -70,8 +70,9 @@
 //! ```
 
 use crate::circuit::bit::Qubit;
-use crate::circuit::circuit_param::ParameterValue;
+use crate::circuit::circuit_param::{CircuitParam, ParameterValue};
 use crate::circuit::gate::circuit_gate::{CircuitGate, FrozenCircuit};
+use crate::circuit::gate::standard_gate::PauliAxis;
 use crate::circuit::gate::{Directive, Instruction, StandardGate};
 use crate::circuit::{Circuit, CircuitError, ClassicalExpr, ClassicalType, ClassicalVar};
 
@@ -461,6 +462,8 @@ struct CustomGateDef {
     body: Vec<Statement>,
     /// The compiled circuit gate - None until compiled, None for opaque gates
     circuit_gate: Option<CircuitGate>,
+    /// Canonical standard gate when this declaration matches an emitted Pauli rotation extension.
+    canonical_standard_gate: Option<StandardGate>,
     /// Whether this is an opaque gate
     is_opaque: bool,
 }
@@ -649,10 +652,13 @@ impl AstToCircuit {
         self.compiling_gates.remove(name);
 
         let circuit_gate = result?;
+        let canonical_standard_gate =
+            detect_canonical_pauli_standard_gate(name, &params, &qubits, &circuit_gate);
 
         // Store the compiled result
         if let Some(def) = self.custom_gates.get_mut(name) {
             def.circuit_gate = Some(circuit_gate.clone());
+            def.canonical_standard_gate = canonical_standard_gate;
         }
 
         Ok(Some(circuit_gate))
@@ -760,6 +766,7 @@ impl AstToCircuit {
             qubits: qubits.iter().map(|qubit| (*qubit).to_string()).collect(),
             body: Vec::new(),
             circuit_gate: Some(circuit_gate),
+            canonical_standard_gate: None,
             is_opaque: false,
         })
     }
@@ -895,6 +902,7 @@ impl AstToCircuit {
                         qubits: data.qubits.clone(),
                         body: data.body.clone(),
                         circuit_gate: None,
+                        canonical_standard_gate: None,
                         is_opaque: false,
                     };
                     self.custom_gates.insert(data.name.clone(), decl);
@@ -935,6 +943,7 @@ impl AstToCircuit {
                         qubits: qubits.clone(),
                         body: vec![],
                         circuit_gate: None,
+                        canonical_standard_gate: None,
                         is_opaque: true,
                     };
                     self.custom_gates.insert(name.clone(), decl);
@@ -1021,7 +1030,28 @@ impl AstToCircuit {
 
                 // Try to find the gate definition
                 if let Some(gate_def) = self.custom_gates.get(name) {
-                    if let Some(ref cg) = gate_def.circuit_gate {
+                    if let Some(std_gate) = gate_def.canonical_standard_gate {
+                        if resolved_qubits.len() != 2 {
+                            return Err(QasmParseError::MismatchedQubitCount {
+                                expected: 2,
+                                actual: resolved_qubits.len(),
+                            });
+                        }
+                        if resolved_params.len() != 1 {
+                            return Err(QasmParseError::MismatchedParameterCount {
+                                expected: 1,
+                                actual: resolved_params.len(),
+                            });
+                        }
+                        circuit
+                            .append(
+                                Instruction::Standard(std_gate),
+                                resolved_qubits,
+                                resolved_params,
+                                None,
+                            )
+                            .map_err(|e| QasmParseError::ConversionError(e.to_string()))?;
+                    } else if let Some(ref cg) = gate_def.circuit_gate {
                         // Add the CircuitGate directly
                         circuit
                             .append(
@@ -1473,6 +1503,24 @@ impl AstToCircuit {
             if gate_def.is_opaque {
                 return Err(QasmParseError::UnsupportedOpaqueGate(name.to_string()));
             }
+            if let Some(std_gate) = gate_def.canonical_standard_gate {
+                if qubits.len() != 2 {
+                    return Err(QasmParseError::MismatchedQubitCount {
+                        expected: 2,
+                        actual: qubits.len(),
+                    });
+                }
+                if params.len() != 1 {
+                    return Err(QasmParseError::MismatchedParameterCount {
+                        expected: 1,
+                        actual: params.len(),
+                    });
+                }
+                circuit
+                    .append(Instruction::Standard(std_gate), qubits, params, None)
+                    .map_err(|e| QasmParseError::ConversionError(e.to_string()))?;
+                return Ok(());
+            }
             if let Some(ref cg) = gate_def.circuit_gate {
                 circuit
                     .append(
@@ -1740,6 +1788,117 @@ impl AstToCircuit {
             .map_err(|e| QasmParseError::ConversionError(e.to_string()))?;
         Ok(())
     }
+}
+
+fn detect_canonical_pauli_standard_gate(
+    name: &str,
+    params: &[String],
+    qubits: &[String],
+    circuit_gate: &CircuitGate,
+) -> Option<StandardGate> {
+    let std_gate = qasm_pauli_rotation_by_import_name(name)?;
+    if params.len() != 1 || qubits.len() != 2 {
+        return None;
+    }
+    let (axis0, axis1) = std_gate.pauli_rotation_axes()?;
+    let frozen = circuit_gate.circuit();
+    let body = frozen.circuit();
+    let ops = body.operations();
+
+    let pre_count = usize::from(axis0 != PauliAxis::Z) + usize::from(axis1 != PauliAxis::Z);
+    if ops.len() != pre_count * 2 + 3 {
+        return None;
+    }
+
+    let check_basis_layer = |slice: &[crate::circuit::Operation], inverse: bool| -> bool {
+        let mut expected = Vec::with_capacity(2);
+        for (q_idx, axis) in [(0u32, axis0), (1u32, axis1)] {
+            match axis {
+                PauliAxis::Z => {}
+                PauliAxis::X => expected.push((Qubit::new(q_idx), StandardGate::H, None)),
+                PauliAxis::Y => expected.push((
+                    Qubit::new(q_idx),
+                    StandardGate::RX,
+                    Some(if inverse {
+                        -std::f64::consts::FRAC_PI_2
+                    } else {
+                        std::f64::consts::FRAC_PI_2
+                    }),
+                )),
+            }
+        }
+        if slice.len() != expected.len() {
+            return false;
+        }
+        let matches_op = |op: &crate::circuit::Operation,
+                          (q, gate, angle): (Qubit, StandardGate, Option<f64>)|
+         -> bool {
+            if op.instruction != Instruction::Standard(gate)
+                || op.qubits.len() != 1
+                || op.qubits[0] != q
+            {
+                return false;
+            }
+            match angle {
+                None => op.params.is_empty(),
+                Some(expected_angle) => {
+                    if op.params.len() != 1 {
+                        return false;
+                    }
+                    let actual = match &op.params[0] {
+                        CircuitParam::Fixed(v) => Some(*v),
+                        CircuitParam::Index(idx) => {
+                            body.parameters()[*idx as usize].evaluate(&None).ok()
+                        }
+                    };
+                    actual.is_some_and(|v| (v - expected_angle).abs() <= 1e-12)
+                }
+            }
+        };
+        match expected.len() {
+            0 => true,
+            1 => matches_op(&slice[0], expected[0]),
+            2 => {
+                (matches_op(&slice[0], expected[0]) && matches_op(&slice[1], expected[1]))
+                    || (matches_op(&slice[0], expected[1]) && matches_op(&slice[1], expected[0]))
+            }
+            _ => false,
+        }
+    };
+
+    if !check_basis_layer(&ops[..pre_count], false) {
+        return None;
+    }
+    if !check_basis_layer(&ops[pre_count + 3..], true) {
+        return None;
+    }
+
+    let cx0 = &ops[pre_count];
+    let rz = &ops[pre_count + 1];
+    let cx1 = &ops[pre_count + 2];
+    let is_cx_01 = |op: &crate::circuit::Operation| {
+        op.instruction == Instruction::Standard(StandardGate::CX)
+            && op.qubits.len() == 2
+            && op.qubits[0] == Qubit::new(0)
+            && op.qubits[1] == Qubit::new(1)
+            && op.params.is_empty()
+    };
+    if !is_cx_01(cx0) || !is_cx_01(cx1) {
+        return None;
+    }
+    if rz.instruction != Instruction::Standard(StandardGate::RZ)
+        || rz.qubits.len() != 1
+        || rz.qubits[0] != Qubit::new(1)
+        || rz.params.len() != 1
+    {
+        return None;
+    }
+    let expected_symbol = Parameter::symbol(&params[0]);
+    let rz_matches_param = match &rz.params[0] {
+        CircuitParam::Index(idx) => body.parameters()[*idx as usize] == expected_symbol,
+        CircuitParam::Fixed(_) => false,
+    };
+    rz_matches_param.then_some(std_gate)
 }
 
 fn normalize_path(path: impl AsRef<Path>) -> PathBuf {

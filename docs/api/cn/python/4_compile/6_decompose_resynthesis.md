@@ -110,11 +110,11 @@ from cqlib.compile.transform import DeviceLowerer
 
 双比特合成门集，取值为以下静态方法之一：
 
-- `TwoQubitUnitaryDecomposeBasis.pauli_rotations()`：局部 `U` 门加 `RXX`、`RYY`、`RZZ`。
+- `TwoQubitUnitaryDecomposeBasis.pauli_rotations()`：局部 `U` 门加 `PauliRXX`、`PauliRYY`、`PauliRZZ`。
 - `TwoQubitUnitaryDecomposeBasis.cx()`：局部 `U` 门加 `CX`。
 - `TwoQubitUnitaryDecomposeBasis.cy()`：局部 `U` 门加 `CY`。
 - `TwoQubitUnitaryDecomposeBasis.cz()`：局部 `U` 门加 `CZ`。
-- `TwoQubitUnitaryDecomposeBasis.rzz()`：局部 `U`、`H`、`RX` 加 `RZZ`。
+- `TwoQubitUnitaryDecomposeBasis.rzz()`：局部 `U`、`H`、`RX` 加 `PauliRZZ`。
 
 ### DecompositionRuleStats
 
@@ -315,7 +315,7 @@ A.1 在每个递归节点吸收两个边界 CX 门；A.2 在双比特叶子之�
 | MCX | 多控制 X 门。 |
 | 多控制 SU(2) | 多控制特殊酉旋转，旋转轴由 `Su2RotationAxis` 给出。 |
 | Pauli | 多控制 Pauli 门族。 |
-| RZZ | 多控制 RZZ。 |
+| PauliRZZ | 多控制 PauliRZZ。 |
 | Pauli 旋转 | 多控制 Pauli 旋转。 |
 | 旋转 | 多控制 `RX` / `RY` / `RZ` 及其固有受控形态。 |
 | 相位 | 多控制 `S` / `SDG` / `T` / `TDG` / `Phase`。 |

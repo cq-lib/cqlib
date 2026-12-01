@@ -30,7 +30,7 @@ const DECOMPOSE_PAULI_ROTATION_NAME: &str = "decompose.pauli_rotation";
 /// Decomposes a multi-controlled two-qubit Pauli rotation without ancillary
 /// qubits.
 ///
-/// `rotation` must be one of `RXX`, `RYY`, `RZZ`, or `RZX`. `controls` are
+/// `rotation` must be one of the 9 two-qubit PauliR* rotation gates. `controls` are
 /// applied only to the central `RZ` rotation inside the underlying MC-RZZ
 /// decomposition. Inputs with no controls emit a bare standard gate.
 ///
@@ -58,7 +58,7 @@ pub fn decompose_pauli_rotation_no_aux(
 /// Decomposes a multi-controlled two-qubit Pauli rotation using clean
 /// ancillas.
 ///
-/// `rotation` must be one of `RXX`, `RYY`, `RZZ`, or `RZX`. The ancillary-
+/// `rotation` must be one of the 9 two-qubit PauliR* rotation gates. The ancillary-
 /// qubit contract is inherited from the underlying MC-RZZ decomposition.
 ///
 /// # Errors

@@ -18,6 +18,7 @@ use crate::device::noise::PyNoiseModel;
 use crate::device::result::{PyExecutionResult, PyOutcome};
 use crate::qis::qis_error_to_py_err;
 use crate::qis::state::outcome_probabilities_to_py;
+use crate::utils::warn_deprecated;
 use cqlib_core::qis::state::density_matrix_noise::DensityMatrixNoise;
 use numpy::{PyArray2, PyArrayMethods, PyUntypedArrayMethods};
 use pyo3::exceptions::PyValueError;
@@ -348,32 +349,103 @@ impl PyDensityMatrixNoise {
         self.inner.apply_swap(q0, q1).map_err(qis_error_to_py_err)
     }
 
-    /// Applies the RXX gate with optional noise.
-    fn apply_rxx(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+    /// Applies the PauliRXX gate with optional noise.
+    fn apply_pauli_rxx(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
         self.inner
             .apply_pauli_rxx(q0, q1, theta)
             .map_err(qis_error_to_py_err)
     }
 
-    /// Applies the RYY gate with optional noise.
-    fn apply_ryy(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+    /// Applies the PauliRXY gate with optional noise.
+    fn apply_pauli_rxy(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+        self.inner
+            .apply_pauli_rxy(q0, q1, theta)
+            .map_err(qis_error_to_py_err)
+    }
+
+    /// Applies the PauliRXZ gate with optional noise.
+    fn apply_pauli_rxz(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+        self.inner
+            .apply_pauli_rxz(q0, q1, theta)
+            .map_err(qis_error_to_py_err)
+    }
+
+    /// Applies the PauliRYX gate with optional noise.
+    fn apply_pauli_ryx(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+        self.inner
+            .apply_pauli_ryx(q0, q1, theta)
+            .map_err(qis_error_to_py_err)
+    }
+
+    /// Applies the PauliRYY gate with optional noise.
+    fn apply_pauli_ryy(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
         self.inner
             .apply_pauli_ryy(q0, q1, theta)
             .map_err(qis_error_to_py_err)
     }
 
-    /// Applies the RZZ gate with optional noise.
-    fn apply_rzz(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+    /// Applies the PauliRYZ gate with optional noise.
+    fn apply_pauli_ryz(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+        self.inner
+            .apply_pauli_ryz(q0, q1, theta)
+            .map_err(qis_error_to_py_err)
+    }
+
+    /// Applies the PauliRZX gate with optional noise.
+    fn apply_pauli_rzx(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+        self.inner
+            .apply_pauli_rzx(q0, q1, theta)
+            .map_err(qis_error_to_py_err)
+    }
+
+    /// Applies the PauliRZY gate with optional noise.
+    fn apply_pauli_rzy(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+        self.inner
+            .apply_pauli_rzy(q0, q1, theta)
+            .map_err(qis_error_to_py_err)
+    }
+
+    /// Applies the PauliRZZ gate with optional noise.
+    fn apply_pauli_rzz(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
         self.inner
             .apply_pauli_rzz(q0, q1, theta)
             .map_err(qis_error_to_py_err)
     }
 
-    /// Applies the RZX gate with optional noise.
-    fn apply_rzx(&mut self, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
-        self.inner
-            .apply_pauli_rzx(q0, q1, theta)
-            .map_err(qis_error_to_py_err)
+    /// Applies the RXX gate with optional noise (deprecated; use `apply_pauli_rxx`).
+    fn apply_rxx(&mut self, py: Python<'_>, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+        warn_deprecated(
+            py,
+            c"DensityMatrixNoise.apply_rxx is deprecated; use DensityMatrixNoise.apply_pauli_rxx instead",
+        )?;
+        self.apply_pauli_rxx(q0, q1, theta)
+    }
+
+    /// Applies the RYY gate with optional noise (deprecated; use `apply_pauli_ryy`).
+    fn apply_ryy(&mut self, py: Python<'_>, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+        warn_deprecated(
+            py,
+            c"DensityMatrixNoise.apply_ryy is deprecated; use DensityMatrixNoise.apply_pauli_ryy instead",
+        )?;
+        self.apply_pauli_ryy(q0, q1, theta)
+    }
+
+    /// Applies the RZZ gate with optional noise (deprecated; use `apply_pauli_rzz`).
+    fn apply_rzz(&mut self, py: Python<'_>, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+        warn_deprecated(
+            py,
+            c"DensityMatrixNoise.apply_rzz is deprecated; use DensityMatrixNoise.apply_pauli_rzz instead",
+        )?;
+        self.apply_pauli_rzz(q0, q1, theta)
+    }
+
+    /// Applies the RZX gate with optional noise (deprecated; use `apply_pauli_rzx`).
+    fn apply_rzx(&mut self, py: Python<'_>, q0: usize, q1: usize, theta: f64) -> PyResult<()> {
+        warn_deprecated(
+            py,
+            c"DensityMatrixNoise.apply_rzx is deprecated; use DensityMatrixNoise.apply_pauli_rzx instead",
+        )?;
+        self.apply_pauli_rzx(q0, q1, theta)
     }
 
     /// Applies the Controlled-RX gate with optional noise.

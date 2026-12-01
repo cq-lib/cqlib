@@ -187,10 +187,10 @@ def two_qubit_suite_without_fsim() -> Circuit:
     circuit.cy(1, 3)
     circuit.cz(2, 0)
     circuit.swap(3, 1)
-    circuit.rxx(0, 1, 0.31)
-    circuit.ryy(2, 3, -0.37)
-    circuit.rzz(1, 2, 0.41)
-    circuit.rzx(3, 0, -0.43)
+    circuit.pauli_rxx(0, 1, 0.31)
+    circuit.pauli_ryy(2, 3, -0.37)
+    circuit.pauli_rzz(1, 2, 0.41)
+    circuit.pauli_rzx(3, 0, -0.43)
     circuit.crx(0, 3, 0.47)
     circuit.cry(1, 2, -0.53)
     circuit.crz(2, 0, 0.59)
@@ -201,9 +201,9 @@ def ising_exchange_circuit() -> Circuit:
     circuit = Circuit(2)
     circuit.h(0)
     circuit.rx(1, 0.17)
-    circuit.rxx(0, 1, 0.29)
-    circuit.ryy(0, 1, -0.31)
-    circuit.rzz(0, 1, 0.37)
+    circuit.pauli_rxx(0, 1, 0.29)
+    circuit.pauli_ryy(0, 1, -0.31)
+    circuit.pauli_rzz(0, 1, 0.37)
     circuit.fsim(0, 1, 0.13, -0.17)
     return circuit
 
@@ -212,7 +212,7 @@ def long_range_device_circuit(num_qubits: int = 4) -> Circuit:
     circuit = Circuit(num_qubits)
     circuit.h(0)
     circuit.cx(0, num_qubits - 1)
-    circuit.rzz(1, num_qubits - 1, 0.37)
+    circuit.pauli_rzz(1, num_qubits - 1, 0.37)
     circuit.crz(num_qubits - 1, 0, -0.21)
     return circuit
 
@@ -224,7 +224,7 @@ def parameterized_circuit() -> Circuit:
     circuit.rx(0, theta)
     circuit.rz(2, phi)
     circuit.cx(0, 2)
-    circuit.rzz(1, 2, 0.37)
+    circuit.pauli_rzz(1, 2, 0.37)
     circuit.crz(2, 0, theta)
     return circuit
 
@@ -393,7 +393,7 @@ def test_compile_target_basis_lowers_controlled_rotations_to_rzz_native_basis():
         instruction(StandardGate.H),
         instruction(StandardGate.RX),
         instruction(StandardGate.RZ),
-        instruction(StandardGate.RZZ),
+        instruction(StandardGate.PauliRZZ),
         instruction(StandardGate.GPhase),
     ]
 
@@ -414,9 +414,9 @@ def test_compile_target_basis_lowers_fsim_to_ising_exchange_basis():
         instruction(StandardGate.RX),
         instruction(StandardGate.RY),
         instruction(StandardGate.RZ),
-        instruction(StandardGate.RXX),
-        instruction(StandardGate.RYY),
-        instruction(StandardGate.RZZ),
+        instruction(StandardGate.PauliRXX),
+        instruction(StandardGate.PauliRYY),
+        instruction(StandardGate.PauliRZZ),
         instruction(StandardGate.GPhase),
     ]
 
@@ -472,7 +472,7 @@ def test_compile_rejects_unsupported_and_non_standard_target_basis():
         instruction(StandardGate.RX),
         instruction(StandardGate.RY),
         instruction(StandardGate.RZ),
-        instruction(StandardGate.RZZ),
+        instruction(StandardGate.PauliRZZ),
         instruction(StandardGate.GPhase),
     ]
     result = compile(ising_exchange_circuit(), target_basis=reduced_ising_basis)

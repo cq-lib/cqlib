@@ -27,7 +27,7 @@ Parameters:
 
 Returns: a newly allocated `CCircuit*` on success (free with `circuit_free`); NULL when `source` is NULL, not valid UTF-8, or parsing fails.
 
-Parse failures include: a qubit not written as `Q<id>`, an unparseable id after `Q`, a gate whose qubit count or parameter count does not match its specification, an empty parameter expression, a gate name outside the QCIS instruction set, or an empty line / no valid content.
+Parse failures include: a qubit not written as `Q<id>`, an unparsable id after `Q`, a gate whose qubit count or parameter count does not match its specification, an empty parameter expression, a gate name outside the QCIS instruction set, or an empty line / no valid content.
 
 ### qcis_load(path)
 
@@ -74,7 +74,7 @@ QCIS parsing and dumping support only the native gate set:
 
 - Single-qubit gates: `H`, `S`, `SD`, `T`, `TD`, `X`, `X2P`, `X2M`, `Y`, `Y2P`, `Y2M`, `Z`
 - Parameterized single-qubit gates: `RX`, `RXY`, `RY`, `RZ`, `U`, `XY`, `XY2P`, `XY2M`, `PHASE`
-- Multi-qubit gates: `RXX`, `RYY`, `RZX`, `RZZ`, `SWAP`, `CX`, `CCX`, `CY`, `CZ`, `CRX`, `CRY`, `CRZ`, `FSIM`
+- Multi-qubit gates: `PAULIRXX`, `PAULIRXY`, `PAULIRXZ`, `PAULIRYX`, `PAULIRYY`, `PAULIRYZ`, `PAULIRZX`, `PAULIRZY`, `PAULIRZZ` (legacy `RXX`, `RYY`, `RZX`, `RZZ` are accepted on load; dumps always emit `PAULIR*`), `SWAP`, `CX`, `CCX`, `CY`, `CZ`, `CRX`, `CRY`, `CRZ`, `FSIM`
 
 Beyond gates, QCIS text also expresses measurement (`M`), barrier (`B`), and delay (`I Qn t`, where `t` is the number of delay ticks, in units of 0.5 ns, and must be a non-negative integer).
 

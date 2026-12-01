@@ -15,15 +15,15 @@ use binding_c::circuit::{
     circuit_crx, circuit_cry, circuit_crz, circuit_crz_param, circuit_cx, circuit_cy, circuit_cz,
     circuit_decompose, circuit_depth, circuit_free, circuit_fsim, circuit_h, circuit_i,
     circuit_inverse, circuit_measure, circuit_new, circuit_num_operations, circuit_num_parameters,
-    circuit_num_qubits, circuit_phase, circuit_phase_param, circuit_qubits, circuit_qubits_len,
-    circuit_remove_operation, circuit_reset, circuit_rx, circuit_rx_param, circuit_rxx,
-    circuit_rxx_param, circuit_rxy, circuit_rxy_param, circuit_ry, circuit_ry_param, circuit_ryy,
-    circuit_rz, circuit_rz_param, circuit_rzx, circuit_rzz, circuit_rzz_param, circuit_s,
-    circuit_sdg, circuit_set_global_phase, circuit_set_global_phase_param, circuit_swap, circuit_t,
-    circuit_tdg, circuit_to_matrix, circuit_to_matrix_len, circuit_u, circuit_u_param,
-    circuit_validate, circuit_width, circuit_x, circuit_x2m, circuit_x2p, circuit_xy, circuit_xy2m,
-    circuit_xy2p, circuit_y, circuit_y2m, circuit_y2p, circuit_z, param_evaluate, param_free,
-    param_parse,
+    circuit_num_qubits, circuit_pauli_rxx, circuit_pauli_rxx_param, circuit_pauli_ryy,
+    circuit_pauli_rzx, circuit_pauli_rzz, circuit_pauli_rzz_param, circuit_phase,
+    circuit_phase_param, circuit_qubits, circuit_qubits_len, circuit_remove_operation,
+    circuit_reset, circuit_rx, circuit_rx_param, circuit_rxy, circuit_rxy_param, circuit_ry,
+    circuit_ry_param, circuit_rz, circuit_rz_param, circuit_s, circuit_sdg,
+    circuit_set_global_phase, circuit_set_global_phase_param, circuit_swap, circuit_t, circuit_tdg,
+    circuit_to_matrix, circuit_to_matrix_len, circuit_u, circuit_u_param, circuit_validate,
+    circuit_width, circuit_x, circuit_x2m, circuit_x2p, circuit_xy, circuit_xy2m, circuit_xy2p,
+    circuit_y, circuit_y2m, circuit_y2p, circuit_z, param_evaluate, param_free, param_parse,
 };
 use std::ffi::CString;
 
@@ -171,10 +171,10 @@ fn two_and_three_qubit_gates() {
     let circuit = circuit_new(3);
     assert_eq!(circuit_cy(circuit, 0, 1), 0);
     assert_eq!(circuit_swap(circuit, 1, 2), 0);
-    assert_eq!(circuit_rxx(circuit, 0, 1, 0.5), 0);
-    assert_eq!(circuit_ryy(circuit, 1, 2, 0.5), 0);
-    assert_eq!(circuit_rzz(circuit, 0, 2, 0.5), 0);
-    assert_eq!(circuit_rzx(circuit, 1, 0, 0.5), 0);
+    assert_eq!(circuit_pauli_rxx(circuit, 0, 1, 0.5), 0);
+    assert_eq!(circuit_pauli_ryy(circuit, 1, 2, 0.5), 0);
+    assert_eq!(circuit_pauli_rzz(circuit, 0, 2, 0.5), 0);
+    assert_eq!(circuit_pauli_rzx(circuit, 1, 0, 0.5), 0);
     assert_eq!(circuit_crx(circuit, 0, 1, 0.5), 0);
     assert_eq!(circuit_cry(circuit, 1, 2, 0.5), 0);
     assert_eq!(circuit_crz(circuit, 0, 2, 0.5), 0);
@@ -192,8 +192,8 @@ fn two_qubit_symbolic_gates() {
     assert!(!t.is_null());
 
     let circuit = circuit_new(2);
-    assert_eq!(circuit_rxx_param(circuit, 0, 1, t), 0);
-    assert_eq!(circuit_rzz_param(circuit, 1, 0, t), 0);
+    assert_eq!(circuit_pauli_rxx_param(circuit, 0, 1, t), 0);
+    assert_eq!(circuit_pauli_rzz_param(circuit, 1, 0, t), 0);
     assert_eq!(circuit_crz_param(circuit, 0, 1, t), 0);
     assert_eq!(circuit_num_parameters(circuit), 1);
     circuit_free(circuit);

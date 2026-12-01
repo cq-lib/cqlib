@@ -1293,3 +1293,47 @@ fn unicode_identifiers_and_commented_stdgates_do_not_break_injection() {
         Instruction::Standard(StandardGate::PauliRXY)
     );
 }
+
+#[test]
+fn included_custom_pauli_gate_is_not_shadowed_by_extension_injection() {
+    let dir = std::env::temp_dir().join(format!(
+        "cqlib_qasm3_include_pauli_{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let inc_path = dir.join("custom_pauli.inc");
+    let main_path = dir.join("main.qasm");
+
+    std::fs::write(&inc_path, "gate paulirxy(t) a, b { cx a, b; }\n").unwrap();
+    std::fs::write(
+        &main_path,
+        r#"OPENQASM 3.0;
+include "stdgates.inc";
+include "custom_pauli.inc";
+qubit[2] q;
+paulirxy(0.4) q[0], q[1];
+"#,
+    )
+    .unwrap();
+
+    let loaded = load(&main_path);
+    let _ = std::fs::remove_dir_all(&dir);
+
+    let circuit = loaded.unwrap();
+    let mat = circuit.to_matrix(None).unwrap();
+    let mut expected_circuit = Circuit::new(2);
+    expected_circuit.cx(Qubit::new(0), Qubit::new(1)).unwrap();
+    let expected_cx = expected_circuit.to_matrix(None).unwrap();
+    for i in 0..4 {
+        for j in 0..4 {
+            assert!(
+                (mat[[i, j]] - expected_cx[[i, j]]).norm() < 1e-10,
+                "included custom paulirxy should preserve CX matrix at ({i},{j})"
+            );
+        }
+    }
+}

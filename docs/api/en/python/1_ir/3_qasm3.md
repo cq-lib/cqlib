@@ -114,7 +114,7 @@ The `qasm3` interface currently supports:
 - Classical declarations: `bit`, `bit[n]`, `bool`, `uint[n]`
 - Angle input declarations such as `input angle[64] theta;`, taken as symbolic parameters of the circuit
 - Standard gates mapped to `StandardGate`: `id`, `i`, `x`, `y`, `z`, `h`, `s`, `sdg`, `t`, `tdg`, `rx`, `ry`, `rz`, `p`, `phase`, `u1`, `u`, `U`, `u3`, `u2`, `cx`, `cy`, `cz`, `swap`, `ccx`, `crx`, `cry`, `crz`, plus `sx`, `sxdg` (corresponding to X2P and X2M respectively)
-- Cqlib extension gates: `x2p`, `x2m`, `y2p`, `y2m`, `xy2p`, `xy2m`, `rxx`, `ryy`, `rzz`, `rzx`, `fsim`, `gphase`
+- Cqlib extension gates: `x2p`, `x2m`, `y2p`, `y2m`, `xy2p`, `xy2m`, `rxx`, `ryy`, `rzz`, `rzx`, `paulirxy`, `paulirxz`, `pauliryx`, `pauliryz`, `paulirzy` (`paulirxx`/`pauliryy`/`paulirzx`/`paulirzz` are also accepted on load), `fsim`, `gphase`
 - Definition and invocation of custom `gate`s, including custom gates with parameters
 - Measurement: `c = measure q;`, `v[0] = measure q[0];`, and the standalone `measure q;`
 - The instructions `reset` and `barrier`

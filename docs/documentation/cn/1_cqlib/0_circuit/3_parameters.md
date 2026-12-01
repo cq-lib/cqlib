@@ -345,7 +345,7 @@ phi = Parameter("phi")
 c = Circuit(2)
 c.rx(0, theta)
 c.ry(1, phi)
-c.rzz(0, 1, 2 * theta - phi)
+c.pauli_rzz(0, 1, 2 * theta - phi)
 
 print(c.parameters)
 print(c.symbols)
@@ -464,4 +464,3 @@ c.append_unitary_gate(gate, [0], [0.25])
 - [线路分析与转换](4_circuit_analysis.md)：使用反演、分解、矩阵转换和操作检查等工具。
 - [控制流](5_control_flow.md)：使用测量结果、经典变量和结构化控制流构造动态线路。
 - [中间表示](../1_ir/0_overview.md)：掌握 Circuit 与 IR 之间的双向转换流程。
-

@@ -150,7 +150,7 @@ typedef struct Complex64 {
 
 ### standard_gate_symbolic_matrix(gate_name, params, len)
 
-按名称构造标准门的符号酉矩阵（例如 `"RX"`、`"RZZ"`；名称集合与 `circuit_multi_control` 相同）。
+按名称构造标准门的符号酉矩阵（例如 `"RX"`、`"PauliRZZ"`；名称集合与 `circuit_multi_control` 相同）。
 
 - `gate_name` (`const char*`)：标准门名称。
 - `params` (`const CParameter* const*`)：门参数句柄数组。

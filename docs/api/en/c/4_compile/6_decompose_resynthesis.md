@@ -10,11 +10,11 @@ Two-qubit synthesis basis tags (the `basis` parameter of `synthesize_numeric_2q_
 
 | Constant | Value | Meaning |
 | --- | --- | --- |
-| `TWO_QUBIT_BASIS_PAULI_ROTATIONS` | 0 | Local `U` + `RXX`/`RYY`/`RZZ` Pauli rotations. |
+| `TWO_QUBIT_BASIS_PAULI_ROTATIONS` | 0 | Local `U` + `PauliRXX`/`PauliRYY`/`PauliRZZ` Pauli rotations. |
 | `TWO_QUBIT_BASIS_CX` | 1 | Local `U` + `CX` templates. |
 | `TWO_QUBIT_BASIS_CY` | 2 | Local `U` + `CY` templates. |
 | `TWO_QUBIT_BASIS_CZ` | 3 | Local `U` + `CZ` templates. |
-| `TWO_QUBIT_BASIS_RZZ` | 4 | Local `U` + `RZZ`. |
+| `TWO_QUBIT_BASIS_RZZ` | 4 | Local `U`, `H`, `RX` + `PauliRZZ`. |
 
 KAK local-factor tags (the `factor` parameter of `kak_decomposition_local_factor`):
 

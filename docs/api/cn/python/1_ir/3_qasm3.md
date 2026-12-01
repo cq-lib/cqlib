@@ -114,7 +114,7 @@ circuit = qasm3.loads(code)
 - 经典声明：`bit`、`bit[n]`、`bool`、`uint[n]`
 - 角度输入声明，如 `input angle[64] theta;`，作为线路的符号参数
 - 映射到 `StandardGate` 的标准门：`id`、`i`、`x`、`y`、`z`、`h`、`s`、`sdg`、`t`、`tdg`、`rx`、`ry`、`rz`、`p`、`phase`、`u1`、`u`、`U`、`u3`、`u2`、`cx`、`cy`、`cz`、`swap`、`ccx`、`crx`、`cry`、`crz`，以及 `sx`、`sxdg`（分别对应 X2P、X2M）
-- Cqlib 扩展门：`x2p`、`x2m`、`y2p`、`y2m`、`xy2p`、`xy2m`、`rxx`、`ryy`、`rzz`、`rzx`、`fsim`、`gphase`
+- Cqlib 扩展门：`x2p`、`x2m`、`y2p`、`y2m`、`xy2p`、`xy2m`、`rxx`、`ryy`、`rzz`、`rzx`、`paulirxy`、`paulirxz`、`pauliryx`、`pauliryz`、`paulirzy`（加载亦兼容 `paulirxx`/`pauliryy`/`paulirzx`/`paulirzz`）、`fsim`、`gphase`
 - 自定义门 `gate` 的定义与调用，含带参数的自定义门
 - 测量：`c = measure q;`、`v[0] = measure q[0];`，以及独立的 `measure q;`
 - 指令 `reset`、`barrier`

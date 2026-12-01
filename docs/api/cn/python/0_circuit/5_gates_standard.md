@@ -84,10 +84,15 @@ Cqlib 内置标准门可以按照作用量子比特数量和参数形式进行�
 | `StandardGate.CZ` | 0 | controlled-Z 门。 |
 | `StandardGate.SWAP` | 0 | 交换两个量子比特的状态。 |
 | `StandardGate.CCX` | 0 | Toffoli 门，即双控制 X 门。 |
-| `StandardGate.RXX(theta)` | 1 | XX 旋转门。 |
-| `StandardGate.RYY(theta)` | 1 | YY 旋转门。 |
-| `StandardGate.RZZ(theta)` | 1 | ZZ 旋转门。 |
-| `StandardGate.RZX(theta)` | 1 | ZX 旋转门。 |
+| `StandardGate.PauliRXX(theta)` | 1 | 双比特 Pauli-XX 旋转门 `exp(-i theta (X ⊗ X) / 2)`。 |
+| `StandardGate.PauliRXY(theta)` | 1 | 双比特 Pauli-XY 旋转门 `exp(-i theta (X ⊗ Y) / 2)`（与单比特 `RXY(theta, phi)` 严格区分）。 |
+| `StandardGate.PauliRXZ(theta)` | 1 | 双比特 Pauli-XZ 旋转门 `exp(-i theta (X ⊗ Z) / 2)`。 |
+| `StandardGate.PauliRYX(theta)` | 1 | 双比特 Pauli-YX 旋转门 `exp(-i theta (Y ⊗ X) / 2)`。 |
+| `StandardGate.PauliRYY(theta)` | 1 | 双比特 Pauli-YY 旋转门 `exp(-i theta (Y ⊗ Y) / 2)`。 |
+| `StandardGate.PauliRYZ(theta)` | 1 | 双比特 Pauli-YZ 旋转门 `exp(-i theta (Y ⊗ Z) / 2)`。 |
+| `StandardGate.PauliRZX(theta)` | 1 | 双比特 Pauli-ZX 旋转门 `exp(-i theta (Z ⊗ X) / 2)`。 |
+| `StandardGate.PauliRZY(theta)` | 1 | 双比特 Pauli-ZY 旋转门 `exp(-i theta (Z ⊗ Y) / 2)`。 |
+| `StandardGate.PauliRZZ(theta)` | 1 | 双比特 Pauli-ZZ 旋转门 `exp(-i theta (Z ⊗ Z) / 2)`。 |
 | `StandardGate.CRX(theta)` | 1 | controlled-RX 门。 |
 | `StandardGate.CRY(theta)` | 1 | controlled-RY 门。 |
 | `StandardGate.CRZ(theta)` | 1 | controlled-RZ 门。 |
@@ -141,11 +146,27 @@ StandardGate.from_name(name: str) -> StandardGate
 ```python
 from cqlib.circuit.gates import StandardGate
 
-assert len(StandardGate.all()) == 36
+assert len(StandardGate.all()) == 41
 
 assert StandardGate.from_name("H") == StandardGate.H
 assert StandardGate.from_name("cx") == StandardGate.CX
+assert StandardGate.from_name("PauliRXY") == StandardGate.PauliRXY
+assert StandardGate.from_name("PAULI_RZZ") == StandardGate.PauliRZZ
+assert StandardGate.from_name("RXY") == StandardGate.RXY  # 单比特双参数门
 ```
+
+### `RXY` 与 `PauliRXY` 区分及旧 API 弃用迁移
+
+- **`StandardGate.RXY(theta, phi)`** 是 **单比特、双参数** XY 平面旋转门，**未弃用**。
+- **`StandardGate.PauliRXY(theta)`** 是 **双比特、单参数** 泡利旋转门 $\exp[-i\theta(X \otimes Y)/2]$。
+- 四个旧别名 `RXX`、`RYY`、`RZX`、`RZZ` 继续保留兼容，调用时触发 `DeprecationWarning`：
+
+| 已弃用 API | 规范替代 API |
+| --- | --- |
+| `StandardGate.RXX` / `gates.RXX` / `Circuit.rxx` / `*.apply_rxx` | `StandardGate.PauliRXX` / `gates.PauliRXX` / `Circuit.pauli_rxx` / `*.apply_pauli_rxx` |
+| `StandardGate.RYY` / `gates.RYY` / `Circuit.ryy` / `*.apply_ryy` | `StandardGate.PauliRYY` / `gates.PauliRYY` / `Circuit.pauli_ryy` / `*.apply_pauli_ryy` |
+| `StandardGate.RZX` / `gates.RZX` / `Circuit.rzx` / `*.apply_rzx` | `StandardGate.PauliRZX` / `gates.PauliRZX` / `Circuit.pauli_rzx` / `*.apply_pauli_rzx` |
+| `StandardGate.RZZ` / `gates.RZZ` / `Circuit.rzz` / `*.apply_rzz` | `StandardGate.PauliRZZ` / `gates.PauliRZZ` / `Circuit.pauli_rzz` / `*.apply_pauli_rzz` |
 
 ---
 
@@ -257,5 +278,5 @@ circuit.append_mc_gate(mcx, [0, 1, 2, 3])  # controls: 0, 1, 2; target: 3
 | `x(q)` | `StandardGate.X` |
 | `rx(q, theta)` | `StandardGate.RX(theta)` |
 | `cx(control, target)` | `StandardGate.CX` |
-| `rzz(a, b, theta)` | `StandardGate.RZZ(theta)` |
+| `pauli_rzz(a, b, theta)` | `StandardGate.PauliRZZ(theta)` |
 | `fsim(a, b, theta, phi)` | `StandardGate.FSIM(theta, phi)` |

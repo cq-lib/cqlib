@@ -1,0 +1,24 @@
+/*
+ * Compile-only probe for CQLIB_DEPRECATED diagnostics (C11 and C++17).
+ * Compiled three times:
+ *   - canonical (no PROBE_USE_LEGACY_*): must compile cleanly under
+ *     -Werror=deprecated-declarations (MSVC /we4996).
+ *   - PROBE_USE_LEGACY_CIRCUIT: must fail with circuit_pauli_rxx hint.
+ *   - PROBE_USE_LEGACY_QIS: must fail with statevector_apply_pauli_rzz hint.
+ */
+
+#include "cqlib_c.h"
+
+int probe_pauli_api(CCircuit *qc, CStatevector *sv) {
+#if defined(PROBE_USE_LEGACY_CIRCUIT)
+    (void)sv;
+    return circuit_rxx(qc, 0, 1, 0.5);
+#elif defined(PROBE_USE_LEGACY_QIS)
+    (void)qc;
+    return statevector_apply_rzz(sv, 0, 1, 0.5);
+#else
+    return circuit_pauli_rxx(qc, 0, 1, 0.5)
+        + circuit_rxy(qc, 0, 0.5, 0.25)
+        + statevector_apply_pauli_rzz(sv, 0, 1, 0.5);
+#endif
+}

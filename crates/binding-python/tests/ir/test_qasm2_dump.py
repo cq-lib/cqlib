@@ -226,36 +226,36 @@ class TestQasm2DumpExtendedGates:
         assert "cry(1) q[0],q[1];" in qasm
 
     def test_dumps_rzz(self):
-        """Generate QASM for RZZ with gate definition."""
+        """Generate QASM for PauliRZZ with gate definition."""
         c = Circuit(2)
-        c.rzz(0, 1, 0.5)
+        c.pauli_rzz(0, 1, 0.5)
 
         qasm = dumps(c)
         assert "gate rzz(theta) a,b" in qasm
         assert "rzz(0.5) q[0],q[1];" in qasm
 
     def test_dumps_rxx(self):
-        """Generate QASM for RXX with gate definition."""
+        """Generate QASM for PauliRXX with gate definition."""
         c = Circuit(2)
-        c.rxx(0, 1, 0.5)
+        c.pauli_rxx(0, 1, 0.5)
 
         qasm = dumps(c)
         assert "gate rxx(theta) a,b" in qasm
         assert "rxx(0.5) q[0],q[1];" in qasm
 
     def test_dumps_ryy(self):
-        """Generate QASM for RYY with gate definition."""
+        """Generate QASM for PauliRYY with gate definition."""
         c = Circuit(2)
-        c.ryy(0, 1, 0.5)
+        c.pauli_ryy(0, 1, 0.5)
 
         qasm = dumps(c)
         assert "gate ryy(theta) a,b" in qasm
         assert "ryy(0.5) q[0],q[1];" in qasm
 
     def test_dumps_rzx(self):
-        """Generate QASM for RZX with gate definition."""
+        """Generate QASM for PauliRZX with gate definition."""
         c = Circuit(2)
-        c.rzx(0, 1, 0.5)
+        c.pauli_rzx(0, 1, 0.5)
 
         qasm = dumps(c)
         assert "gate rzx(theta) a,b" in qasm

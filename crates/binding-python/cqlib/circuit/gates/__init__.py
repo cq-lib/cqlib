@@ -15,14 +15,16 @@
 The ``cqlib.circuit.gates`` submodule provides gate type classes
 (:class:`StandardGate`, :class:`UnitaryGate`, :class:`MCGate`,
 :class:`CircuitGate`, :class:`Directive`, :class:`FrozenCircuit`) and
-36 pre-built standard-gate singleton constants (``H``, ``X``, ``CX``,
-``RX``, ``RZ``, etc.) for use with
+41 pre-built standard-gate singleton constants (``H``, ``X``, ``CX``,
+``RX``, ``RZ``, ``PauliRXX``, etc.) for use with
 :meth:`Circuit.append_gate <cqlib.circuit.Circuit.append_gate>`
 and :meth:`Circuit.append_unitary_gate
 <cqlib.circuit.Circuit.append_unitary_gate>`.
 
 See ``cqlib/circuit/gates/__init__.pyi`` for the complete API reference.
 """
+
+import warnings as _warnings
 
 from ..._native.circuit import gate as _gate_module
 
@@ -56,10 +58,15 @@ CX = StandardGate.CX
 CY = StandardGate.CY
 CZ = StandardGate.CZ
 SWAP = StandardGate.SWAP
-RXX = StandardGate.RXX
-RYY = StandardGate.RYY
-RZZ = StandardGate.RZZ
-RZX = StandardGate.RZX
+PauliRXX = StandardGate.PauliRXX
+PauliRXY = StandardGate.PauliRXY
+PauliRXZ = StandardGate.PauliRXZ
+PauliRYX = StandardGate.PauliRYX
+PauliRYY = StandardGate.PauliRYY
+PauliRYZ = StandardGate.PauliRYZ
+PauliRZX = StandardGate.PauliRZX
+PauliRZY = StandardGate.PauliRZY
+PauliRZZ = StandardGate.PauliRZZ
 RXY = StandardGate.RXY
 FSIM = StandardGate.FSIM
 
@@ -109,10 +116,20 @@ __all__ = [
     "CY",
     "CZ",
     "SWAP",
+    "PauliRXX",
+    "PauliRXY",
+    "PauliRXZ",
+    "PauliRYX",
+    "PauliRYY",
+    "PauliRYZ",
+    "PauliRZX",
+    "PauliRZY",
+    "PauliRZZ",
+    # Deprecated aliases remain exported for backward-compatible star imports.
     "RXX",
     "RYY",
-    "RZZ",
     "RZX",
+    "RZZ",
     "RXY",
     "FSIM",
     # Multi-Controlled
@@ -130,3 +147,23 @@ __all__ = [
     "Y2P",
     "Y2M",
 ]
+
+_LEGACY_GATE_ALIASES = {
+    "RXX": ("PauliRXX", PauliRXX),
+    "RYY": ("PauliRYY", PauliRYY),
+    "RZX": ("PauliRZX", PauliRZX),
+    "RZZ": ("PauliRZZ", PauliRZZ),
+}
+
+
+def __getattr__(name: str):
+    alias = _LEGACY_GATE_ALIASES.get(name)
+    if alias is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    canonical_name, gate = alias
+    _warnings.warn(
+        f"cqlib.circuit.gates.{name} is deprecated; use {canonical_name} instead",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    return gate

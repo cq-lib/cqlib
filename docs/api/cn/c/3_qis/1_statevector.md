@@ -196,10 +196,15 @@ int32_t statevector_apply_gphase(struct CStatevector *ptr, double phi);
 | `statevector_apply_cy(ptr, control, target)` | CY | 受控 Y。 |
 | `statevector_apply_cz(ptr, q0, q1)` | CZ | 受控 Z，两参数地位对称。 |
 | `statevector_apply_swap(ptr, q0, q1)` | SWAP | 交换两个比特。 |
-| `statevector_apply_rxx(ptr, q0, q1, theta)` | RXX(θ) | `exp(-i·θ/2·X⊗X)`。 |
-| `statevector_apply_ryy(ptr, q0, q1, theta)` | RYY(θ) | `exp(-i·θ/2·Y⊗Y)`。 |
-| `statevector_apply_rzz(ptr, q0, q1, theta)` | RZZ(θ) | `exp(-i·θ/2·Z⊗Z)`。 |
-| `statevector_apply_rzx(ptr, q0, q1, theta)` | RZX(θ) | `exp(-i·θ/2·Z⊗X)`。 |
+| `statevector_apply_pauli_rxx(ptr, q0, q1, theta)` | PauliRXX(θ) | `exp(-i·θ/2·X⊗X)`。 |
+| `statevector_apply_pauli_rxy(ptr, q0, q1, theta)` | PauliRXY(θ) | `exp(-i·θ/2·X⊗Y)`。 |
+| `statevector_apply_pauli_rxz(ptr, q0, q1, theta)` | PauliRXZ(θ) | `exp(-i·θ/2·X⊗Z)`。 |
+| `statevector_apply_pauli_ryx(ptr, q0, q1, theta)` | PauliRYX(θ) | `exp(-i·θ/2·Y⊗X)`。 |
+| `statevector_apply_pauli_ryy(ptr, q0, q1, theta)` | PauliRYY(θ) | `exp(-i·θ/2·Y⊗Y)`。 |
+| `statevector_apply_pauli_ryz(ptr, q0, q1, theta)` | PauliRYZ(θ) | `exp(-i·θ/2·Y⊗Z)`。 |
+| `statevector_apply_pauli_rzx(ptr, q0, q1, theta)` | PauliRZX(θ) | `exp(-i·θ/2·Z⊗X)`。 |
+| `statevector_apply_pauli_rzy(ptr, q0, q1, theta)` | PauliRZY(θ) | `exp(-i·θ/2·Z⊗Y)`。 |
+| `statevector_apply_pauli_rzz(ptr, q0, q1, theta)` | PauliRZZ(θ) | `exp(-i·θ/2·Z⊗Z)`。 |
 | `statevector_apply_crx(ptr, control, target, theta)` | CrX(θ) | 受控 `Rx(θ)`。 |
 | `statevector_apply_cry(ptr, control, target, theta)` | CrY(θ) | 受控 `Ry(θ)`。 |
 | `statevector_apply_crz(ptr, control, target, theta)` | CrZ(θ) | 受控 `Rz(θ)`。 |
@@ -224,7 +229,7 @@ int32_t statevector_apply_standard_gate(struct CStatevector *ptr,
                                         uintptr_t num_params);
 ```
 
-按名称施加标准门（如 `"H"`、`"CX"`、`"RZZ"`、`"FSIM"`），分派到对应的专用实现。
+按名称施加标准门（如 `"H"`、`"CX"`、`"PauliRZZ"`、`"FSIM"`；旧别名 `statevector_apply_r{xx,yy,zx,zz}` 以 `CQLIB_DEPRECATED` 保留导出），分派到对应的专用实现。
 
 - `ptr` (`CStatevector*`)：态矢量句柄。
 - `gate_name` (`const char*`)：NUL 结尾的标准门名。

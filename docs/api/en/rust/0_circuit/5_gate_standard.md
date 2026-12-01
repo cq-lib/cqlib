@@ -17,13 +17,13 @@ pub enum StandardGate {
     I,
     H,
     RX,
-    RXX,
+    PauliRXX,
     RXY,
     RY,
-    RYY,
+    PauliRYY,
     RZ,
-    RZX,
-    RZZ,
+    PauliRZX,
+    PauliRZZ,
     S,
     SDG,
     SWAP,
@@ -50,6 +50,11 @@ pub enum StandardGate {
     CRY,
     CRZ,
     FSIM,
+    PauliRXY,
+    PauliRXZ,
+    PauliRYX,
+    PauliRYZ,
+    PauliRZY,
 }
 ```
 
@@ -121,9 +126,11 @@ Multi-qubit gates establish correlations between qubits and are core operations 
 | `CZ` | 0 | controlled-Z. |
 | `CCX` | 0 | Toffoli gate, with two control qubits and one target qubit. |
 | `SWAP` | 0 | Exchange the states of two qubits. |
-| `RXX` / `RYY` / `RZZ` / `RZX` | 1 | Two-qubit Pauli rotation gates. |
+| `PauliRXX` / `PauliRXY` / `PauliRXZ` / `PauliRYX` / `PauliRYY` / `PauliRYZ` / `PauliRZX` / `PauliRZY` / `PauliRZZ` | 1 | Two-qubit Pauli rotation gates `exp(-i θ P⊗Q / 2)` (`P` on the first qubit, `Q` on the second). |
 | `CRX` / `CRY` / `CRZ` | 1 | Singly controlled parameterized rotation gates. |
 | `FSIM` | 2 | fSim gate, commonly used to describe two-qubit interactions in specific hardware. |
+
+> **Note (`RXY` vs `PauliRXY`)**: `StandardGate::RXY` is a **single-qubit**, 2-parameter gate `RXY(θ, φ)` (rotation by `θ` around the XY-plane axis at azimuth `φ`). `StandardGate::PauliRXY` is a **two-qubit**, 1-parameter Pauli rotation gate `exp(-i θ X⊗Y / 2)`. They are distinct gates and `RXY` is not deprecated.
 
 ### 4. Global phase gate
 
@@ -166,13 +173,14 @@ RY(θ) = exp(-i θ Y / 2)
 RZ(θ) = exp(-i θ Z / 2)
 ```
 
-Two-body Pauli rotation gates use a similar convention:
+Two-body Pauli rotation gates use the same half-angle convention (`P` on the first qubit, `Q` on the second qubit):
 
 ```text
-RXX(θ) = exp(-i θ X⊗X / 2)
-RYY(θ) = exp(-i θ Y⊗Y / 2)
-RZZ(θ) = exp(-i θ Z⊗Z / 2)
-RZX(θ) = exp(-i θ Z⊗X / 2)
+PauliR{P}{Q}(θ) = exp(-i θ P⊗Q / 2),  P, Q ∈ {X, Y, Z}
+
+PauliRXX(θ) = exp(-i θ X⊗X / 2)    PauliRXY(θ) = exp(-i θ X⊗Y / 2)    PauliRXZ(θ) = exp(-i θ X⊗Z / 2)
+PauliRYX(θ) = exp(-i θ Y⊗X / 2)    PauliRYY(θ) = exp(-i θ Y⊗Y / 2)    PauliRYZ(θ) = exp(-i θ Y⊗Z / 2)
+PauliRZX(θ) = exp(-i θ Z⊗X / 2)    PauliRZY(θ) = exp(-i θ Z⊗Y / 2)    PauliRZZ(θ) = exp(-i θ Z⊗Z / 2)
 ```
 
 `Phase(λ)` applies a phase to the `|1>` component; `GPhase(λ)` represents a global phase factor.
@@ -210,7 +218,7 @@ Common inverse gate relations are as follows:
 | `Y2P` / `Y2M` | Mutually inverse |
 | `XY2P` / `XY2M` | Mutually inverse, with parameters unchanged |
 | `Phase(λ)` / `GPhase(λ)` | Parameters are negated |
-| `RXX` / `RYY` / `RZZ` / `RZX` | Parameters are negated |
+| `PauliRXX` .. `PauliRZZ` (all 9 two-qubit Pauli rotations) | Parameter is negated (`-θ`) |
 | `RXY(θ, φ)` | `RXY(-θ, φ)`, with `φ` unchanged |
 | `FSIM(θ, φ)` | `FSIM(-θ, -φ)` |
 | `XY(θ)` | `XY(π + θ)` |
@@ -276,3 +284,16 @@ When more control qubits are needed, or control qubits are to be added to an arb
 | `CRX(θ)` | Singly controlled `RX(θ)` |
 | `CRY(θ)` | Singly controlled `RY(θ)` |
 | `CRZ(θ)` | Singly controlled `RZ(θ)` |
+
+---
+
+## Legacy two-qubit Pauli rotation aliases
+
+The four earlier enum variants have been unified into the 9-gate `PauliR*` family. `StandardGate::name()` always returns the canonical `"PauliR*"` name, while `StandardGate::from_name()` accepts canonical `"PauliR*"`, `"PAULI_R*"`, and the four legacy names below (deprecated Rust constants/methods remain available for migration):
+
+| Legacy name / method | Canonical replacement |
+| --- | --- |
+| `RXX` / `Circuit::rxx` | `StandardGate::PauliRXX` / `Circuit::pauli_rxx` |
+| `RYY` / `Circuit::ryy` | `StandardGate::PauliRYY` / `Circuit::pauli_ryy` |
+| `RZX` / `Circuit::rzx` | `StandardGate::PauliRZX` / `Circuit::pauli_rzx` |
+| `RZZ` / `Circuit::rzz` | `StandardGate::PauliRZZ` / `Circuit::pauli_rzz` |

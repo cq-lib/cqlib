@@ -325,33 +325,33 @@ class TestDensityMatrixTwoQubitGates:
         assert math.isclose(probs[0], 0.25)
 
     def test_apply_rxx(self):
-        """Test RXX gate."""
+        """Test PauliRXX gate."""
         dm = DensityMatrix(2)
-        dm.apply_rxx(0, 1, np.pi / 2)
+        dm.apply_pauli_rxx(0, 1, np.pi / 2)
         probs = dm.probabilities()
         assert abs(sum(probs) - 1.0) < 1e-10
 
     def test_apply_ryy(self):
-        """Test RYY gate."""
+        """Test PauliRYY gate."""
         dm = DensityMatrix(2)
-        dm.apply_ryy(0, 1, np.pi / 2)
+        dm.apply_pauli_ryy(0, 1, np.pi / 2)
         probs = dm.probabilities()
         assert abs(sum(probs) - 1.0) < 1e-10
 
     def test_apply_rzz(self):
-        """Test RZZ gate."""
+        """Test PauliRZZ gate."""
         dm = DensityMatrix(2)
         dm.apply_h(0)
         dm.apply_h(1)
-        dm.apply_rzz(0, 1, np.pi)
+        dm.apply_pauli_rzz(0, 1, np.pi)
         probs = dm.probabilities()
         assert math.isclose(probs[0], 0.25)
 
     def test_apply_rzx(self):
-        """Test RZX gate."""
+        """Test PauliRZX gate."""
         dm = DensityMatrix(2)
         dm.apply_h(0)
-        dm.apply_rzx(0, 1, np.pi / 4)
+        dm.apply_pauli_rzx(0, 1, np.pi / 4)
         probs = dm.probabilities()
         assert abs(sum(probs) - 1.0) < 1e-10
 

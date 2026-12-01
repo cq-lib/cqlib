@@ -138,7 +138,7 @@ print(c.global_phase)
 
 Two-qubit and three-qubit gates describe the interaction between multiple qubits, and are core components for constructing entangled states, controlled logic and the core structures of quantum algorithms. Unlike single-qubit gates, which only change the state of a single qubit, multi-qubit gates can establish correlations between different qubits: for example, `CX`, `CZ` and other controlled gates construct Bell states, GHZ states and various entangled circuits, and `SWAP` can adjust the logical positions between qubits.
 
-In actual quantum algorithms, multi-qubit gates usually play the role of "connecting" the information of different qubits. For example, QAOA commonly uses two-qubit parameterized gates such as `RZZ` to express the interaction terms in the problem Hamiltonian; quantum Fourier transform and phase estimation algorithms use controlled-phase operations; and error-correction and verification circuits often use gates such as `CX` and `CCX` to implement conditional flips and ancilla control.
+In actual quantum algorithms, multi-qubit gates usually play the role of "connecting" the information of different qubits. For example, QAOA commonly uses two-qubit parameterized gates such as `PauliRZZ` to express the interaction terms in the problem Hamiltonian; quantum Fourier transform and phase estimation algorithms use controlled-phase operations; and error-correction and verification circuits often use gates such as `CX` and `CCX` to implement conditional flips and ancilla control.
 
 | `Circuit` method | `StandardGate` | Parameters | Description |
 |---|---|---|---|
@@ -147,10 +147,15 @@ In actual quantum algorithms, multi-qubit gates usually play the role of "connec
 | `cz(control, target)` | `CZ` | 0 | Controlled Z gate |
 | `swap(a, b)` | `SWAP` | 0 | Swaps the states of two qubits |
 | `ccx(c1, c2, target)` | `CCX` | 0 | Toffoli gate |
-| `rxx(a, b, theta)` | `RXX` | 1 | `XX` Pauli rotation |
-| `ryy(a, b, theta)` | `RYY` | 1 | `YY` Pauli rotation |
-| `rzz(a, b, theta)` | `RZZ` | 1 | `ZZ` Pauli rotation |
-| `rzx(a, b, theta)` | `RZX` | 1 | `ZX` Pauli rotation |
+| `pauli_rxx(a, b, theta)` | `PauliRXX` | 1 | `XX` Pauli rotation |
+| `pauli_rxy(a, b, theta)` | `PauliRXY` | 1 | `XY` Pauli rotation |
+| `pauli_rxz(a, b, theta)` | `PauliRXZ` | 1 | `XZ` Pauli rotation |
+| `pauli_ryx(a, b, theta)` | `PauliRYX` | 1 | `YX` Pauli rotation |
+| `pauli_ryy(a, b, theta)` | `PauliRYY` | 1 | `YY` Pauli rotation |
+| `pauli_ryz(a, b, theta)` | `PauliRYZ` | 1 | `YZ` Pauli rotation |
+| `pauli_rzx(a, b, theta)` | `PauliRZX` | 1 | `ZX` Pauli rotation |
+| `pauli_rzy(a, b, theta)` | `PauliRZY` | 1 | `ZY` Pauli rotation |
+| `pauli_rzz(a, b, theta)` | `PauliRZZ` | 1 | `ZZ` Pauli rotation |
 | `crx(control, target, theta)` | `CRX` | 1 | Controlled `RX` gate|
 | `cry(control, target, theta)` | `CRY` | 1 | Controlled `RY` gate|
 | `crz(control, target, theta)` | `CRZ` | 1 | Controlled `RZ` gate|
@@ -166,7 +171,7 @@ c = Circuit(3)
 c.cx(0, 1)
 c.swap(1, 2)
 c.ccx(0, 1, 2)
-c.rzz(0, 2, theta)
+c.pauli_rzz(0, 2, theta)
 c.crx(1, 2, 0.25)
 c.fsim(0, 1, theta, phi)
 ```

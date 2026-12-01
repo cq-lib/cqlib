@@ -61,8 +61,8 @@ impl PyInstruction {
     ///
     /// * `ValueError` - If `name` does not match any standard gate.
     #[staticmethod]
-    fn from_name(name: &str) -> PyResult<Self> {
-        standard_gate_from_name(name)
+    fn from_name(py: Python<'_>, name: &str) -> PyResult<Self> {
+        standard_gate_from_name(py, name)?
             .map(|gate| Self {
                 inner: Instruction::Standard(gate),
             })

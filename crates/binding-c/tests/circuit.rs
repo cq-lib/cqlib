@@ -36,6 +36,8 @@ mod circuit_symbolic_matrix_test;
 mod circuit_test;
 #[path = "circuit/parameter_test.rs"]
 mod parameter_test;
+#[path = "circuit/pauli_rotation_test.rs"]
+mod pauli_rotation_test;
 #[path = "circuit/qubit_test.rs"]
 mod qubit_test;
 #[path = "circuit/symbolic_matrix_test.rs"]

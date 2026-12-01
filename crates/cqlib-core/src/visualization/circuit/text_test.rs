@@ -25,12 +25,12 @@ fn norm(s: &str) -> String {
     if s.starts_with('\n') {
         s.remove(0);
     }
-    s = s.trim_end_matches('\n').to_string();
     let trimmed = s
         .split('\n')
         .map(|line| line.trim_end_matches(' '))
         .collect::<Vec<_>>()
         .join("\n");
+    let trimmed = trimmed.trim_end_matches('\n');
     format!("{trimmed}\n\n")
 }
 

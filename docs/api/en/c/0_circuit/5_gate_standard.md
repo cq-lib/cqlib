@@ -71,14 +71,24 @@ Numeric variants pass angles as `double`; `_param` variants pass a `const CParam
 | `circuit_cy(ptr, control, target)` | CY | Controlled-Y; applies Y to the target when the control is `1`. |
 | `circuit_cz(ptr, control, target)` | CZ | Controlled-Z; applies Z to the target when the control is `1`. |
 | `circuit_swap(ptr, a, b)` | SWAP | Exchanges the states of two qubits. |
-| `circuit_rxx(ptr, a, b, theta)` | RXX | Two-body Pauli rotation exp(−iθ X⊗X/2). |
-| `circuit_rxx_param(ptr, a, b, param)` | RXX | Same gate, with a symbolic angle. |
-| `circuit_ryy(ptr, a, b, theta)` | RYY | Two-body Pauli rotation exp(−iθ Y⊗Y/2). |
-| `circuit_ryy_param(ptr, a, b, param)` | RYY | Same gate, with a symbolic angle. |
-| `circuit_rzz(ptr, a, b, theta)` | RZZ | Two-body Pauli rotation exp(−iθ Z⊗Z/2). |
-| `circuit_rzz_param(ptr, a, b, param)` | RZZ | Same gate, with a symbolic angle. |
-| `circuit_rzx(ptr, a, b, theta)` | RZX | Two-body Pauli rotation exp(−iθ Z⊗X/2), with Z on `a` and X on `b`. |
-| `circuit_rzx_param(ptr, a, b, param)` | RZX | Same gate, with a symbolic angle. |
+| `circuit_pauli_rxx(ptr, a, b, theta)` | PauliRXX | Two-body Pauli rotation exp(−iθ X⊗X/2). |
+| `circuit_pauli_rxx_param(ptr, a, b, param)` | PauliRXX | Same gate, with a symbolic angle. |
+| `circuit_pauli_rxy(ptr, a, b, theta)` | PauliRXY | Two-body Pauli rotation exp(−iθ X⊗Y/2), with X on `a` and Y on `b`. |
+| `circuit_pauli_rxy_param(ptr, a, b, param)` | PauliRXY | Same gate, with a symbolic angle. |
+| `circuit_pauli_rxz(ptr, a, b, theta)` | PauliRXZ | Two-body Pauli rotation exp(−iθ X⊗Z/2), with X on `a` and Z on `b`. |
+| `circuit_pauli_rxz_param(ptr, a, b, param)` | PauliRXZ | Same gate, with a symbolic angle. |
+| `circuit_pauli_ryx(ptr, a, b, theta)` | PauliRYX | Two-body Pauli rotation exp(−iθ Y⊗X/2), with Y on `a` and X on `b`. |
+| `circuit_pauli_ryx_param(ptr, a, b, param)` | PauliRYX | Same gate, with a symbolic angle. |
+| `circuit_pauli_ryy(ptr, a, b, theta)` | PauliRYY | Two-body Pauli rotation exp(−iθ Y⊗Y/2). |
+| `circuit_pauli_ryy_param(ptr, a, b, param)` | PauliRYY | Same gate, with a symbolic angle. |
+| `circuit_pauli_ryz(ptr, a, b, theta)` | PauliRYZ | Two-body Pauli rotation exp(−iθ Y⊗Z/2), with Y on `a` and Z on `b`. |
+| `circuit_pauli_ryz_param(ptr, a, b, param)` | PauliRYZ | Same gate, with a symbolic angle. |
+| `circuit_pauli_rzx(ptr, a, b, theta)` | PauliRZX | Two-body Pauli rotation exp(−iθ Z⊗X/2), with Z on `a` and X on `b`. |
+| `circuit_pauli_rzx_param(ptr, a, b, param)` | PauliRZX | Same gate, with a symbolic angle. |
+| `circuit_pauli_rzy(ptr, a, b, theta)` | PauliRZY | Two-body Pauli rotation exp(−iθ Z⊗Y/2), with Z on `a` and Y on `b`. |
+| `circuit_pauli_rzy_param(ptr, a, b, param)` | PauliRZY | Same gate, with a symbolic angle. |
+| `circuit_pauli_rzz(ptr, a, b, theta)` | PauliRZZ | Two-body Pauli rotation exp(−iθ Z⊗Z/2). |
+| `circuit_pauli_rzz_param(ptr, a, b, param)` | PauliRZZ | Same gate, with a symbolic angle. |
 | `circuit_crx(ptr, control, target, theta)` | CRX | Controlled RX(θ); rotates the target when the control is `1`. |
 | `circuit_crx_param(ptr, control, target, param)` | CRX | Same gate, with a symbolic angle. |
 | `circuit_cry(ptr, control, target, theta)` | CRY | Controlled RY(θ); rotates the target when the control is `1`. |
@@ -109,14 +119,17 @@ RZ(θ) = exp(-i θ Z / 2)
 RXY(θ, φ) = rotation by θ about the XY-plane axis at azimuth φ (half-angle convention)
 ```
 
-Two-body Pauli rotation gates use the same convention:
+Two-body Pauli rotation gates use the same convention (`P` on qubit `a`, `Q` on qubit `b`):
 
 ```text
-RXX(θ) = exp(-i θ X⊗X / 2)
-RYY(θ) = exp(-i θ Y⊗Y / 2)
-RZZ(θ) = exp(-i θ Z⊗Z / 2)
-RZX(θ) = exp(-i θ Z⊗X / 2)
+PauliR{P}{Q}(θ) = exp(-i θ P⊗Q / 2),  P, Q ∈ {X, Y, Z}
+
+PauliRXX(θ) = exp(-i θ X⊗X / 2)    PauliRXY(θ) = exp(-i θ X⊗Y / 2)    PauliRXZ(θ) = exp(-i θ X⊗Z / 2)
+PauliRYX(θ) = exp(-i θ Y⊗X / 2)    PauliRYY(θ) = exp(-i θ Y⊗Y / 2)    PauliRYZ(θ) = exp(-i θ Y⊗Z / 2)
+PauliRZX(θ) = exp(-i θ Z⊗X / 2)    PauliRZY(θ) = exp(-i θ Z⊗Y / 2)    PauliRZZ(θ) = exp(-i θ Z⊗Z / 2)
 ```
+
+> **Note (`circuit_rxy` vs `circuit_pauli_rxy`)**: `circuit_rxy` / `circuit_rxy_param` append the **single-qubit**, 2-parameter gate `RXY(θ, φ)`. `circuit_pauli_rxy` / `circuit_pauli_rxy_param` append the **two-qubit**, 1-parameter Pauli rotation gate `PauliRXY(θ)`. `circuit_rxy` is not deprecated.
 
 Matrix forms of the remaining gates:
 
@@ -157,6 +170,19 @@ if (circuit_rz_param(c, 0, theta) != 0) {
 param_free(theta);
 circuit_free(c);
 ```
+
+---
+
+## Deprecated legacy aliases
+
+The following 8 legacy C symbols remain exported with unchanged ABI and forward directly to the canonical `circuit_pauli_r*` functions. They are annotated with `CQLIB_DEPRECATED(...)` in `cqlib_c.h`:
+
+| Deprecated function | Canonical replacement |
+| --- | --- |
+| `circuit_rxx` / `circuit_rxx_param` | `circuit_pauli_rxx` / `circuit_pauli_rxx_param` |
+| `circuit_ryy` / `circuit_ryy_param` | `circuit_pauli_ryy` / `circuit_pauli_ryy_param` |
+| `circuit_rzx` / `circuit_rzx_param` | `circuit_pauli_rzx` / `circuit_pauli_rzx_param` |
+| `circuit_rzz` / `circuit_rzz_param` | `circuit_pauli_rzz` / `circuit_pauli_rzz_param` |
 
 ---
 

@@ -184,8 +184,13 @@ pub fn dumps(circuit: &Circuit) -> Result<String, Qasm3DumpError> {
     }
 
     for gate in &extension_gates {
+        let def = extension_gate_definition(*gate).ok_or_else(|| {
+            Qasm3DumpError::FormatError(format!(
+                "Missing OpenQASM 3 extension gate definition for '{gate}'"
+            ))
+        })?;
         writeln!(&mut output)?;
-        writeln!(&mut output, "{}", extension_gate_definition(*gate).unwrap())?;
+        writeln!(&mut output, "{def}")?;
     }
     for gate in defined_gates.values() {
         writeln!(&mut output)?;

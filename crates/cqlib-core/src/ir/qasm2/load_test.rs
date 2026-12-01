@@ -1579,3 +1579,41 @@ fn test_pauli_rotations_in_conditional_broadcast_and_gate_body() {
     );
     assert!(loads(&dumped).is_ok(), "{dumped}");
 }
+
+#[test]
+fn test_qasm2_pauli_roundtrip_preserves_standard_gate_and_custom_override() {
+    let mut circuit = Circuit::new(2);
+    circuit
+        .pauli_rxy(Qubit::new(0), Qubit::new(1), 0.37)
+        .unwrap();
+    circuit
+        .pauli_rzz(Qubit::new(1), Qubit::new(0), -0.21)
+        .unwrap();
+
+    let dumped = dumps(&circuit).unwrap();
+    let mut reloaded = loads(&dumped).unwrap();
+    assert_standard_gate(&reloaded, 0, StandardGate::PauliRXY, &[0, 1], &[0.37]);
+    assert_standard_gate(&reloaded, 1, StandardGate::PauliRZZ, &[1, 0], &[-0.21]);
+
+    // Appending another native PauliRXY and re-exporting must not hit a gate-name conflict.
+    reloaded
+        .pauli_rxy(Qubit::new(1), Qubit::new(0), 0.55)
+        .unwrap();
+    let redumped = dumps(&reloaded).unwrap();
+    let reloaded2 = loads(&redumped).unwrap();
+    assert_standard_gate(&reloaded2, 2, StandardGate::PauliRXY, &[1, 0], &[0.55]);
+
+    // A user-defined gate with the same name but a different body must stay a custom CircuitGate.
+    let custom_qasm = r#"
+        OPENQASM 2.0;
+        include "qelib1.inc";
+        gate paulirxy(t) a, b { cx a, b; }
+        qreg q[2];
+        paulirxy(0.37) q[0], q[1];
+    "#;
+    let custom_circuit = loads(custom_qasm).unwrap();
+    assert!(matches!(
+        custom_circuit.operations()[0].instruction,
+        Instruction::CircuitGate(_)
+    ));
+}

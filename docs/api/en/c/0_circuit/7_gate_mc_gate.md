@@ -27,7 +27,7 @@ Parameters are passed as `CParameter` symbolic expressions (numeric angles are w
 
 ### Supported base gate names
 
-`I`, `H`, `X`, `Y`, `Z`, `S`, `SDG`, `T`, `TDG`, `X2P`, `X2M`, `Y2P`, `Y2M`, `RX`, `RY`, `RZ`, `Phase`, `GPhase`, `U`, `XY`, `XY2P`, `XY2M`, `RXY`, `SWAP`, `RXX`, `RYY`, `RZZ`, `RZX`, `CX`, `CY`, `CZ`, `CCX`, `CRX`, `CRY`, `CRZ`, `fSim` (both `FSIM` and `fSim` are accepted).
+`I`, `H`, `X`, `Y`, `Z`, `S`, `SDG`, `T`, `TDG`, `X2P`, `X2M`, `Y2P`, `Y2M`, `RX`, `RY`, `RZ`, `Phase`, `GPhase`, `U`, `XY`, `XY2P`, `XY2M`, `RXY`, `SWAP`, `PauliRXX`, `PauliRXY`, `PauliRXZ`, `PauliRYX`, `PauliRYY`, `PauliRYZ`, `PauliRZX`, `PauliRZY`, `PauliRZZ`, `CX`, `CY`, `CZ`, `CCX`, `CRX`, `CRY`, `CRZ`, `fSim` (`FSIM` / `fSim`, `PAULI_R*`, and legacy aliases `RXX`, `RYY`, `RZX`, `RZZ` are also accepted).
 
 ### MCX example
 

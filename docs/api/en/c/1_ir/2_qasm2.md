@@ -72,11 +72,11 @@ Returns: 0 on success; -1 when either pointer is NULL; -8 when the path is not v
 
 ## Supported OpenQASM 2.0 subset
 
-- Standard and parameterized gates, including `ch`/`cu1`/`cu3` and `sx`/`sxdg`/`crx`/`cry`/`crz`/`rxx`/`ryy`/`rzz`/`fsim`
+- Standard and parameterized gates, including `ch`/`cu1`/`cu3` and `sx`/`sxdg`/`crx`/`cry`/`crz`/`rxx`/`ryy`/`rzx`/`rzz`/`paulirxy`/`paulirxz`/`pauliryx`/`pauliryz`/`paulirzy`/`fsim` (loading also accepts `paulirxx`/`pauliryy`/`paulirzx`/`paulirzz`)
 - Measurement, barrier, and reset statements
 - `qreg`, `creg`, and `opaque` declarations, plus `if (creg == integer) qop;` conditionals
 - `CircuitGate` dumped as a gate definition; matrix-only unitary gates dumped as `opaque` declarations
-- Extension gates not covered directly are emitted as `gate` definitions (e.g. `crx`/`cry`/`rzz`/`rxx`/`ryy`/`rzx`)
+- Extension gates not covered directly are emitted as `gate` definitions (e.g. `crx`/`cry`/`rzz`/`rxx`/`ryy`/`rzx`/`paulirxy`..`paulirzy`)
 - `include "qelib1.inc";` is handled as a built-in include; the file need not exist locally
 
 Dumping trades against the expressiveness of OpenQASM 2.0; the following structures fail:
@@ -86,7 +86,7 @@ Dumping trades against the expressiveness of OpenQASM 2.0; the following structu
 - Measurement and reset inside `gate` definition bodies
 - Bit-wise conditions (e.g. `if (c[0] == 1)`) and conditional barriers
 
-`rzx` appears only in the dumped extension gate definitions and is not accepted when loading; global phase is not written as a statement but only as a comment, and is not restored when reloading.
+Global phase is not written as a statement but only as a comment, and is not restored when reloading.
 
 ---
 

@@ -72,11 +72,11 @@ C 绑定提供 OpenQASM 2.0 文本与 `CCircuit` 之间的四个转换入口。�
 
 ## 支持的 OpenQASM 2.0 子集
 
-- 标准门与参数门，含 `ch`/`cu1`/`cu3` 与 `sx`/`sxdg`/`crx`/`cry`/`crz`/`rxx`/`ryy`/`rzz`/`fsim`
+- 标准门与参数门，含 `ch`/`cu1`/`cu3` 与 `sx`/`sxdg`/`crx`/`cry`/`crz`/`rxx`/`ryy`/`rzx`/`rzz`/`paulirxy`/`paulirxz`/`pauliryx`/`pauliryz`/`paulirzy`/`fsim`（加载亦兼容 `paulirxx`/`pauliryy`/`paulirzx`/`paulirzz`）
 - 测量、屏障、复位等指令
 - `qreg`、`creg`、`opaque` 声明，以及 `if (creg == 整数) qop;` 条件语句
 - `CircuitGate` 导出为门定义；只带矩阵的酉门导出为 `opaque` 声明
-- 未直接覆盖的扩展门以 `gate` 定义形式输出（如 `crx`/`cry`/`rzz`/`rxx`/`ryy`/`rzx`）
+- 未直接覆盖的扩展门以 `gate` 定义形式输出（如 `crx`/`cry`/`rzz`/`rxx`/`ryy`/`rzx`/`paulirxy`..`paulirzy`）
 - `include "qelib1.inc";` 按内建引入处理，不要求本地存在该文件
 
 导出会按 OpenQASM 2.0 的表达能力取舍，下列结构会失败：
@@ -86,7 +86,7 @@ C 绑定提供 OpenQASM 2.0 文本与 `CCircuit` 之间的四个转换入口。�
 - `gate` 定义体内的测量与复位
 - 逐位条件（如 `if (c[0] == 1)`）与条件屏障
 
-`rzx` 只出现在导出侧的扩展门定义中，加载不接受；全局相位不写成语句，只作为注释输出，重新加载时不会恢复。
+全局相位不写成语句，只作为注释输出，重新加载时不会恢复。
 
 ---
 

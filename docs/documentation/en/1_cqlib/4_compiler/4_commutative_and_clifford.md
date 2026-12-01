@@ -84,7 +84,7 @@ If speed matters more in large-scale static analysis, the matrix fallback check 
 The compiler recognizes several classes of common relations:
 
 - two gates acting on disjoint qubit sets always commute exactly;
-- diagonal gates commute with each other, for example `RZ`, `Phase`, `S`, `T`, `CZ`, `RZZ`;
+- diagonal gates commute with each other, for example `RZ`, `Phase`, `S`, `T`, `CZ`, `PauliRZZ`;
 - rotations about the same axis commute, for example consecutive `RZ(a)` and `RZ(b)`;
 - Pauli string rotations commute when the number of anticommuting positions is even;
 - `CX` commutes with Z-axis operations on the control qubit;

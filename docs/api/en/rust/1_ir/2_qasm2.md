@@ -80,11 +80,11 @@ Write the dump result to a file, returning `Result<(), QasmDumpError>`; a file w
 
 According to the current implementation, QASM2 import and export support:
 
-- Standard gates and parameterized gates, including `ch/cu1/cu3` and `sx/sxdg/crx/cry/crz/rxx/ryy/rzz/fsim`
+- Standard gates and parameterized gates, including `ch/cu1/cu3` and `sx/sxdg/crx/cry/crz/rxx/ryy/rzx/rzz/paulirxy/paulirxz/pauliryx/pauliryz/paulirzy/fsim` (loading also accepts `paulirxx/pauliryy/paulirzx/paulirzz`)
 - Instructions such as measurement, barrier and reset
 - `qreg`, `creg` and `opaque` declarations, and the conditional statement `if (creg == integer) qop;`
 - Export of `CircuitGate` definitions; a unitary gate that carries only a matrix is dumped as an `opaque` declaration
-- Extension gates not covered directly are emitted as `gate` definitions (for example `crx/cry/rzz/rxx/ryy/rzx`)
+- Extension gates not covered directly are emitted as `gate` definitions (for example `crx/cry/rzz/rxx/ryy/rzx/paulirxy..paulirzy`)
 - `include "qelib1.inc";` is treated as a built-in include; the file need not exist locally
 
 ## Limitations
@@ -96,7 +96,7 @@ Dumping makes trade-offs according to the expressive power of OpenQASM 2.0; the 
 - Measurement and reset inside a `gate` definition body
 - Bit-wise conditions (for example `if (c[0] == 1)`) and conditional barriers
 
-On the loading side, `loads` does not resolve external files brought in by `include`; only `load` resolves them relative to the directory of the file. `rzx` appears only in the extension gate definitions on the dumping side and is not accepted on loading; global phase is not written as a statement but emitted only as a comment, and is not restored on reload.
+On the loading side, `loads` does not resolve external files brought in by `include`; only `load` resolves them relative to the directory of the file. Global phase is not written as a statement but emitted only as a comment, and is not restored on reload.
 
 ## Minimal example
 

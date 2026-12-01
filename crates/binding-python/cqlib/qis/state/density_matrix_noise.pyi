@@ -254,20 +254,56 @@ class DensityMatrixNoise:
         """Applies the SWAP gate with optional noise."""
         ...
 
+    def apply_pauli_rxx(self, q0: int, q1: int, theta: float) -> None:
+        """Applies the PauliRXX gate with optional noise."""
+        ...
+
+    def apply_pauli_rxy(self, q0: int, q1: int, theta: float) -> None:
+        """Applies the PauliRXY gate with optional noise."""
+        ...
+
+    def apply_pauli_rxz(self, q0: int, q1: int, theta: float) -> None:
+        """Applies the PauliRXZ gate with optional noise."""
+        ...
+
+    def apply_pauli_ryx(self, q0: int, q1: int, theta: float) -> None:
+        """Applies the PauliRYX gate with optional noise."""
+        ...
+
+    def apply_pauli_ryy(self, q0: int, q1: int, theta: float) -> None:
+        """Applies the PauliRYY gate with optional noise."""
+        ...
+
+    def apply_pauli_ryz(self, q0: int, q1: int, theta: float) -> None:
+        """Applies the PauliRYZ gate with optional noise."""
+        ...
+
+    def apply_pauli_rzx(self, q0: int, q1: int, theta: float) -> None:
+        """Applies the PauliRZX gate with optional noise."""
+        ...
+
+    def apply_pauli_rzy(self, q0: int, q1: int, theta: float) -> None:
+        """Applies the PauliRZY gate with optional noise."""
+        ...
+
+    def apply_pauli_rzz(self, q0: int, q1: int, theta: float) -> None:
+        """Applies the PauliRZZ gate with optional noise."""
+        ...
+
     def apply_rxx(self, q0: int, q1: int, theta: float) -> None:
-        """Applies the RXX gate with optional noise."""
+        """Deprecated: use :meth:`apply_pauli_rxx` instead."""
         ...
 
     def apply_ryy(self, q0: int, q1: int, theta: float) -> None:
-        """Applies the RYY gate with optional noise."""
+        """Deprecated: use :meth:`apply_pauli_ryy` instead."""
         ...
 
     def apply_rzz(self, q0: int, q1: int, theta: float) -> None:
-        """Applies the RZZ gate with optional noise."""
+        """Deprecated: use :meth:`apply_pauli_rzz` instead."""
         ...
 
     def apply_rzx(self, q0: int, q1: int, theta: float) -> None:
-        """Applies the RZX gate with optional noise."""
+        """Deprecated: use :meth:`apply_pauli_rzx` instead."""
         ...
 
     def apply_crx(self, control: int, target: int, theta: float) -> None:

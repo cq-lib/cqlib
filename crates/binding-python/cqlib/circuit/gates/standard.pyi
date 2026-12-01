@@ -57,11 +57,21 @@ class StandardGate:
     RX: StandardGate
     RY: StandardGate
     RZ: StandardGate
+    RXY: StandardGate
     U: StandardGate
     Phase: StandardGate
     GPhase: StandardGate
+    PauliRXX: StandardGate
+    PauliRXY: StandardGate
+    PauliRXZ: StandardGate
+    PauliRYX: StandardGate
+    PauliRYY: StandardGate
+    PauliRYZ: StandardGate
+    PauliRZX: StandardGate
+    PauliRZY: StandardGate
+    PauliRZZ: StandardGate
+    # Deprecated aliases for PauliRXX / PauliRYY / PauliRZX / PauliRZZ
     RXX: StandardGate
-    RXY: StandardGate
     RYY: StandardGate
     RZX: StandardGate
     RZZ: StandardGate
@@ -92,6 +102,9 @@ class StandardGate:
         """Resolve a case-insensitive standard-gate name to its definition.
 
         ``StandardGate.from_name('cx')`` returns ``StandardGate.CX``.
+        Legacy bare names ``'RXX'``, ``'RYY'``, ``'RZX'``, and ``'RZZ'``
+        (case-insensitive) emit a :class:`DeprecationWarning` and resolve to
+        their canonical ``PauliR*`` gate.
 
         Raises:
             ValueError: If ``name`` does not match any standard gate.

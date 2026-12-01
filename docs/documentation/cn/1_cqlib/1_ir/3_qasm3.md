@@ -102,7 +102,7 @@ include "stdgates.inc";
 
 引入。Cqlib 依赖 OpenQASM 3 前端识别标准库门。导出时也会写出 `include "stdgates.inc";`，方便外部 OpenQASM 3 工具读取。
 
-对于 Cqlib 有、但 `stdgates.inc` 不一定直接提供的扩展门，导出器会在主线路前生成 gate definition。例如 `x2p`、`rxx`、`rzz`、`rzx`、`fsim` 等可能被写成自定义 gate。
+对于 Cqlib 有、但 `stdgates.inc` 不一定直接提供的扩展门，导出器会在主线路前生成 gate definition。例如 `x2p`、`rxx`、`rzz`、`rzx`、`paulirxy`..`paulirzy`、`fsim` 等可能被写成自定义 gate。
 
 ## 6. 测量赋值
 

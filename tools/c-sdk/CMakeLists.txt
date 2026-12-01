@@ -94,6 +94,50 @@ if(CQLIB_FULL_TESTS_DIR)
         add_executable(${test_target} "${src}")
         cqlib_configure_test_target(${test_target} cqlib::shared ${is_cpp})
     endforeach()
+
+    set(pauli_probe_script "${CQLIB_FULL_TESTS_DIR}/core/pauli_deprecation_probe.cmake")
+    set(pauli_probe_src "${CQLIB_FULL_TESTS_DIR}/core/pauli_deprecation_probe.c.in")
+    if(EXISTS "${pauli_probe_script}" AND EXISTS "${pauli_probe_src}")
+        get_target_property(cqlib_inc_dirs cqlib::shared INTERFACE_INCLUDE_DIRECTORIES)
+        list(GET cqlib_inc_dirs 0 cqlib_header_dir)
+        # Forward the parent toolchain so the nested probe project sees the
+        # same system headers (MSVC INCLUDE paths, macOS SDK sysroot, ...).
+        set(pauli_probe_toolchain_args
+            "-DGENERATOR=${CMAKE_GENERATOR}"
+            "-DGENERATOR_PLATFORM=${CMAKE_GENERATOR_PLATFORM}"
+            "-DGENERATOR_TOOLSET=${CMAKE_GENERATOR_TOOLSET}"
+            "-DMAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}"
+            "-DOSX_SYSROOT=${CMAKE_OSX_SYSROOT}"
+            "-DOSX_ARCHITECTURES=${CMAKE_OSX_ARCHITECTURES}"
+            "-DBUILD_CONFIG=$<IF:$<CONFIG:>,Release,$<CONFIG>>"
+        )
+        add_test(
+            NAME full_core_pauli_deprecation_probe_c11
+            COMMAND "${CMAKE_COMMAND}"
+                "-DCOMPILER=${CMAKE_C_COMPILER}"
+                "-DCOMPILER_ID=${CMAKE_C_COMPILER_ID}"
+                "-DCOMPILER_SIMULATE_ID=${CMAKE_C_SIMULATE_ID}"
+                "-DLANG=C"
+                "-DHEADER_DIR=${cqlib_header_dir}"
+                "-DPROBE_SRC=${pauli_probe_src}"
+                ${pauli_probe_toolchain_args}
+                "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/work/pauli_probe_c11"
+                -P "${pauli_probe_script}"
+        )
+        add_test(
+            NAME full_core_pauli_deprecation_probe_cpp17
+            COMMAND "${CMAKE_COMMAND}"
+                "-DCOMPILER=${CMAKE_CXX_COMPILER}"
+                "-DCOMPILER_ID=${CMAKE_CXX_COMPILER_ID}"
+                "-DCOMPILER_SIMULATE_ID=${CMAKE_CXX_SIMULATE_ID}"
+                "-DLANG=CXX"
+                "-DHEADER_DIR=${cqlib_header_dir}"
+                "-DPROBE_SRC=${pauli_probe_src}"
+                ${pauli_probe_toolchain_args}
+                "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/work/pauli_probe_cpp17"
+                -P "${pauli_probe_script}"
+        )
+    endif()
 else()
     # Staged SDK consumer smoke suite: static + shared linking.
     foreach(kind static shared)

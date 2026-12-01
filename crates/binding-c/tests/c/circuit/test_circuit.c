@@ -112,10 +112,10 @@ static void test_extended_gates(void) {
     assert(circuit_swap(circuit, 1, 2) == 0);
 
     /* Section 2.1.4: two-qubit param gates (numeric) */
-    assert(circuit_rxx(circuit, 0, 1, 0.5) == 0);
-    assert(circuit_ryy(circuit, 1, 2, 0.5) == 0);
-    assert(circuit_rzz(circuit, 0, 2, 0.5) == 0);
-    assert(circuit_rzx(circuit, 1, 0, 0.5) == 0);
+    assert(circuit_pauli_rxx(circuit, 0, 1, 0.5) == 0);
+    assert(circuit_pauli_ryy(circuit, 1, 2, 0.5) == 0);
+    assert(circuit_pauli_rzz(circuit, 0, 2, 0.5) == 0);
+    assert(circuit_pauli_rzx(circuit, 1, 0, 0.5) == 0);
     assert(circuit_crx(circuit, 0, 1, 0.5) == 0);
     assert(circuit_cry(circuit, 1, 2, 0.5) == 0);
     assert(circuit_crz(circuit, 0, 2, 0.5) == 0);

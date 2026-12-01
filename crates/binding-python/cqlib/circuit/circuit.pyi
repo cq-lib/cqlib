@@ -487,41 +487,44 @@ class Circuit:
     def ccx(self, control1: QubitLike, control2: QubitLike, target: QubitLike) -> None:
         """Append a doubly-controlled-X (Toffoli) gate."""
         ...
+    def pauli_rxx(self, a: QubitLike, b: QubitLike, theta: ParamLike) -> None:
+        """Append a PauliRXX(theta) gate: exp(-i * theta / 2 * (X ⊗ X))."""
+        ...
+    def pauli_rxy(self, a: QubitLike, b: QubitLike, theta: ParamLike) -> None:
+        """Append a PauliRXY(theta) gate: exp(-i * theta / 2 * (X ⊗ Y))."""
+        ...
+    def pauli_rxz(self, a: QubitLike, b: QubitLike, theta: ParamLike) -> None:
+        """Append a PauliRXZ(theta) gate: exp(-i * theta / 2 * (X ⊗ Z))."""
+        ...
+    def pauli_ryx(self, a: QubitLike, b: QubitLike, theta: ParamLike) -> None:
+        """Append a PauliRYX(theta) gate: exp(-i * theta / 2 * (Y ⊗ X))."""
+        ...
+    def pauli_ryy(self, a: QubitLike, b: QubitLike, theta: ParamLike) -> None:
+        """Append a PauliRYY(theta) gate: exp(-i * theta / 2 * (Y ⊗ Y))."""
+        ...
+    def pauli_ryz(self, a: QubitLike, b: QubitLike, theta: ParamLike) -> None:
+        """Append a PauliRYZ(theta) gate: exp(-i * theta / 2 * (Y ⊗ Z))."""
+        ...
+    def pauli_rzx(self, a: QubitLike, b: QubitLike, theta: ParamLike) -> None:
+        """Append a PauliRZX(theta) gate: exp(-i * theta / 2 * (Z ⊗ X))."""
+        ...
+    def pauli_rzy(self, a: QubitLike, b: QubitLike, theta: ParamLike) -> None:
+        """Append a PauliRZY(theta) gate: exp(-i * theta / 2 * (Z ⊗ Y))."""
+        ...
+    def pauli_rzz(self, a: QubitLike, b: QubitLike, theta: ParamLike) -> None:
+        """Append a PauliRZZ(theta) gate: exp(-i * theta / 2 * (Z ⊗ Z))."""
+        ...
     def rxx(self, a: QubitLike, b: QubitLike, theta: ParamLike) -> None:
-        """Append an RXX(theta) gate (rotation about XX).
-
-        Args:
-            a: First qubit.
-            b: Second qubit.
-            theta: Rotation angle (float or :class:`Parameter`).
-        """
+        """Deprecated: use :meth:`pauli_rxx` instead."""
         ...
     def ryy(self, a: QubitLike, b: QubitLike, theta: ParamLike) -> None:
-        """Append an RYY(theta) gate (rotation about YY).
-
-        Args:
-            a: First qubit.
-            b: Second qubit.
-            theta: Rotation angle (float or :class:`Parameter`).
-        """
+        """Deprecated: use :meth:`pauli_ryy` instead."""
         ...
     def rzz(self, a: QubitLike, b: QubitLike, theta: ParamLike) -> None:
-        """Append an RZZ(theta) gate (rotation about ZZ).
-
-        Args:
-            a: First qubit.
-            b: Second qubit.
-            theta: Rotation angle (float or :class:`Parameter`).
-        """
+        """Deprecated: use :meth:`pauli_rzz` instead."""
         ...
     def rzx(self, a: QubitLike, b: QubitLike, theta: ParamLike) -> None:
-        """Append an RZX(theta) gate (rotation about ZX).
-
-        Args:
-            a: First qubit (Z operand).
-            b: Second qubit (X operand).
-            theta: Rotation angle (float or :class:`Parameter`).
-        """
+        """Deprecated: use :meth:`pauli_rzx` instead."""
         ...
     def crx(self, control: QubitLike, target: QubitLike, theta: ParamLike) -> None:
         """Append a controlled-RX(theta) gate.

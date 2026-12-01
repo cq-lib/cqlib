@@ -34,10 +34,15 @@ def test_two_qubit_gate_methods(method, expected_name):
 @pytest.mark.parametrize(
     ("method", "expected_name"),
     [
-        ("rxx", "PauliRXX"),
-        ("ryy", "PauliRYY"),
-        ("rzz", "PauliRZZ"),
-        ("rzx", "PauliRZX"),
+        ("pauli_rxx", "PauliRXX"),
+        ("pauli_rxy", "PauliRXY"),
+        ("pauli_rxz", "PauliRXZ"),
+        ("pauli_ryx", "PauliRYX"),
+        ("pauli_ryy", "PauliRYY"),
+        ("pauli_ryz", "PauliRYZ"),
+        ("pauli_rzx", "PauliRZX"),
+        ("pauli_rzy", "PauliRZY"),
+        ("pauli_rzz", "PauliRZZ"),
         ("crx", "CRX"),
         ("cry", "CRY"),
         ("crz", "CRZ"),
@@ -57,7 +62,7 @@ def test_two_qubit_gate_sequence_and_matrix_shape():
     circuit = Circuit(2)
     circuit.h(0)
     circuit.cx(0, 1)
-    circuit.rzz(0, 1, 0.25)
+    circuit.pauli_rzz(0, 1, 0.25)
 
     assert [op.instruction.instruction.name for op in circuit.operations] == [
         "H",

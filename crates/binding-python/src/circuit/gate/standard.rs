@@ -19,16 +19,17 @@
 use crate::circuit::error::{CircuitError as PyCircuitError, ParameterError as PyParameterError};
 use crate::circuit::gate::PyMcGate;
 use crate::circuit::parameter::PyParameter;
-use crate::utils::{hash_value, python_string_literal};
+use crate::utils::{hash_value, warn_deprecated};
 use cqlib_core::circuit::CircuitError as CoreCircuitError;
 use cqlib_core::circuit::Parameter;
 use cqlib_core::circuit::error::ParameterError;
 use cqlib_core::circuit::gate::{MCGate, StandardGate};
 use num_complex::Complex64;
 use numpy::{PyArray2, ToPyArray};
-use pyo3::exceptions::{PyRuntimeError, PyTypeError, PyValueError};
+use pyo3::exceptions::{PyAttributeError, PyRuntimeError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
+use std::ffi::CStr;
 use std::sync::RwLock;
 
 /// Native standard gate with optional bound symbolic parameters.
@@ -88,8 +89,8 @@ impl PyStandardGate {
     ///
     /// * `ValueError` - If `name` does not match any standard gate.
     #[staticmethod]
-    fn from_name(name: &str) -> PyResult<Self> {
-        standard_gate_from_name(name).map_or_else(
+    fn from_name(py: Python<'_>, name: &str) -> PyResult<Self> {
+        standard_gate_from_name(py, name)?.map_or_else(
             || {
                 Err(PyValueError::new_err(format!(
                     "unknown standard gate name: {name:?}"
@@ -358,18 +359,87 @@ impl PyStandardGate {
     }
 }
 
+/// Private read-only descriptor for deprecated two-qubit Pauli rotation aliases
+/// on `StandardGate` (e.g. `StandardGate.RXX -> StandardGate.PauliRXX`).
+///
+/// Note: `StandardGate` is built against `abi3-py311`, where PyO3's
+/// `immutable_type` (`Py_TPFLAGS_IMMUTABLETYPE`) is unavailable until
+/// `abi3-py314`; this data descriptor enforces read-only semantics on
+/// instance attribute access while preserving singleton identity on class
+/// attribute reads.
+#[pyclass(
+    name = "_DeprecatedStandardGateAlias",
+    module = "cqlib.circuit.gates",
+    frozen,
+    skip_from_py_object
+)]
+struct PyDeprecatedStandardGateAlias {
+    target: Py<PyStandardGate>,
+    message: &'static CStr,
+}
+
+#[pymethods]
+impl PyDeprecatedStandardGateAlias {
+    fn __get__(
+        &self,
+        py: Python<'_>,
+        _instance: &Bound<'_, PyAny>,
+        _owner: &Bound<'_, PyAny>,
+    ) -> PyResult<Py<PyStandardGate>> {
+        warn_deprecated(py, self.message)?;
+        Ok(self.target.clone_ref(py))
+    }
+
+    fn __set__(&self, _instance: &Bound<'_, PyAny>, _value: &Bound<'_, PyAny>) -> PyResult<()> {
+        Err(PyAttributeError::new_err(
+            "deprecated StandardGate alias is read-only",
+        ))
+    }
+
+    fn __delete__(&self, _instance: &Bound<'_, PyAny>) -> PyResult<()> {
+        Err(PyAttributeError::new_err(
+            "deprecated StandardGate alias is read-only",
+        ))
+    }
+}
+
+/// Legacy two-qubit Pauli rotation attribute aliases and their deprecation messages.
+const LEGACY_PAULI_ALIASES: [(&str, StandardGate, &CStr); 4] = [
+    (
+        "RXX",
+        StandardGate::PauliRXX,
+        c"StandardGate.RXX is deprecated; use StandardGate.PauliRXX instead",
+    ),
+    (
+        "RYY",
+        StandardGate::PauliRYY,
+        c"StandardGate.RYY is deprecated; use StandardGate.PauliRYY instead",
+    ),
+    (
+        "RZX",
+        StandardGate::PauliRZX,
+        c"StandardGate.RZX is deprecated; use StandardGate.PauliRZX instead",
+    ),
+    (
+        "RZZ",
+        StandardGate::PauliRZZ,
+        c"StandardGate.RZZ is deprecated; use StandardGate.PauliRZZ instead",
+    ),
+];
+
 /// Registers static gate attributes on the `StandardGate` class.
 ///
-/// Adds all standard gates (H, X, RX, CX, etc.) as class attributes
-/// to the Python `StandardGate` module.
+/// Adds all canonical standard gates (including all 9 `PauliR*` gates and
+/// single-qubit `RXY`) as class attributes, plus read-only deprecated
+/// descriptors for the 4 legacy aliases (`RXX`, `RYY`, `RZX`, `RZZ`) that
+/// return the exact same `PyStandardGate` object as their canonical attribute.
 pub fn register_gates(module: &Bound<'_, PyModule>) -> PyResult<()> {
     let cls = module.getattr("StandardGate")?;
     let py = module.py();
 
-    // Helper to create gate instances
-    // Since we don't expose new publicly, we use Py::new from Rust side
+    let mut legacy_targets: Vec<(StandardGate, Py<PyStandardGate>)> = Vec::with_capacity(4);
 
-    let add_gate = |name: &str, gate: StandardGate| -> PyResult<()> {
+    for &gate in StandardGate::all() {
         let instance = Py::new(
             py,
             PyStandardGate {
@@ -378,55 +448,29 @@ pub fn register_gates(module: &Bound<'_, PyModule>) -> PyResult<()> {
                 hash: RwLock::new(None),
             },
         )?;
-        cls.setattr(name, instance)?;
-        Ok(())
-    };
+        if LEGACY_PAULI_ALIASES
+            .iter()
+            .any(|&(_, target_gate, _)| target_gate == gate)
+        {
+            legacy_targets.push((gate, instance.clone_ref(py)));
+        }
+        cls.setattr(gate.name(), instance)?;
+    }
 
-    // Single Qubit
-    add_gate("I", StandardGate::I)?;
-    add_gate("H", StandardGate::H)?;
-    add_gate("X", StandardGate::X)?;
-    add_gate("Y", StandardGate::Y)?;
-    add_gate("Z", StandardGate::Z)?;
-    add_gate("S", StandardGate::S)?;
-    add_gate("SDG", StandardGate::SDG)?;
-    add_gate("T", StandardGate::T)?;
-    add_gate("TDG", StandardGate::TDG)?;
-
-    // Parametric
-    add_gate("RX", StandardGate::RX)?;
-    add_gate("RY", StandardGate::RY)?;
-    add_gate("RZ", StandardGate::RZ)?;
-    add_gate("U", StandardGate::U)?;
-    add_gate("Phase", StandardGate::Phase)?;
-    add_gate("GPhase", StandardGate::GPhase)?;
-
-    // Two Qubit
-    add_gate("CX", StandardGate::CX)?;
-    add_gate("CY", StandardGate::CY)?;
-    add_gate("CZ", StandardGate::CZ)?;
-    add_gate("CCX", StandardGate::CCX)?; // 3-qubit
-    add_gate("SWAP", StandardGate::SWAP)?;
-
-    add_gate("RXX", StandardGate::PauliRXX)?;
-    add_gate("RXY", StandardGate::RXY)?;
-    add_gate("RYY", StandardGate::PauliRYY)?;
-    add_gate("RZX", StandardGate::PauliRZX)?;
-    add_gate("RZZ", StandardGate::PauliRZZ)?;
-
-    add_gate("CRX", StandardGate::CRX)?;
-    add_gate("CRY", StandardGate::CRY)?;
-    add_gate("CRZ", StandardGate::CRZ)?;
-
-    add_gate("XY", StandardGate::XY)?;
-    add_gate("X2P", StandardGate::X2P)?;
-    add_gate("X2M", StandardGate::X2M)?;
-    add_gate("XY2P", StandardGate::XY2P)?;
-    add_gate("XY2M", StandardGate::XY2M)?;
-    add_gate("Y2P", StandardGate::Y2P)?;
-    add_gate("Y2M", StandardGate::Y2M)?;
-
-    add_gate("FSIM", StandardGate::FSIM)?;
+    for &(alias, target_gate, message) in &LEGACY_PAULI_ALIASES {
+        let target = legacy_targets
+            .iter()
+            .find(|(gate, _)| *gate == target_gate)
+            .map(|(_, obj)| obj.clone_ref(py))
+            .ok_or_else(|| {
+                PyRuntimeError::new_err(format!(
+                    "canonical gate {:?} was not registered before alias {alias}",
+                    target_gate
+                ))
+            })?;
+        let descriptor = Py::new(py, PyDeprecatedStandardGateAlias { target, message })?;
+        cls.setattr(alias, descriptor)?;
+    }
 
     Ok(())
 }
@@ -444,27 +488,23 @@ impl PyStandardGate {
 
 /// Returns a reconstructable Python expression for an unbound `StandardGate`
 /// in `repr` output.
-///
-/// Uses `StandardGate.<attr>` for gates registered as class attributes and falls
-/// back to `StandardGate.from_name('<name>')` for the five newly added Pauli
-/// rotation gates until their class attributes are registered.
 pub(crate) fn standard_gate_repr_expr(gate: StandardGate) -> String {
-    match gate {
-        StandardGate::PauliRXX => "StandardGate.RXX".to_string(),
-        StandardGate::PauliRYY => "StandardGate.RYY".to_string(),
-        StandardGate::PauliRZX => "StandardGate.RZX".to_string(),
-        StandardGate::PauliRZZ => "StandardGate.RZZ".to_string(),
-        StandardGate::PauliRXY
-        | StandardGate::PauliRXZ
-        | StandardGate::PauliRYX
-        | StandardGate::PauliRYZ
-        | StandardGate::PauliRZY => {
-            format!(
-                "StandardGate.from_name({})",
-                python_string_literal(gate.name())
-            )
-        }
-        _ => format!("StandardGate.{}", gate.name()),
+    format!("StandardGate.{}", gate.name())
+}
+
+/// Returns a deprecation warning message if `name` is one of the 4 legacy
+/// two-qubit Pauli rotation aliases (ASCII case-insensitive).
+fn legacy_pauli_name_warning(name: &str) -> Option<&'static CStr> {
+    if name.eq_ignore_ascii_case("RXX") {
+        Some(c"Gate name 'RXX' is deprecated; use 'PauliRXX' instead")
+    } else if name.eq_ignore_ascii_case("RYY") {
+        Some(c"Gate name 'RYY' is deprecated; use 'PauliRYY' instead")
+    } else if name.eq_ignore_ascii_case("RZX") {
+        Some(c"Gate name 'RZX' is deprecated; use 'PauliRZX' instead")
+    } else if name.eq_ignore_ascii_case("RZZ") {
+        Some(c"Gate name 'RZZ' is deprecated; use 'PauliRZZ' instead")
+    } else {
+        None
     }
 }
 
@@ -473,8 +513,18 @@ pub(crate) fn standard_gate_repr_expr(gate: StandardGate) -> String {
 /// Delegates to [`StandardGate::from_name`], accepting canonical names
 /// (e.g. `"H"`, `"Phase"`, `"PauliRXX"`), underscore forms (`"PAULI_RXX"`),
 /// and legacy two-qubit Pauli aliases (`"RXX"`, `"RYY"`, `"RZX"`, `"RZZ"`).
-pub(crate) fn standard_gate_from_name(name: &str) -> Option<StandardGate> {
-    StandardGate::from_name(name)
+/// Emits a Python `DeprecationWarning` when a legacy alias is supplied.
+pub(crate) fn standard_gate_from_name(
+    py: Python<'_>,
+    name: &str,
+) -> PyResult<Option<StandardGate>> {
+    let gate = StandardGate::from_name(name);
+    if gate.is_some()
+        && let Some(message) = legacy_pauli_name_warning(name)
+    {
+        warn_deprecated(py, message)?;
+    }
+    Ok(gate)
 }
 
 #[cfg(test)]

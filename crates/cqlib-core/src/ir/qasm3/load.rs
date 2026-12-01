@@ -64,8 +64,9 @@ pub fn load<P: AsRef<Path>>(path: P) -> Result<Circuit, Qasm3ParseError> {
     let path = path.as_ref();
     let source = fs::read_to_string(path).map_err(Qasm3ParseError::IoError)?;
     let source = prepare_source(&source)?;
-    let (source, injected_gates) = inject_extension_gate_definitions(&source)?;
     let search_paths = path.parent().map(|parent| vec![parent.to_path_buf()]);
+    let (source, injected_gates) =
+        inject_extension_gate_definitions(&source, search_paths.as_deref())?;
     let result = catch_unwind(AssertUnwindSafe(|| {
         syntax_to_semantics::parse_source_string(&source, path.to_str(), search_paths.as_deref())
     }))
@@ -109,7 +110,7 @@ pub fn from_path<P: AsRef<Path>>(path: P) -> Result<Circuit, Qasm3ParseError> {
 /// ```
 pub fn loads(source: &str) -> Result<Circuit, Qasm3ParseError> {
     let source = prepare_source(source)?;
-    let (source, injected_gates) = inject_extension_gate_definitions(&source)?;
+    let (source, injected_gates) = inject_extension_gate_definitions(&source, None)?;
     let result = catch_unwind(AssertUnwindSafe(|| {
         syntax_to_semantics::parse_source_string(&source, Some("qasm3_source"), None::<&[PathBuf]>)
     }))
@@ -435,10 +436,20 @@ fn normalize_bit_boolean_initializers(source: &str) -> Result<String, Qasm3Parse
 
 fn inject_extension_gate_definitions(
     source: &str,
+    search_paths: Option<&[PathBuf]>,
 ) -> Result<(String, HashSet<String>), Qasm3ParseError> {
     let layout = inspect_source(source)?;
     let tokens = tokenize_code_mask(&layout.code_mask);
-    let (defined_names, called_names) = scan_extension_gate_usage(&tokens);
+    let (mut defined_names, called_names) = scan_extension_gate_usage(&tokens);
+    let mut visited_includes = HashSet::new();
+    collect_included_defined_gates(
+        source,
+        &tokens,
+        &layout,
+        search_paths,
+        &mut visited_includes,
+        &mut defined_names,
+    );
 
     let mut extension_defs: Vec<(&'static str, &'static str)> = vec![
         ("x2p", "gate x2p q { rx(pi/2) q; }"),
@@ -717,6 +728,117 @@ fn scan_extension_gate_usage(tokens: &[ScanToken]) -> (HashSet<String>, HashSet<
         }
     }
     (defined_names, called_names)
+}
+
+fn extract_include_targets(
+    tokens: &[ScanToken],
+    layout: &SourceLayout,
+    source: &str,
+) -> Vec<String> {
+    let mut targets = Vec::new();
+    let mut brace_depth = 0usize;
+    let mut index = 0usize;
+    while index < tokens.len() {
+        match &tokens[index].kind {
+            ScanTokenKind::LBrace => {
+                brace_depth += 1;
+                index += 1;
+            }
+            ScanTokenKind::RBrace => {
+                brace_depth = brace_depth.saturating_sub(1);
+                index += 1;
+            }
+            ScanTokenKind::Ident(word) if brace_depth == 0 && word == "include" => {
+                let kw_end = tokens[index].end;
+                let mut cursor = index + 1;
+                while cursor < tokens.len()
+                    && !matches!(
+                        tokens[cursor].kind,
+                        ScanTokenKind::Semi | ScanTokenKind::LBrace | ScanTokenKind::RBrace
+                    )
+                {
+                    cursor += 1;
+                }
+                if cursor < tokens.len() && matches!(tokens[cursor].kind, ScanTokenKind::Semi) {
+                    let semi_start = tokens[cursor].start;
+                    for span in &layout.strings {
+                        if span.start >= kw_end && span.end < semi_start {
+                            let target = &source[span.start + 1..span.end];
+                            if target != "stdgates.inc" {
+                                targets.push(target.to_string());
+                            }
+                            break;
+                        }
+                    }
+                    index = cursor + 1;
+                    continue;
+                }
+                index += 1;
+            }
+            _ => index += 1,
+        }
+    }
+    targets
+}
+
+fn resolve_include_path(target: &str, search_paths: Option<&[PathBuf]>) -> Option<PathBuf> {
+    let candidate = Path::new(target);
+    if candidate.is_absolute() {
+        return candidate.is_file().then(|| candidate.to_path_buf());
+    }
+    if let Some(dirs) = search_paths {
+        for dir in dirs {
+            let joined = dir.join(candidate);
+            if joined.is_file() {
+                return Some(joined);
+            }
+        }
+    }
+    candidate.is_file().then(|| candidate.to_path_buf())
+}
+
+fn collect_included_defined_gates(
+    source: &str,
+    tokens: &[ScanToken],
+    layout: &SourceLayout,
+    search_paths: Option<&[PathBuf]>,
+    visited: &mut HashSet<PathBuf>,
+    defined_names: &mut HashSet<String>,
+) {
+    for target in extract_include_targets(tokens, layout, source) {
+        let Some(resolved) = resolve_include_path(&target, search_paths) else {
+            continue;
+        };
+        let visit_key = fs::canonicalize(&resolved).unwrap_or_else(|_| resolved.clone());
+        if !visited.insert(visit_key) {
+            continue;
+        }
+        let Ok(included_source) = fs::read_to_string(&resolved) else {
+            continue;
+        };
+        let Ok(included_layout) = inspect_source(&included_source) else {
+            continue;
+        };
+        let included_tokens = tokenize_code_mask(&included_layout.code_mask);
+        let (inc_defined, _) = scan_extension_gate_usage(&included_tokens);
+        defined_names.extend(inc_defined);
+
+        let mut next_search_paths = Vec::new();
+        if let Some(parent) = resolved.parent() {
+            next_search_paths.push(parent.to_path_buf());
+        }
+        if let Some(existing) = search_paths {
+            next_search_paths.extend(existing.iter().cloned());
+        }
+        collect_included_defined_gates(
+            &included_source,
+            &included_tokens,
+            &included_layout,
+            Some(&next_search_paths),
+            visited,
+            defined_names,
+        );
+    }
 }
 
 fn extension_insertion_offset(tokens: &[ScanToken], layout: &SourceLayout, source: &str) -> usize {

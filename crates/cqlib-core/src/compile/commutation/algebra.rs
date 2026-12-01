@@ -34,10 +34,10 @@
 //!     ..CommutationConfig::default()
 //! });
 //! let result = checker.check(
-//!     &Instruction::Standard(StandardGate::RXX),
+//!     &Instruction::Standard(StandardGate::PauliRXX),
 //!     &[Qubit::new(0), Qubit::new(1)],
 //!     &[Parameter::symbol("a")],
-//!     &Instruction::Standard(StandardGate::RZZ),
+//!     &Instruction::Standard(StandardGate::PauliRZZ),
 //!     &[Qubit::new(0), Qubit::new(1)],
 //!     &[Parameter::symbol("b")],
 //! );

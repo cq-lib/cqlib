@@ -338,7 +338,7 @@ pub extern "C" fn statevector_apply_ccx(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn statevector_apply_rxx(
+pub extern "C" fn statevector_apply_pauli_rxx(
     ptr: *mut CStatevector,
     q0: u32,
     q1: u32,
@@ -351,7 +351,46 @@ pub extern "C" fn statevector_apply_rxx(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn statevector_apply_ryy(
+pub extern "C" fn statevector_apply_pauli_rxy(
+    ptr: *mut CStatevector,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    if !theta.is_finite() {
+        return CqlibError::InvalidParam as i32;
+    }
+    apply_two(ptr, q0, q1, |sv, a, b| sv.apply_pauli_rxy(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn statevector_apply_pauli_rxz(
+    ptr: *mut CStatevector,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    if !theta.is_finite() {
+        return CqlibError::InvalidParam as i32;
+    }
+    apply_two(ptr, q0, q1, |sv, a, b| sv.apply_pauli_rxz(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn statevector_apply_pauli_ryx(
+    ptr: *mut CStatevector,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    if !theta.is_finite() {
+        return CqlibError::InvalidParam as i32;
+    }
+    apply_two(ptr, q0, q1, |sv, a, b| sv.apply_pauli_ryx(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn statevector_apply_pauli_ryy(
     ptr: *mut CStatevector,
     q0: u32,
     q1: u32,
@@ -364,7 +403,46 @@ pub extern "C" fn statevector_apply_ryy(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn statevector_apply_rzz(
+pub extern "C" fn statevector_apply_pauli_ryz(
+    ptr: *mut CStatevector,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    if !theta.is_finite() {
+        return CqlibError::InvalidParam as i32;
+    }
+    apply_two(ptr, q0, q1, |sv, a, b| sv.apply_pauli_ryz(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn statevector_apply_pauli_rzx(
+    ptr: *mut CStatevector,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    if !theta.is_finite() {
+        return CqlibError::InvalidParam as i32;
+    }
+    apply_two(ptr, q0, q1, |sv, a, b| sv.apply_pauli_rzx(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn statevector_apply_pauli_rzy(
+    ptr: *mut CStatevector,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    if !theta.is_finite() {
+        return CqlibError::InvalidParam as i32;
+    }
+    apply_two(ptr, q0, q1, |sv, a, b| sv.apply_pauli_rzy(a, b, theta))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn statevector_apply_pauli_rzz(
     ptr: *mut CStatevector,
     q0: u32,
     q1: u32,
@@ -376,6 +454,40 @@ pub extern "C" fn statevector_apply_rzz(
     apply_two(ptr, q0, q1, |sv, a, b| sv.apply_pauli_rzz(a, b, theta))
 }
 
+#[deprecated(note = "Use statevector_apply_pauli_rxx instead")]
+#[unsafe(no_mangle)]
+pub extern "C" fn statevector_apply_rxx(
+    ptr: *mut CStatevector,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    statevector_apply_pauli_rxx(ptr, q0, q1, theta)
+}
+
+#[deprecated(note = "Use statevector_apply_pauli_ryy instead")]
+#[unsafe(no_mangle)]
+pub extern "C" fn statevector_apply_ryy(
+    ptr: *mut CStatevector,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    statevector_apply_pauli_ryy(ptr, q0, q1, theta)
+}
+
+#[deprecated(note = "Use statevector_apply_pauli_rzz instead")]
+#[unsafe(no_mangle)]
+pub extern "C" fn statevector_apply_rzz(
+    ptr: *mut CStatevector,
+    q0: u32,
+    q1: u32,
+    theta: f64,
+) -> i32 {
+    statevector_apply_pauli_rzz(ptr, q0, q1, theta)
+}
+
+#[deprecated(note = "Use statevector_apply_pauli_rzx instead")]
 #[unsafe(no_mangle)]
 pub extern "C" fn statevector_apply_rzx(
     ptr: *mut CStatevector,
@@ -383,10 +495,7 @@ pub extern "C" fn statevector_apply_rzx(
     q1: u32,
     theta: f64,
 ) -> i32 {
-    if !theta.is_finite() {
-        return CqlibError::InvalidParam as i32;
-    }
-    apply_two(ptr, q0, q1, |sv, a, b| sv.apply_pauli_rzx(a, b, theta))
+    statevector_apply_pauli_rzx(ptr, q0, q1, theta)
 }
 
 #[unsafe(no_mangle)]

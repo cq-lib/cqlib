@@ -138,7 +138,7 @@ print(c.global_phase)
 
 双比特门与三比特门用于描述多个量子比特之间的相互作用，是构造纠缠态、受控逻辑和量子算法核心结构的核心组件。与单比特门只改变单个量子比特状态不同，多比特门可以在不同量子比特之间建立关联关系，例如通过 `CX`、`CZ` 等受控门构造 Bell 态、GHZ 态和各类纠缠线路，也可以通过 `SWAP` 调整量子比特之间的逻辑位置。
 
-在实际量子算法中，多比特门通常承担“连接”不同量子比特信息的作用。例如，QAOA 中常用 `RZZ` 等双比特参数门表达问题哈密顿量中的相互作用项，量子傅里叶变换和相位估计算法中会使用受控相位类操作，纠错和验证线路中也经常使用 `CX`、`CCX` 等门实现条件翻转和辅助比特控制。
+在实际量子算法中，多比特门通常承担“连接”不同量子比特信息的作用。例如，QAOA 中常用 `PauliRZZ` 等双比特参数门表达问题哈密顿量中的相互作用项，量子傅里叶变换和相位估计算法中会使用受控相位类操作，纠错和验证线路中也经常使用 `CX`、`CCX` 等门实现条件翻转和辅助比特控制。
 
 | `Circuit` 方法 | `StandardGate` | 参数 | 说明 |
 |---|---|---|---|
@@ -147,10 +147,15 @@ print(c.global_phase)
 | `cz(control, target)` | `CZ` | 0 | 受控 Z 门 |
 | `swap(a, b)` | `SWAP` | 0 | 交换两个量子比特状态 |
 | `ccx(c1, c2, target)` | `CCX` | 0 | Toffoli 门 |
-| `rxx(a, b, theta)` | `RXX` | 1 | `XX` Pauli 旋转 |
-| `ryy(a, b, theta)` | `RYY` | 1 | `YY` Pauli 旋转 |
-| `rzz(a, b, theta)` | `RZZ` | 1 | `ZZ` Pauli 旋转 |
-| `rzx(a, b, theta)` | `RZX` | 1 | `ZX` Pauli 旋转 |
+| `pauli_rxx(a, b, theta)` | `PauliRXX` | 1 | `XX` Pauli 旋转 |
+| `pauli_rxy(a, b, theta)` | `PauliRXY` | 1 | `XY` Pauli 旋转 |
+| `pauli_rxz(a, b, theta)` | `PauliRXZ` | 1 | `XZ` Pauli 旋转 |
+| `pauli_ryx(a, b, theta)` | `PauliRYX` | 1 | `YX` Pauli 旋转 |
+| `pauli_ryy(a, b, theta)` | `PauliRYY` | 1 | `YY` Pauli 旋转 |
+| `pauli_ryz(a, b, theta)` | `PauliRYZ` | 1 | `YZ` Pauli 旋转 |
+| `pauli_rzx(a, b, theta)` | `PauliRZX` | 1 | `ZX` Pauli 旋转 |
+| `pauli_rzy(a, b, theta)` | `PauliRZY` | 1 | `ZY` Pauli 旋转 |
+| `pauli_rzz(a, b, theta)` | `PauliRZZ` | 1 | `ZZ` Pauli 旋转 |
 | `crx(control, target, theta)` | `CRX` | 1 | 受控 `RX` 门|
 | `cry(control, target, theta)` | `CRY` | 1 | 受控 `RY` 门|
 | `crz(control, target, theta)` | `CRZ` | 1 | 受控 `RZ` 门|
@@ -166,7 +171,7 @@ c = Circuit(3)
 c.cx(0, 1)
 c.swap(1, 2)
 c.ccx(0, 1, 2)
-c.rzz(0, 2, theta)
+c.pauli_rzz(0, 2, theta)
 c.crx(1, 2, 0.25)
 c.fsim(0, 1, theta, phi)
 ```

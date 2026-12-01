@@ -20,7 +20,7 @@ density_matrix_apply_h(ptr, qubit);
 density_matrix_noise_apply_h(ptr, qubit);
 ```
 
-The gate set covers: non-parameterized single-qubit gates H, X, Y, Z, S, S†, T, T†, X2P, X2M, Y2P, Y2M; parameterized single-qubit gates Rx, Ry, Rz, P, U, XY, XY2P, XY2M, RXY, GPhase; two-qubit gates CX, CY, CZ, SWAP, RXX, RYY, RZZ, RZX, CrX, CrY, CrZ, FSIM; and the three-qubit gate CCX. Each simulator also provides a name-dispatched `apply_standard_gate` family and the whole-circuit entry point `apply_circuit`; Statevector and DensityMatrixNoise additionally provide the arbitrary-unitary entry point `apply_unitary_gate`.
+The gate set covers: non-parameterized single-qubit gates H, X, Y, Z, S, S†, T, T†, X2P, X2M, Y2P, Y2M; parameterized single-qubit gates Rx, Ry, Rz, P, U, XY, XY2P, XY2M, RXY, GPhase; two-qubit gates CX, CY, CZ, SWAP, PauliRXX, PauliRXY, PauliRXZ, PauliRYX, PauliRYY, PauliRYZ, PauliRZX, PauliRZY, PauliRZZ (with deprecated legacy aliases RXX, RYY, RZX, RZZ), CrX, CrY, CrZ, FSIM; and the three-qubit gate CCX. Each simulator also provides a name-dispatched `apply_standard_gate` family and the whole-circuit entry point `apply_circuit`; Statevector and DensityMatrixNoise additionally provide the arbitrary-unitary entry point `apply_unitary_gate`.
 
 All three simulators interface with circuit handles: `*_from_circuit` executes a circuit and returns the evolved state; `*_apply_circuit` applies a circuit in place to an existing state, and the circuit's qubit count must match the state. See [Circuit](../0_circuit/1_circuit.md) for the circuit handle.
 
