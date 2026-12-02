@@ -2,18 +2,18 @@
 
 ## File Organization
 
-CQLib separates entry-point workflows, reusable workflows, and tool scripts.
-Publishing is triggered manually through release tags.
+Release tags trigger validation and artifact builds. Maintainers publish the
+verified artifacts manually.
 
-| File | Responsibility |
-| --- | --- |
-| `.github/workflows/ci.yml` | PR entry point: calls lint and development tests on three operating systems |
-| `.github/workflows/lint.yml` | Reusable Rust fmt / Clippy, Python Ruff, and C formatting checks |
-| `.github/workflows/tests.yml` | Reusable Rust workspace, pytest, and C static/shared linking tests |
-| `.github/workflows/wheels.yml` | Tag entry point: validates versions, runs five-platform tests, and calls the build workflow |
-| `.github/workflows/wheels-build.yml` | Builds and stores wheels and C SDKs for five platforms, plus sdist and .crate packages |
-| `tools/ci.py` | Reads versions, packages and tests C SDKs, tests installed wheels, and builds source packages |
-| `tools/c-sdk/` | CMake test configuration and README distributed with each C SDK |
+| File                                 | Responsibility                                                                                |
+|--------------------------------------|-----------------------------------------------------------------------------------------------|
+| `.github/workflows/ci.yml`           | PR entry point: calls lint and development tests on three operating systems                   |
+| `.github/workflows/lint.yml`         | Reusable Rust fmt / Clippy, Python Ruff, and C formatting checks                              |
+| `.github/workflows/tests.yml`        | Reusable Rust workspace, pytest, and C static/shared linking tests                            |
+| `.github/workflows/wheels.yml`       | Tag entry point: validates versions, runs five-platform tests, and calls the build workflow   |
+| `.github/workflows/wheels-build.yml` | Builds and stores wheels and C SDKs for five platforms, plus sdist and .crate packages        |
+| `tools/ci.py`                        | Reads versions, packages and tests C SDKs, tests installed wheels, and builds source packages |
+| `tools/c-sdk/`                       | CMake test configuration and README distributed with each C SDK                               |
 
 Routine commands live directly in workflows; cross-platform file handling lives
 in the Python helper script. Rust 1.97.1 is pinned only in CI, without changing
@@ -39,9 +39,9 @@ Tags use the Python version to identify a release batch:
 
 - Stable releases: `vX.Y.Z`.
 - Prereleases: `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N`, or `vX.Y.Z-rc.N`, with N starting at 1.
-- Planned release tag: `v2.0.0-beta.8` (create manually after validation).
-- Current Python source version: `2.0.0-beta8`, normalized to `2.0.0b8` for PEP 440 and wheel filenames.
-- Current Rust/C version: `0.1.0-beta.8`; both inherit the workspace version.
+- Planned stable tag `v2.0.0`
+- Python distribution `cqlib` version `2.0.0`
+- Rust crate `cqlib-core` and C SDK version `0.1.0` (workspace version)
 
 Python and Rust/C versions evolve independently and do not need matching
 numbers. The Cargo.toml files at a given tag record the version mapping for that
@@ -49,6 +49,12 @@ release; no separate release.toml is maintained.
 CI checks that the tag is equivalent to the Python version, core dependency
 versions are consistent across bindings, the minimum Python version is 3.11,
 and `abi3-py311` is enabled. Maintainers must update versions before tagging.
+
+## Cqlib 2.0 Release Notes
+
+See the [Cqlib 2.0.0 release notes](releases/2.0/2.0.0.md).
+
+Validate the version mapping with `python tools/ci.py versions --tag v2.0.0` before tagging the release commit.
 
 ## Beta 6 Compatibility Notes
 

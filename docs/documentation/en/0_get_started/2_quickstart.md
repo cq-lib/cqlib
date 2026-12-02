@@ -1,11 +1,11 @@
 # Quickstart
 
-This guide builds a minimal working quantum circuit with Cqlib and completes an end-to-end "engineering loop" workflow.
+Use Cqlib 2.0 to build a Bell-state circuit, export OpenQASM, and simulate measurement outcomes.
 
 Before starting, ensure that the environment is ready:
 
 - Python environment: CPython 3.11 – 3.15 with the GIL enabled is supported
-- Cqlib is installed and the environment is configured (for installation, see "[Cqlib Installation and Environment Setup](../0_get_started/1_installation.md)")
+- Install Cqlib 2.0.0 or later using the [installation and migration guide](1_installation.md)
 
 ---
 

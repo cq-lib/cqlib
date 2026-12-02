@@ -8,7 +8,7 @@ authors = [
     { name = "Cqlib Development Team", email = "tianyan@chinatelecom.cn" },
 ]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Operating System :: MacOS",
     "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX :: Linux",
@@ -46,8 +46,8 @@ addopts = ["--strict-markers"]
 [project.urls]
 Homepage = "https://qc.zdxlz.com/"
 Documentation = "https://qc.zdxlz.com/learn/#/resource/informationSpace?lang=zh&cId=/mkdocs/zh/cqlib/01-overview.html"
-Repository = "https://gitee.com/cq-lib/cqlib"
-Issues = "https://gitee.com/cq-lib/cqlib/issues"
+Repository = "https://github.com/cq-lib/cqlib"
+Issues = "https://github.com/cq-lib/cqlib/issues"
 
 
 [build-system]

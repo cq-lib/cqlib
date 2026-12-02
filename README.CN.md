@@ -24,7 +24,7 @@ Distillation）等误差缓解技术。其模块化设计支持独立使用各�
 
 了解更多请访问 **[qc.zdxlz.com/cqlib](https://qc.zdxlz.com/cqlib)**。
 
-**[阅读白皮书](docs/whitepaper/Cqlib.pdf)** —— 一份文档讲清 Cqlib 的设计理念、系统架构与技术细节。
+**[阅读白皮书](https://arxiv.org/abs/2611.29983)** —— 一份文档讲清 Cqlib 的设计理念、系统架构与技术细节。
 
 ## 核心特性
 
@@ -41,8 +41,10 @@ Distillation）等误差缓解技术。其模块化设计支持独立使用各�
 ### Python
 
 ```bash
-pip install cqlib
+python -m pip install "cqlib>=2.0.0"
 ```
+
+从 Cqlib 1.x 升级请参阅[安装与迁移指南](docs/documentation/cn/0_get_started/1_installation.md)。
 
 ```python
 # Bell 态线路
@@ -80,7 +82,7 @@ bound = qc.assign_parameters({"theta": 0.5})
 
 ```toml
 [dependencies]
-cqlib-core = "0.1"
+cqlib-core = "0.1.0"
 ```
 
 ```rust
@@ -146,7 +148,7 @@ int main(void) {
 **前置条件：** Rust 1.89+，Python 3.11+（用于 Python 绑定）
 
 ```bash
-git clone https://gitee.com/cq-lib/cqlib.git
+git clone https://github.com/cq-lib/cqlib.git
 cd cqlib
 
 # 构建核心库
@@ -176,7 +178,6 @@ pytest crates/binding-python/tests/
 | API 参考 (Rust)   | [docs.rs/cqlib-core](https://docs.rs/cqlib-core)         |
 | API 参考 (Python) | [qc.zdxlz.com/docs](https://qc.zdxlz.com/)               |
 | API 参考 (C)      | [docs/api/cn/c/0_overview.md](docs/api/cn/c/0_overview.md)     |
-| 源码仓库 (Gitee)    | [gitee.com/cq-lib/cqlib](https://gitee.com/cq-lib/cqlib) |
 | 源码仓库 (GitHub)   | [github.com/cq-lib/cqlib](https://github.com/cq-lib/cqlib) |
 
 ## 参与贡献

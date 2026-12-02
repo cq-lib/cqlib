@@ -5,22 +5,19 @@ computing SDK. It provides circuit construction, symbolic parameters,
 compilation and optimization, device modeling, simulation, error mitigation,
 intermediate-representation support, and visualization.
 
-> **Beta release:** `cqlib-core` is under active development. Public APIs may
-> change before the first stable release.
-
 ## Installation
 
-Add the crate to your project:
+The Cqlib `v2.0.0` release includes `cqlib-core` version `0.1.0`.
 
 ```toml
 [dependencies]
-cqlib-core = "0.1.0-beta.8"
+cqlib-core = "0.1.0"
 ```
 
 Or use Cargo:
 
 ```shell
-cargo add cqlib-core@0.1.0-beta.8
+cargo add cqlib-core@0.1.0
 ```
 
 ## Quick start
@@ -99,8 +96,8 @@ assert!(bound.parameters().is_empty());
 
 - [Rust API documentation](https://docs.rs/cqlib-core)
 - [Cqlib documentation](https://qc.zdxlz.com/learn/#/resource/informationSpace?lang=zh&cId=/mkdocs/zh/cqlib/01-overview.html)
-- [Source repository](https://gitee.com/cq-lib/cqlib)
-- [Issue tracker](https://gitee.com/cq-lib/cqlib/issues)
+- [Source repository](https://github.com/cq-lib/cqlib)
+- [Issue tracker](https://github.com/cq-lib/cqlib/issues)
 
 ## Development
 

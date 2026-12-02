@@ -1,11 +1,11 @@
 # 快速开始
 
-本指南将带您使用 Cqlib 构建一个最小可用的量子线路，并完成一次端到端的“工程闭环”流程。
+使用 Cqlib 2.0 构建 Bell 态线路，导出 OpenQASM 并模拟测量结果。
 
 在开始之前，请确保您的环境已准备就绪：
 
 - Python 环境：支持启用 GIL 的 CPython 3.11 – 3.15
-- 完成 Cqlib 安装与环境配置（安装方式见 “[Cqlib 安装与环境配置](../0_get_started/1_installation.md)”）
+- 按[安装与迁移指南](1_installation.md)安装 Cqlib 2.0.0 或更新的版本
 
 ---
 
