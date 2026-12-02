@@ -5,17 +5,14 @@ Python bindings. It provides APIs for building and parameterizing quantum
 circuits, compilation and optimization, device modeling, simulation, error
 mitigation, and visualization.
 
-> **Beta release:** Cqlib is under active development. APIs may change before
-> the stable release.
-
 ## Installation
 
 Cqlib requires Python 3.11 or later.
 
-Install the latest pre-release from PyPI:
+Install Cqlib 2.0 or later from PyPI.
 
 ```shell
-python -m pip install --pre cqlib
+python -m pip install "cqlib>=2.0.0"
 ```
 
 ## Quick start
@@ -61,8 +58,8 @@ requires a Rust toolchain.
 ## Documentation and support
 
 - [Documentation](https://qc.zdxlz.com/learn/#/resource/informationSpace?lang=zh&cId=/mkdocs/zh/cqlib/01-overview.html)
-- [Source repository](https://gitee.com/cq-lib/cqlib)
-- [Issue tracker](https://gitee.com/cq-lib/cqlib/issues)
+- [Source repository](https://github.com/cq-lib/cqlib)
+- [Issue tracker](https://github.com/cq-lib/cqlib/issues)
 
 ## Development
 

@@ -8,6 +8,8 @@ This crate exposes a pure **C11 ABI** (with standard `extern "C"` C++ header com
 cargo build --locked -p binding-c --release
 ```
 
+The C SDK version in the `v2.0.0` release is `0.1.0`. Choose the `cqlib-c-0.1.0-*` archive for your platform from the [release downloads](https://github.com/cq-lib/cqlib/releases).
+
 The C header is auto-generated at `crates/binding-c/include/cqlib_c.h` with standard include guards, `extern "C"` wrappers, `CQLIB_VERSION_MAJOR/MINOR/PATCH`, `CQLIB_ABI_VERSION`, and the `CQLIB_DEPRECATED(msg)` portability macro (used on deprecated legacy aliases such as `circuit_r{xx,yy,zx,zz}[_param]` and `*_apply_r{xx,yy,zx,zz}`, which forward to the canonical 9-gate `*_pauli_r*` family).
 
 ### Linking with CMake (Recommended for C SDK consumers)

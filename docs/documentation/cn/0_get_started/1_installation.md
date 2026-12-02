@@ -1,52 +1,72 @@
 # Cqlib 安装与环境配置
 
-本指南旨在帮助您快速完成 Cqlib 的安装与开发环境配置。
+本指南介绍如何安装 Cqlib 2.0、从 1.x 迁移以及配置源码构建环境。
 
 在安装 Cqlib 之前，请确保您的计算机环境满足以下条件：
 
-- Python 环境：支持启用 GIL 的 CPython 3.11 – 3.15（建议使用 64 位版本）；
-- 操作系统：
-  - Linux
-  - macOS
-  - Windows
+- Python 环境为启用 GIL 的 64 位 CPython 3.11–3.15。
+- 预编译 wheel 支持 Linux（glibc 2.28+，x86_64 和 aarch64）、macOS 11+（x86_64 和 arm64）以及 Windows x86_64。
 
 ---
 
 ## 方式 A：通过 `pip` 快速安装（推荐）
 
-对于大多数用户，推荐使用 `pip` 直接安装。
-
-
-> 适用场景：算法研发、原型验证。
-> 注意事项：此方式已包含预编译二进制文件，无需安装 Rust 或 C 编译器。
+有兼容 wheel 时，`pip` 会直接安装预编译包。如果 `pip` 选择源码包，则需要本地 Rust 工具链。
 
 ### 第一步：创建并激活虚拟环境
 
-建议在独立的环境中进行操作，以避免依赖冲突：
+先创建虚拟环境。
 
 ```bash
 python -m venv cqlib-env
+```
 
-# 激活环境 (Windows)
-cqlib-env\Scripts\activate
-# 激活环境 (Linux/macOS)
+在 Linux 或 macOS 上激活。
+
+```bash
 source cqlib-env/bin/activate
+```
+
+在 Windows PowerShell 中激活。
+
+```powershell
+.\cqlib-env\Scripts\Activate.ps1
 ```
 
 ### 第二步：`pip` 一键安装
 
 ```bash
-pip install cqlib
+python -m pip install "cqlib>=2.0.0"
 ```
 
 ### 第三步：安装验证
 
-安装完成后，可以通过以下方式验证：
+导入 Cqlib 并确认版本为 `2.0.0` 或更新的版本。
 
 ```bash
-python -m pip show cqlib
+python -c "import cqlib; print(cqlib.__version__)"
 ```
-如果能够正确输出版本信息，则说明安装成功。
+
+## 从 Cqlib 1.x 迁移
+
+先在新的 CPython 3.11+ 虚拟环境里安装 2.0，再逐项迁移旧项目。需要继续运行旧项目时，可在原环境中保留 `cqlib==1.3.11`，并沿用项目锁定的依赖。
+
+| 1.x 用法 | 2.0 用法 |
+| --- | --- |
+| `cqlib.circuits.Circuit` | `from cqlib import Circuit` 或 `from cqlib.circuit import Circuit` |
+| `cqlib.utils.QasmToQcis`、`QcisToQasm` | 使用 `cqlib.ir.qasm2`、`qasm3` 和 `qcis` 读取及导出线路 |
+| `cqlib.simulator.StatevectorSimulator` | 使用 `cqlib.qis.Statevector.from_circuit(circuit)` 模拟，并通过 `probabilities()` 查看概率 |
+
+例如，转换已有的 OpenQASM 2 文件时，可以先解析为 `Circuit`，再导出 QCIS。
+
+```python
+from cqlib.ir import qasm2, qcis
+
+circuit = qasm2.load("circuit.qasm")
+print(qcis.dumps(circuit))
+```
+
+导出前请检查目标格式支持的门和指令。参见 [IR 转换工作流](../1_cqlib/1_ir/4_conversion_workflow.md)。
 
 ---
 
@@ -81,23 +101,24 @@ cargo --version
 
 ### 第二步：获取源代码
 
-从 Gitee 克隆仓库到本地：
+从 GitHub 克隆仓库到本地。
+
 ```bash
-git clone https://gitee.com/zdxlz/cqlib2.git
+git clone https://github.com/cq-lib/cqlib.git
 cd cqlib
 ```
 
 ### 第三步：编译并安装 Python 绑定
 
-使用 `maturin` 跨语言工具将 Rust 核心编译为 Python 模块：
+激活前面创建的虚拟环境，再用 `maturin` 编译并安装 Python 绑定。
 
 ```bash
 # 1. 安装构建工具
-pip install -U maturin
+python -m pip install "maturin>=1.10,<2.0"
 
 # 2. 编译并安装到当前环境
 # --release 参数可确保获得最佳运行性能
-maturin develop --release -m crates/binding-python/Cargo.toml
+maturin develop --release --locked -m crates/binding-python/Cargo.toml
 ```
 该命令将在当前虚拟环境中安装本地构建版本。
 
@@ -105,10 +126,10 @@ maturin develop --release -m crates/binding-python/Cargo.toml
 
 ```bash
 # 构建核心库
-cargo build --release
+cargo build --release --locked -p cqlib-core
 
 # 构建 C 接口 ABI（可选）
-cargo build -p binding-c --release
+cargo build --release --locked -p binding-c
 ```
 
 ---

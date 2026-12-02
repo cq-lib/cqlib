@@ -28,7 +28,7 @@ education, and integration into larger software stacks.
 
 Learn more at **[qc.zdxlz.com/cqlib](https://qc.zdxlz.com/cqlib)**.
 
-**[Read the Whitepaper](docs/whitepaper/Cqlib.pdf)** — Cqlib's design philosophy, architecture, and technical details in one document.
+**[Read the Whitepaper](https://arxiv.org/abs/2611.29983)** — Cqlib's design philosophy, architecture, and technical details in one document.
 
 ## Features
 
@@ -45,8 +45,10 @@ Learn more at **[qc.zdxlz.com/cqlib](https://qc.zdxlz.com/cqlib)**.
 ### Python
 
 ```bash
-pip install cqlib
+python -m pip install "cqlib>=2.0.0"
 ```
+
+See the [installation and migration guide](docs/documentation/en/0_get_started/1_installation.md) if you are upgrading from Cqlib 1.x.
 
 ```python
 # Bell state circuit
@@ -84,7 +86,7 @@ bound = qc.assign_parameters({"theta": 0.5})
 
 ```toml
 [dependencies]
-cqlib-core = "0.1"
+cqlib-core = "0.1.0"
 ```
 
 ```rust
@@ -150,7 +152,7 @@ int main(void) {
 **Prerequisites:** Rust 1.89+, Python 3.11+ (for Python bindings)
 
 ```bash
-git clone https://gitee.com/cq-lib/cqlib.git
+git clone https://github.com/cq-lib/cqlib.git
 cd cqlib
 
 # Build core library
@@ -182,7 +184,6 @@ pytest crates/binding-python/tests/
 | API Reference (Rust)   | [docs.rs/cqlib-core](https://docs.rs/cqlib-core)         |
 | API Reference (Python) | [qc.zdxlz.com/docs](https://qc.zdxlz.com/)               |
 | API Reference (C)      | [docs/api/en/c/0_overview.md](docs/api/en/c/0_overview.md)     |
-| Source Repository (Gitee) | [gitee.com/cq-lib/cqlib](https://gitee.com/cq-lib/cqlib) |
 | Source Repository (GitHub) | [github.com/cq-lib/cqlib](https://github.com/cq-lib/cqlib) |
 
 ## Contributing
